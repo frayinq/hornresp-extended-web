@@ -74,12 +74,11 @@ const standardSpace = [
   { value: 1, label: "Quarter space (π)" }, { value: 2, label: "Half space (2π)" },
   { value: 4, label: "Free field (4π)" }
 ];
-const placementDetails={
-  0:"An ideal horn continuing without a finite mouth.",
-  0.5:"Three boundaries meet, like a floor and two walls.",
-  1:"Two boundaries meet, like a floor and one wall.",
-  2:"One boundary, such as the floor.",
-  4:"No nearby room boundaries."
+const radiationSteps={
+  0.5:["½π","Corner","Floor and two walls"],
+  1:["π","Quarter space","Floor and one wall"],
+  2:["2π","Half space","One boundary, like a floor"],
+  4:["4π","Free field","No nearby boundaries"],
 };
 // Presentation order only. The available-template list still owns the current
 // draft, placement filtering and the existing first-supported fallback.
@@ -272,6 +271,39 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     }
     parent.append(group);
     return group;
+  }
+  function radiationField(parent,items,current,choose) {
+    const field=el("fieldset","editor-choice-set editor-angular-set");
+    const id=prefix+"-radiation-"+(++serial);
+    field.append(el("legend",null,"Radiation space (Ang)"));
+    const hint=el("p","editor-choice-hint","How much open air the enclosure radiates into. Each step doubles the solid angle.");
+    hint.id=id+"-hint";field.setAttribute("aria-describedby",hint.id);field.append(hint);
+    const ends=el("div","editor-angular-ends");
+    ends.append(el("span",null,"More boundaries"),el("span",null,"More open"));
+    ends.setAttribute("aria-hidden","true");
+    const track=el("div","editor-angular-steps");
+    const regular=items.filter(item=>item.value>0);
+    track.style.setProperty("--angular-count",regular.length);
+    if(regular.length)field.append(ends,track);
+    for(const item of [...regular,...items.filter(item=>item.value===0)]){
+      const special=item.value===0;
+      const [angle,label,detail]=special?["0π","Infinite horn","Special case: no finite mouth."]:radiationSteps[item.value];
+      const option=el("label",special?"editor-angular-special":"editor-angular-option");
+      const input=el("input","editor-choice-radio");
+      input.type="radio";input.name=id;input.value=String(item.value);
+      input.checked=String(item.value)===String(current);
+      input.setAttribute("aria-label",item.label);
+      input.addEventListener("change",()=>{if(input.checked)choose(item.value);});
+      const caption=el("span","editor-angular-caption");
+      const amount=el("strong","editor-angular-angle",angle);
+      amount.setAttribute("aria-hidden","true");
+      const explanation=el("small",null,detail);
+      explanation.id=id+"-detail-"+input.value;input.setAttribute("aria-describedby",explanation.id);
+      caption.append(amount,el("span",null,label),explanation);
+      option.append(input,caption);
+      (special?field:track).append(option);
+    }
+    parent.append(field);
   }
   function numeric(parent, p, value, commit, useRange) {
     const [factor, displayUnit] = editorUnits(p.unit,units);
@@ -1167,9 +1199,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const map=new Map();
       for (const t of T.values()) for (const space of spacesFor(t)) map.set(Number(space.value),space);
       const real=map.size ? standardSpace.filter(x=>map.has(x.value)).map(x=>map.get(x.value)) : standardSpace;
-      radioField(content,"Radiation space (Ang)",real,location,
-        "Choose the placement of the enclosure relative to room boundaries. Ang is expressed in multiples of π.",
-        (v)=>{location=v;},{details:placementDetails});
+      radiationField(content,real,location,v=>{location=v;});
     } else if (step===1) {
       const f = [...new Set([...T.values()].map(t=>t.family).filter(Boolean))];
       radioField(content,"System type",f.map(v=>({value:v,label:v==="horn" ? "Horn" : v==="direct" ? "Direct radiator" : v})),family,
