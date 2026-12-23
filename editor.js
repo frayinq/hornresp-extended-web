@@ -555,7 +555,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const fineStep=mode=>mode==="extra"?.01:.1;
       const track=()=>{
         const r=slider.getBoundingClientRect();
-        return {left:r.left+5,width:Math.max(1,r.width-10),centre:r.left+r.width/2};
+        // Native thumb and painted track are both 1rem wide/inset in style.css.
+        // Map the pointer to the actual thumb-center travel, not a 10px guess.
+        const inset=Math.min(r.width/2,parseFloat(getComputedStyle(document.documentElement).fontSize)/2||8);
+        return {left:r.left+inset,width:Math.max(1,r.width-2*inset),centre:r.left+r.width/2};
       };
       function showPosition(t) {slider.value=String(Math.round(Math.max(-1,Math.min(1,t))*100));}
       let edgeTimer=null;
