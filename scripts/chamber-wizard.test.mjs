@@ -5,12 +5,12 @@ import {getTopologyDiagram,hasThroatChamber,hasRearChamber,topologyDiagrams} fro
 import {renderCabinetPreview} from "../cabinet-preview.js";
 
 const param=key=>({key,group:"chambers"});
-test("wizard includes only supported chamber and treatment steps",()=>{
-  assert.deepEqual(wizardRoute({family:"horn",params:["Vtc","Atc","Vrc","Lrc","rear_kind","Ap1","Lp","Ap","Lpt"].map(param)}),[0,1,2,3,4,5,7,8]);
-  assert.deepEqual(wizardRoute({family:"horn",params:["Vtc","Atc","Ap1","Lp","throat_flare"].map(param)}),[0,1,2,3,4,7,8]);
-  assert.deepEqual(wizardRoute({family:"horn",params:["Vtc","Atc","Vrc","Lrc","rear_kind","horn_filling","fill_fr","fill_tal"].map(param)}),[0,1,2,3,4,5,6,7,8]);
-  assert.deepEqual(wizardRoute({family:"horn",params:[]}),[0,1,2,3,7,8]);
-  assert.deepEqual(wizardRoute({family:"direct",params:[param("Vrc")]}),[0,1,2,7,8]);
+test("compact wizard keeps placement, type, topology and review only",()=>{
+  assert.deepEqual(wizardRoute({family:"horn",params:["Vtc","Atc","Vrc","Lrc","rear_kind","Ap1","Lp","Ap","Lpt"].map(param)}),[0,1,2,8]);
+  assert.deepEqual(wizardRoute({family:"horn",params:["Vtc","Atc","Ap1","Lp","throat_flare"].map(param)}),[0,1,2,8]);
+  assert.deepEqual(wizardRoute({family:"horn",params:["Vtc","Atc","Vrc","Lrc","rear_kind","horn_filling","fill_fr","fill_tal"].map(param)}),[0,1,2,8]);
+  assert.deepEqual(wizardRoute({family:"horn",params:[]}),[0,1,2,8]);
+  assert.deepEqual(wizardRoute({family:"direct",params:[param("Vrc")]}),[0,1,2,8]);
 });
 class Element{
   constructor(tag){this.tag=tag;this.attrs={};this.dataset={};this.children=[];}
