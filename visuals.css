@@ -99,3 +99,22 @@
 .hr-chart-xmax-label{fill:#bc6400;font-size:11px;font-weight:600}
 html[data-theme="dark"] .hr-chart-xmax{stroke:#ffb759}
 html[data-theme="dark"] .hr-chart-xmax-label{fill:#ffb759}
+
+/* Connected direct radiator size models use one scale for physical components;
+   the light route lines only show their acoustic connections. */
+/* Direct size model uses cabinet section geometry, not topology links. */
+.hr-schematic-svg{
+  --cabinet-edge:color-mix(in srgb,var(--ink) 71%,var(--paper));
+  --cabinet-interior:color-mix(in srgb,var(--paper) 87%,var(--accent));
+  --cabinet-cone:color-mix(in srgb,var(--paper) 44%,var(--accent));
+  --cabinet-metal:color-mix(in srgb,var(--paper) 48%,var(--ink));
+}
+.hr-direct-chamber{fill:var(--cabinet-interior,var(--paper));stroke:none}
+.hr-direct-wall{stroke:var(--cabinet-edge,var(--hr-v-ink));stroke-width:2.4;stroke-linecap:square;vector-effect:non-scaling-stroke}
+.hr-direct-port-air{fill:color-mix(in srgb,var(--paper) 87%,#b89454);stroke:none}
+.hr-direct-port-label{font:10px system-ui,sans-serif;fill:var(--hr-v-ink)}
+.hr-direct-driver-basket{fill:var(--cabinet-metal,#9aa3ac);stroke:var(--cabinet-edge,#536a72);stroke-width:.7;vector-effect:non-scaling-stroke}
+.hr-direct-cone{fill:var(--cabinet-cone,#5d6771);stroke:var(--cabinet-edge,#536a72);stroke-width:.7;vector-effect:non-scaling-stroke}
+.hr-direct-motor{fill:var(--cabinet-metal,#9aa3ac);stroke:var(--cabinet-edge,#536a72);stroke-width:.9;vector-effect:non-scaling-stroke}
+.hr-direct-driver-rim{stroke:var(--cabinet-metal,#9aa3ac);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.hr-schematic-fit-warning{margin:.25rem 0;font-size:.75rem;color:var(--muted);line-height:1.35}
