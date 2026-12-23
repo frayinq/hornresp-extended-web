@@ -126,19 +126,19 @@ legend{font-size:.88rem;font-weight:650;padding:0 .25rem}
 .editor-preview-section{min-width:0;margin-top:.6rem}
 .editor-preview-header{
   display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;
-  gap:.4rem .7rem;padding:.38rem .5rem;background:var(--panel);border:1px solid var(--line);
+  gap:.2rem .4rem;padding:.25rem .35rem;background:var(--panel);border:1px solid var(--line);
   border-radius:.3rem .3rem 0 0;
 }
-.editor-preview-header .editor-topology-diagram-title{margin:0;flex:1 1 10rem;line-height:1.25}
+.editor-preview-header .editor-topology-diagram-title{margin:0;flex:1 1 auto;min-width:0;line-height:1.25}
 .editor-preview-section .editor-topology-diagrams{margin-top:0}
 .editor-preview-section .editor-topology-diagram-pane{border-radius:0 0 .3rem .3rem}
 .editor-preview-section .editor-topology-diagram-pane:first-child{border-top:0}
 .editor-preview-views{
-  display:inline-flex;flex-wrap:wrap;gap:.14rem;padding:.14rem;
+  display:inline-flex;flex:0 1 auto;width:max-content;max-width:100%;flex-wrap:wrap;gap:.1rem;padding:.1rem;
   border:1px solid var(--line);border-radius:.32rem;background:var(--paper);
 }
 html .editor-preview-views button{
-  padding:.23rem .5rem;min-height:1.65rem;font-size:.78rem;line-height:1.25;
+  padding:.18rem .4rem;min-height:1.5rem;font-size:.78rem;line-height:1.25;
   border:1px solid transparent;border-radius:.23rem;white-space:normal;
 }
 html .editor-preview-views button[aria-pressed=false]:not(:hover){
@@ -438,3 +438,15 @@ html[data-theme] select.hr-desktop-library-list{appearance:none;background-image
   .editor-angular-caption{grid-template-columns:2.15rem minmax(0,1fr);align-items:baseline;gap:.15rem .4rem}
   .editor-angular-caption small{grid-column:2}
 }
+
+/* Chamber pages keep the fixed wizard bounds and a stable preview region. */
+.editor-chamber-layout{display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);gap:.8rem;align-items:start;min-width:0}
+.editor-chamber-fields,.editor-chamber-preview{min-width:0}
+.editor-chamber-preview{margin-top:0;position:sticky;top:0}
+.editor-chamber-fields .editor-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.editor-chamber-fields .editor-field{margin:.4rem 0}
+.editor-chamber-fields .editor-row{min-width:0}
+.editor-chamber-preview .editor-preview-header{flex-wrap:wrap}
+.editor-chamber-preview .editor-preview-views{flex:0 1 auto;margin-inline-start:auto;justify-content:flex-start}
+.editor-chamber-preview .editor-topology-diagram-pane{min-height:18rem}
+@media(max-width:680px){.editor-chamber-layout{grid-template-columns:1fr}.editor-chamber-preview{position:static}}

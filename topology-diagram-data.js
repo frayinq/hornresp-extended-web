@@ -197,7 +197,7 @@ export function hasRearChamber(template, state) {
 }
 const rearVariants=new Map();
 function hornRearVariant(base, enabled) {
-  const key=base.label+":"+enabled;
+  const key=(base.previewKey||base.label)+":"+enabled;
   if(rearVariants.has(key)) return rearVariants.get(key);
   let nodes=base.nodes, edges=base.edges;
   if(enabled){
@@ -213,16 +213,141 @@ function hornRearVariant(base, enabled) {
   }
   const result={...base,nodes,edges,
     description:base.description+(enabled?" The opposite driver face loads the rear chamber.":" No rear chamber is enabled."),
-    note:base.note+" Optional throat chamber omitted."};
+    note:base.note};
   rearVariants.set(key,result);
   return result;
 }
-export function getTopologyDiagram(template, state) {
+export function hasThroatChamber(template,state) {
+  const v=state?.values ?? Object.fromEntries((template?.params||[]).map(p=>[p.key,p.value]));
+  return Number(v.Vtc)>0 && Number(v.Atc)>0;
+}
+export function chamberPreviewState(template,state) {
+  const v=state?.values ?? Object.fromEntries((template?.params||[]).map(p=>[p.key,p.value]));
+  return {
+    front:hasThroatChamber(template,state),rear:hasRearChamber(template,state),
+    rearKind:v.rear_kind,
+    frontDuct:Number(v.Ap1)>0&&Number(v.Lp)>0,
+    rearDuct:Number(v.Ap)>0&&Number(v.Lpt)>0,
+    stuffing:v.horn_filling==="all"
+  };
+}
+const chamberVariants=new Map();
+function withChambers(base,c) {
+  const key=JSON.stringify([base.previewKey||base.label,c.front,c.rear,c.rear?c.rearKind:null,c.front&&c.frontDuct,c.rear&&c.rearDuct,c.stuffing]);
+  if(chamberVariants.has(key))return chamberVariants.get(key);
+  let nodes=base.nodes.map(n=>({...n})),edges=base.edges.map(e=>({...e}));
+  const find=id=>nodes.find(n=>n.id===id);
+  const move=(id,x,y,align)=>Object.assign(find(id),{x,y,...(align?{align}:{})});
+  const addInline=(driverId,target,id,label,x,y,{ductAfter=false,ductBefore=false,align="above"}={})=>{
+    const index=edges.findIndex(e=>e.from===driverId&&e.to===target);
+    if(index<0)return;
+    edges.splice(index,1);
+    nodes.push(chamber(id,x,y,label,align,72,26));
+    edges.push(ductBefore?edge(driverId,id,"port","Rear duct",[],{startWidth:6,endWidth:6}):driverLink(driverId,id));
+    edges.push(ductAfter?edge(id,target,"port","Throat duct",[],{startWidth:6,endWidth:6}):joinLink(id,target));
+  };
+  let description=base.description;
+  if(base.group==="offset"||base.group==="stubbed"){
+    const original=hornRearVariant(base,c.rear);
+    nodes=original.nodes.map(n=>({...n}));edges=original.edges.map(e=>({...e}));
+    description=original.description;
+    if(c.front){
+      if(base.group==="offset"){
+        for(const n of nodes)if(n.id!=="d"&&n.id!=="rear") n.y=20;
+        const d=find("d");move("d",d.x,66,"right");
+        if(c.rear)move("rear",d.x,92,"right");
+        const target=edges.find(e=>e.from==="d"&&e.to!=="rear").to;
+        addInline("d",target,"throat-chamber","Throat chamber",d.x,43,{align:"right"});
+      }else{
+        // Place the added chamber below the throat; the side branch remains
+        // connected to exactly its original station, never to the chamber.
+        const d=find("d"),st=find("s1");
+        addInline("d","s1","throat-chamber","Throat chamber",(d.x+st.x)/2,16,{align:"above"});
+      }
+    }
+  }else if(base.group==="loaded"){
+    const isRear=base.label==="Rear-loaded horn";
+    move("d",27,50);move("throat",57,50);move("mid",73,50);move("mouth",91,50);
+    if(isRear)move("outside",7,50);
+    else if(c.rear){
+      move("back",8,50,"above");
+      if(c.rearKind==="vented"&&c.rearDuct){
+        nodes.push(port("rear-port",8,76,"Rear port","right","down"),air("rear-air",8,94,"right","down"));
+        edges.push(...portEdges("back","rear-port","rear-air"));
+      }
+    }else{
+      nodes=nodes.filter(n=>n.id!=="back");
+      edges=edges.filter(e=>e.from!=="back"&&e.to!=="back");
+    }
+    description=isRear?"One driver face feeds the horn; the other is exposed.":"One driver face feeds the horn."+ (c.rear?c.rearKind==="vented"?" The rear chamber vents through a port.":" The opposite face loads a rear chamber.":" No rear chamber is enabled.");
+    if(c.front)addInline("d","throat","throat-chamber","Throat chamber",42,50,{ductAfter:c.frontDuct,align:"above"});
+  }else if(base.group==="tapped"||base.group==="compound"){
+    const driverId=base.group==="tapped"?"drive":"d";
+    const links=edges.filter(e=>e.from===driverId);
+    const front=links[0]?.to,rear=links[1]?.to;
+    if(c.front||c.rear){
+      // Separate the driver row from the horn row so the two inline chambers
+      // can be independently inserted without implying a new external outlet.
+      for(const n of nodes)if(n.id!==driverId)n.y=26;
+      move(driverId,find(driverId).x,92,"below");
+      for(const e of edges)if(e.from===driverId)e.via=[];
+      if(c.front)addInline(driverId,front,"throat-chamber","Throat chamber",find(front).x,58,{ductAfter:c.frontDuct,align:"left"});
+      if(c.rear)addInline(driverId,rear,"rear-chamber","Rear chamber",find(rear).x,58,{ductBefore:base.group==="tapped"&&c.rearDuct,align:"right"});
+    }
+    description=base.description.replace(/Optional throat\/rear chambers and adapter are omitted\./g,"");
+  }
+  description+=" "+(c.front?"Throat chamber enabled.":"Throat chamber disabled.");
+  if(["loaded","offset","stubbed","compound","tapped"].includes(base.group)&&base.label!=="Rear-loaded horn")
+    description+=" "+(c.rear?"Rear chamber enabled.":"Rear chamber disabled.");
+  if(c.stuffing)description+=" Horn stuffing enabled.";
+  const result={...base,nodes,edges,description,
+    note:"Illustrative acoustic routing, not to scale. Chamber connections follow the selected settings."};
+  chamberVariants.set(key,result);return result;
+}
+// Draw the actual connection stations of a draft rather than stock-only
+// numbers. Collapse unconnected intermediate stations on long paths so the
+// topology stays readable even when the horn has hundreds of segments.
+function draftHornReference(base,state){
+  const n=state?.sections?.main?.length;
+  if(!n||!["tapped","offset","stubbed"].includes(base.group))return base;
+  const group=base.group;
+  const taps=group==="tapped"?state.taps:group==="offset"?[state.values?.entry_station]:[state.values?.stub_station];
+  if(!Array.isArray(taps)||taps.some(t=>!Number.isInteger(t)||t<1||t>n+1))return base;
+  const stations=[...new Set([1,...taps,n+1,...(n<=4?Array.from({length:n+1},(_,i)=>i+1):[])])].sort((a,b)=>a-b);
+  const firstX=group==="stubbed"?25:9,lastX=group==="stubbed"?83:91,y=group==="stubbed"?41:40;
+  const x=Object.fromEntries(stations.map((v,i)=>[v,firstX+(lastX-firstX)*i/(stations.length-1)]));
+  const nodes=stations.map(i=>i===n+1?mouth("s"+i,x[i],y,"S"+i+" · mouth"):
+    i===1&&group!=="stubbed"?close("s1",x[i],y,"S1 · closed"):
+    taps.includes(i)?joint("s"+i,x[i],y,"S"+i+(group==="tapped"?" · tap "+(taps.indexOf(i)+1):group==="offset"?" · entry":" · tee")):
+    station("s"+i,x[i],y,"S"+i));
+  const edges=stations.slice(1).map((i,j)=>{
+    const a=stations[j],label=i===a+1?"L"+a+(a<9?"":"–")+i:(i-a)+" segments";
+    return duct("s"+a,"s"+i,label,[],{startWidth:6+2*j,endWidth:8+2*j,labelOffset:14});
+  });
+  let description;
+  if(group==="tapped"){
+    nodes.push(driver("drive",(x[taps[0]]+x[taps[1]])/2,72,"One driver"));
+    for(const t of taps)edges.push(driverLink("drive","s"+t,[[x[t],72]]));
+    description="The driver feeds S"+taps[0]+" and S"+taps[1]+" on the same "+n+"-segment horn.";
+  }else if(group==="offset"){
+    nodes.push(driver("d",x[taps[0]],72,"Driver","below","up"));
+    edges.push(driverLink("d","s"+taps[0]));
+    description="One driver face feeds S"+taps[0]+"; the upstream horn leg ends closed and the downstream leg radiates.";
+  }else{
+    nodes.push(driver("d",9,41,"Driver","below"),close("stub",x[taps[0]],74,"Closed stub","below","down"));
+    edges.push(driverLink("d","s1"),duct("s"+taps[0],"stub","Stub",[],{startWidth:8,endWidth:8}));
+    description="A closed side branch tees into the main horn at S"+taps[0]+(taps[0]===n+1?", at the mouth.":".");
+  }
+  return {...base,previewKey:base.label+":"+n+":"+taps.join(","),nodes,edges,description};
+}
+export function getTopologyDiagram(template,state) {
   const id=typeof template==="string"?template:template?.id;
   const data=topologyDiagrams[String(id||"").toLowerCase()] ||
       topologyDiagrams[String(template?.topology||"").toLowerCase()] || null;
-  return data && ["offset","stubbed"].includes(data.group)
-    ? hornRearVariant(data,hasRearChamber(template,state)) : data;
+  if(!data)return null;
+  if(["loaded","offset","stubbed","compound","tapped"].includes(data.group)&&(state||template?.params))
+    return withChambers(draftHornReference(data,state),chamberPreviewState(template,state));
+  return data;
 }
 
 
