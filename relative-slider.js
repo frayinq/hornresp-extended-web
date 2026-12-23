@@ -58,3 +58,15 @@ export function heldEdgeTick(value,direction,{min=-Infinity,max=Infinity,integer
   if(!Number.isFinite(proposed))return value;
   return clamp(Number((integer?Math.round(proposed):proposed).toPrecision(14)),min,max);
 }
+
+// The resting thumb is centred normally, but stays at a real bound.
+export function sliderLimitPosition(value,{min=-Infinity,max=Infinity}={}){
+  if(Number.isFinite(min)&&value<=min+1e-12*Math.max(1,Math.abs(min)))return -1;
+  if(Number.isFinite(max)&&value>=max-1e-12*Math.max(1,Math.abs(max)))return 1;
+  return 0;
+}
+export function sliderGesturePosition(rest,displacement){
+  const visual=clamp(rest+displacement,-1,1),delta=visual-rest;
+  const span=delta>0?1-rest:rest+1;
+  return {visual,relative:span>0?delta/span:0};
+}

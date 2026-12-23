@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {relativeSliderValue as value,fineSliderValue as fine,sliderPosition,sliderZeroStep,heldEdgeTick,heldEdgeIncrement} from '../relative-slider.js';
+import {relativeSliderValue as value,fineSliderValue as fine,sliderPosition,sliderZeroStep,heldEdgeTick,heldEdgeIncrement,sliderLimitPosition,sliderGesturePosition} from '../relative-slider.js';
 test('spring-centred slider endpoints divide by three or triple the gesture baseline without rounding the endpoints',()=>{
   for(const start of [200,331,.125,7,-3,1234.56]){
     assert.equal(value(start,-1),Number((start/3).toPrecision(14)));
@@ -57,4 +57,15 @@ test('edge holds add consistent deltas without snapping fractional values',()=>{
   assert.equal(heldEdgeTick(10,-1,{min:9.8}),9.8);
   assert.equal(heldEdgeTick(0,-1,{min:0}),0);
   assert.equal(heldEdgeTick(2,1,{integer:true}),3);
+});
+
+test('thumb rests at a real bound and moves immediately inward on next drag',()=>{
+  assert.equal(sliderLimitPosition(100,{min:0,max:100}),1);
+  assert.equal(sliderLimitPosition(0,{min:0,max:100}),-1);
+  assert.equal(sliderLimitPosition(42,{min:0,max:100}),0);
+  assert.equal(sliderLimitPosition(42,{}),0);
+  assert.deepEqual(sliderGesturePosition(1,-1),{visual:0,relative:-.5});
+  assert.deepEqual(sliderGesturePosition(-1,1),{visual:0,relative:.5});
+  assert.deepEqual(sliderGesturePosition(1,.5),{visual:1,relative:0});
+  assert.deepEqual(sliderGesturePosition(0,.5),{visual:.5,relative:.5});
 });
