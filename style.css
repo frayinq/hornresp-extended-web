@@ -123,12 +123,34 @@ legend{font-size:.88rem;font-weight:650;padding:0 .25rem}
 .editor-topology-diagram-title{font-size:.875rem;margin:.05rem .2rem .15rem}
 
 /* Cabinet examples in the Fray chooser; never used for measured geometry. */
-.editor-preview-views{display:flex;flex-wrap:wrap;gap:.24rem;margin:.42rem 0}
-html .editor-preview-views button{padding:.23rem .48rem;min-height:1.65rem;font-size:.78rem}
-html .editor-preview-views button[aria-pressed=true]{
-  background:var(--hr-theme-plot-button-on,var(--desk-hover,#dcecf4));
-  color:var(--hr-theme-plot-button-ink,var(--ink,#172333));
-  border-color:var(--hr-theme-plot-button-line,var(--accent,#165a9d));
+.editor-preview-section{min-width:0;margin-top:.6rem}
+.editor-preview-header{
+  display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;
+  gap:.4rem .7rem;padding:.38rem .5rem;background:var(--panel);border:1px solid var(--line);
+  border-radius:.3rem .3rem 0 0;
+}
+.editor-preview-header .editor-topology-diagram-title{margin:0;flex:1 1 10rem;line-height:1.25}
+.editor-preview-section .editor-topology-diagrams{margin-top:0}
+.editor-preview-section .editor-topology-diagram-pane{border-radius:0 0 .3rem .3rem}
+.editor-preview-section .editor-topology-diagram-pane:first-child{border-top:0}
+.editor-preview-views{
+  display:inline-flex;flex-wrap:wrap;gap:.14rem;padding:.14rem;
+  border:1px solid var(--line);border-radius:.32rem;background:var(--paper);
+}
+html .editor-preview-views button{
+  padding:.23rem .5rem;min-height:1.65rem;font-size:.78rem;line-height:1.25;
+  border:1px solid transparent;border-radius:.23rem;white-space:normal;
+}
+html .editor-preview-views button[aria-pressed=false]:not(:hover){
+  background:transparent;color:var(--muted);
+}
+html .editor-preview-views button[aria-pressed=true],
+html .editor-preview-views button[aria-pressed=true]:hover:not(:disabled){
+  background:var(--accent);color:var(--paper);
+  border-color:var(--accent);font-weight:700;
+}
+html[data-hr-theme=dark] .editor-preview-views button[aria-pressed=true]{
+  box-shadow:0 0 .38rem color-mix(in srgb,var(--accent) 40%,transparent);
 }
 .hr-cabinet-preview{
   --cabinet-edge:color-mix(in srgb,var(--ink) 71%,var(--paper));

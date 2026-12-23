@@ -1063,6 +1063,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       if (available.length && !available.some(t=>t.id===draft.id)) pickDraft(available[0].id);
       if (available.length) {
         const comparison=el("div","editor-topology-compare-control");
+        const previewArea=el("section","editor-preview-section");
+        const previewHeader=el("header","editor-preview-header");
+        const previewTitle=el("h3","editor-topology-diagram-title");
+        previewTitle.id=prefix+"-enclosure-preview-title";
+        previewArea.setAttribute("aria-labelledby",previewTitle.id);
         const diagrams=el("div","editor-topology-diagrams");
         const previewTabs=el("div","editor-preview-views");
         previewTabs.setAttribute("role","group");
@@ -1074,7 +1079,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           button.addEventListener("click",()=>{if(previewView!==view){previewView=view;renderDiagrams();}});
           previewButtons.set(view,button);previewTabs.append(button);
         }
+        previewHeader.append(previewTitle,previewTabs);
+        previewArea.append(previewHeader,diagrams);
         function renderDiagrams() {
+          previewTitle.textContent=T.get(draft.id).label;
           for(const [view,button] of previewButtons)button.setAttribute("aria-pressed",String(previewView===view));
           diagrams.replaceChildren();
           const ids=compareId ? [draft.id,compareId] : [draft.id];
@@ -1084,7 +1092,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             const data=getTopologyDiagram(selected);
             const pane=el("section","editor-topology-diagram-pane");
             pane.setAttribute("aria-label",(i ? "Comparison: " : "Selected: ")+selected.label);
-            pane.append(el("h3","editor-topology-diagram-title",selected.label));
+            if(i) pane.append(el("h4","editor-topology-diagram-title",selected.label));
             const visual=previewView==="cabinet" ? renderCabinetPreview(selected) :
               data ? renderTopologyDiagram(data) : null;
             if(visual) pane.append(visual);
@@ -1109,7 +1117,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         selectField(content,"Enclosure topology",available.map(t=>({value:t.id,label:t.label})),draft.id,
           "Select an enclosure. Use the cabinet preview for its physical layout or the system topology for its acoustic connections.",
           id=>{pickDraft(id);updateComparison();});
-        content.append(previewTabs,comparison,diagrams,
+        content.append(comparison,previewArea,
           el("p","editor-muted",direct ?
             "Previews do not change the record. You can edit the template dimensions after creating it." :
             "Previews do not change the record. Set the actual dimensions in Geometry."));
