@@ -42,3 +42,11 @@ test("imperial fresh dimensions use one decimal, except tiny nonzero volumes",()
   assert.equal(tapped.values.Vrc,0);
   assert.equal(tapped.values.rear_kind,"none");
 });
+
+test("fresh horn templates prefer direct throats and topology-appropriate rear chambers",()=>{
+ const model={...template,family:"horn",params:[...template.params,{key:"Atc",value:500,unit:"cm2"},{key:"rear_kind",value:"lined",choices:["closed","lined","none"]}]};
+ for(const mode of ["serial","offset","stubbed","compound"]){
+  const d=newEditorRecord({...model,mode});assert.equal(d.values.Vtc,0);assert.equal(d.values.Atc,0);
+  assert.equal(d.values.rear_kind,mode==="compound"?"none":"closed");
+ }
+});
