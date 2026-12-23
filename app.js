@@ -924,6 +924,12 @@ async function initialize() {
     if(!restored)addRecordTab(starter,{name:starterName,defaultName:starterName});
     if(!current && !activeTab())status('No record open. Use + to create one, or File → Open.');
     renderRecordTabs();syncMenu();
+    const here=new URL(location.href);
+    if(/^[0-9a-f]{16}$/.test(here.searchParams.get('preview')||'')){
+      here.searchParams.delete('preview');
+      if(/^\d+$/.test(here.searchParams.get('t')||''))here.searchParams.delete('t');
+      history.replaceState(history.state,'',here);
+    }
   } catch (error) {
     const message=error.message||'Browser solver could not start.';
     $('welcome').textContent=message;

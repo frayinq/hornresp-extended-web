@@ -1,6 +1,6 @@
 /* Fray’s release notice is added to the existing branch banner, not a modal. */
 .hr-preview-banner{
-  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;
   gap:.4rem .8rem;min-height:2.35rem
 }
 .hr-preview-notice{
