@@ -989,12 +989,13 @@ async function initialize() {
     webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status,shortcuts:shortcutSettings});
     const initial=catalog.templates.find(t=>t.id===catalog.defaultId)
       || catalog.templates.find(t=>t.taps) || catalog.templates[0];
-    const starter=cleanState(ui.newEditorRecord(initial));
+    const starter=cleanState(ui.newEditorRecord(initial,$('units').value));
+    const originalStarter=cleanState(ui.newEditorRecord(initial));
     const isOriginalStarter=(r,record)=>r.id==='record-1'&&!r.name&&!r.comments&&!r.dirty
       &&r.defaultName===initial.label&&record.id===starter.id&&!record.drivers&&!record.stockReadOnly
-      &&JSON.stringify(record.sections)===JSON.stringify(starter.sections)
-      &&JSON.stringify(record.taps)===JSON.stringify(starter.taps)
-      &&Object.entries(starter.values).every(([key,value])=>typeof value==='number'
+      &&JSON.stringify(record.sections)===JSON.stringify(originalStarter.sections)
+      &&JSON.stringify(record.taps)===JSON.stringify(originalStarter.taps)
+      &&Object.entries(originalStarter.values).every(([key,value])=>typeof value==='number'
         ?Math.abs(record.values[key]-value)<=Math.max(Math.abs(value),.00001)*1e-8
         :record.values[key]===value);
     let restored=false;

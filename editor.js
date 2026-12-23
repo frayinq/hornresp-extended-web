@@ -177,9 +177,37 @@ const defaults = (t) => {
   return { id:t.id, values:p, sections:s, ...(t.taps ? {taps:[...t.taps]} : {}),
     ...(t.entries ? {entries:copy(t.entries)} : {}) };
 };
+// Round fresh enclosure dimensions in the chosen display units, then convert
+// once to native metric. Never quantize values while loading or switching units.
+const dimensionUnits=new Set(["cm²","cm","mm","L","in²","in","ft³"]);
+function dimensionPrecision(value, standard) {
+  // A small positive chamber/duct must never be presented or initialized as zero.
+  const size=Math.abs(value);
+  return size>0&&size<10**(-standard)
+    ? Math.max(standard,Math.min(12,Math.ceil(-Math.log10(size)))) : standard;
+}
+function roundStartingDimension(value, unit, system, min=-Infinity, max=Infinity) {
+  const [factor,label]=editorUnits(unit,system);
+  if(typeof value!=="number"||!Number.isFinite(value)||!dimensionUnits.has(label)||value===0) return value;
+  const display=value*factor;
+  const precision=dimensionPrecision(display,label==="cm²"?0:1);
+  const rounded=Number(display.toFixed(precision));
+  const native=Number((rounded/factor).toPrecision(14));
+  return native!==0&&native>=min&&native<=max ? native : value;
+}
 // Fresh records use direct taps. Loading a record still uses its saved chamber data.
-export function newEditorRecord(template) {
+export function newEditorRecord(template, system="metric") {
   const record=defaults(template);
+  for(const p of template.params||[]){
+    if(p.group==="driver"||p.choices)continue;
+    record.values[p.key]=roundStartingDimension(record.values[p.key],p.unit,system,p.min??-Infinity,p.max??Infinity);
+  }
+  for(const rows of Object.values(record.sections)){
+    for(const row of rows){
+      for(const [key,unit] of [["a","cm2"],["b","cm2"],["l","cm"]])
+        row[key]=roundStartingDimension(row[key],unit,system,.0001,1e7);
+    }
+  }
   if (template.mode==="tapped")
     Object.assign(record.values,{Vtc:0,Atc:0,rear_kind:"none",Vrc:0,Lrc:0,Ap1:0,Lp:0,Ap:0,Lpt:0});
   return record;
@@ -349,7 +377,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const unit = /^(n\/?a|unitless|none|1|—|-)$/i.test(displayUnit) ? "" : displayUnit;
     const f = (n) => Number(n) * factor;
     const imperialDimension = units === "imperial" && ["in","in²","ft³"].includes(unit);
-    const formatDisplay = (value) => imperialDimension ? value.toFixed(1) : fmt(value,14);
+    const formatDisplay = (value) => imperialDimension ? value.toFixed(dimensionPrecision(value,1)) : fmt(value,14);
     const int = p.type === "integer" || p.type === "int";
     const min = p.min == null ? undefined : Number(p.min);
     const max = p.max == null ? undefined : Number(p.max);
@@ -868,7 +896,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   function chamberControls(host,model,record,onEdit) {
     const v=record.values;
     const params=new Map((model.params||[]).map(p=>[p.key,p]));
-    const seed=k=>params.get(k)?.value;
+    const seed=k=>{const p=params.get(k);return p&&roundStartingDimension(p.value,p.unit,units,p.min??-Infinity,p.max??Infinity);};
     const notify=()=>keepInPlace(host,onEdit);
     function changedChamber(update) {
       keepInPlace(host,()=>{update();render();onEdit();});
@@ -1214,7 +1242,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     if (!model) return;
     if(draft?.id!==id){
       if(draft)wizardDrafts.set(draft.id,draft);
-      draft=wizardDrafts.get(id)||newEditorRecord(model);
+      draft=wizardDrafts.get(id)||newEditorRecord(model,units);
     }
     const spaces=spacesFor(model);
     if (spaces.length && spaces.some(s=>String(s.value)===String(location))) draft.values.space=location;
@@ -1307,7 +1335,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           diagrams.dataset.count=String(ids.length);
           for (const [i,id] of ids.entries()) {
             const selected=T.get(id);
-            const state=i===0?draft:newEditorRecord(selected);
+            const state=i===0?draft:newEditorRecord(selected,units);
             const data=getTopologyDiagram(selected,state), label=wizardLabel(selected);
             const pane=el("section","editor-topology-diagram-pane");
             pane.setAttribute("aria-label",(i ? "Comparison: " : "Selected: ")+label);
@@ -1438,7 +1466,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   }
   function newRecord() {
     opener=document.activeElement;wizardDrafts.clear();
-    draft=newEditorRecord(T.get(canonicalWizardId(active.id))||template(active)); family=template(active).family;
+    draft=newEditorRecord(T.get(canonicalWizardId(active.id))||template(active),units); family=template(active).family;
     location=active.values.space ?? 2; step=0; compareId=""; previewView="cabinet";
     wizard.hidden=false;
     if (dialog?.showModal && !dialog.open) dialog.showModal();
