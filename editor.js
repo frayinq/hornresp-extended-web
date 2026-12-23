@@ -349,42 +349,56 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       if(!int){
         let drag=null;
         const fineStep=.1, pixelsPerTick=4;
-        function applyFine(start,ticks){
-          const displayed=ticks ? Number((start+ticks*fineStep).toPrecision(14)) : start;
+        function setPrecise(displayed){
           const bounded=Math.max(min==null?-Infinity:f(min),Math.min(displayed,max==null?Infinity:f(max)));
-          n.value=String(bounded);
+          n.value=String(Number(bounded.toPrecision(14)));
           n.setCustomValidity("");
           fromNumber();
         }
-        slider.addEventListener("pointerdown",e=>{
-          if(!e.shiftKey||e.button!==0||drag)return;
-          e.preventDefault();
+        function track(){
           const rect=slider.getBoundingClientRect(), left=rect.left+5, width=Math.max(1,rect.width-10);
-          const span=Number(slider.max)-Number(slider.min);
-          const thumb=left+width*(span>0?(slider.valueAsNumber-Number(slider.min))/span:0);
-          drag={id:e.pointerId,x:e.clientX,from:f(exact),thumb,ticks:0,moved:false};
+          const lo=Number(slider.min), hi=Number(slider.max);
+          return {left,width,lo,hi,thumb:left+width*(hi>lo?(slider.valueAsNumber-lo)/(hi-lo):0)};
+        }
+        slider.addEventListener("pointerdown",e=>{
+          if(e.button!==0||!e.isPrimary||drag)return;
+          e.preventDefault();
+          const {left,width,lo,hi,thumb}=track();
+          if(!e.shiftKey&&Math.abs(e.clientX-thumb)>5) {
+            const part=Math.max(0,Math.min(1,(e.clientX-left)/width));
+            setPrecise(Math.round(lo+part*(hi-lo)));
+          }
+          drag={id:e.pointerId,origin:e.clientX,x:e.clientX,lastX:e.clientX,from:f(exact),thumb,
+            fine:e.shiftKey,startedFine:e.shiftKey,moved:false,ticks:0};
           slider.focus({preventScroll:true});
           slider.setPointerCapture(e.pointerId);
         });
         slider.addEventListener("pointermove",e=>{
           if(drag?.id!==e.pointerId)return;
-          const ticks=Math.trunc((e.clientX-drag.x)/pixelsPerTick);
+          if(drag.fine!==e.shiftKey){
+            drag.fine=e.shiftKey;drag.x=drag.lastX;drag.from=f(exact);drag.ticks=0;
+          }
+          drag.lastX=e.clientX;
+          if(Math.abs(e.clientX-drag.origin)>=1)drag.moved=true;
+          const {width,lo,hi}=track();
+          const offset=e.clientX-drag.x;
+          const ticks=drag.fine?Math.trunc(offset/pixelsPerTick):Math.round(offset*(hi-lo)/width);
           if(ticks===drag.ticks)return;
-          drag.moved=true;
           drag.ticks=ticks;
-          applyFine(drag.from,ticks);
+          setPrecise(drag.from+ticks*(drag.fine?fineStep:1));
         });
         slider.addEventListener("pointerup",e=>{
           if(drag?.id!==e.pointerId)return;
           const final=drag;drag=null;
-          if(final.moved)return;
+          if(final.moved||!final.startedFine)return;
           const delta=e.clientX-final.thumb;
-          if(Math.abs(delta)>5)applyFine(final.from,Math.sign(delta));
+          if(Math.abs(delta)>5)setPrecise(final.from+Math.sign(delta)*fineStep);
         });
         const stop=(e)=>{if(drag?.id===e.pointerId)drag=null;};
         slider.addEventListener("pointercancel",stop);
         slider.addEventListener("lostpointercapture",stop);
-        slider.title=(slider.title?slider.title+" ":"")+"Hold Shift for fine clicking, dragging, or scrolling.";
+        slider.classList.add("editor-precise-range");
+        slider.title=(slider.title?slider.title+" ":"")+"Hold Shift before or during a drag for fine adjustment.";
       }
       pair.append(slider);
     }

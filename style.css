@@ -397,3 +397,6 @@ html[data-theme="dark"] .hr-cabinet-preview{
 .hr-axis-field .hr-axis-bound{flex:1 1 0}
 .hr-signal-delay{display:flex;align-items:center;gap:.45rem}
 .hr-signal-table .hr-unit-entry{display:flex}
+
+/* The range uses a continuous pointer gesture with live Shift sensitivity. */
+.editor-precise-range{touch-action:none}

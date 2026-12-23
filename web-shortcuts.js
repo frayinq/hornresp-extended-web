@@ -30,6 +30,7 @@ const FIXED_GROUPS = [
     ["Adjust a focused slider",[["←"],["→"]]],
     ["Step a hovered number, slider or dropdown",[["Mouse wheel"]]],
     ["Fine-step an eligible numeric field",[["Shift","Mouse wheel"]]],
+    ["Fine-adjust an eligible slider",[["Shift","Drag"]]],
     ["Move the focused graph cursor",[["←"],["→"]]],
     ["Move the graph cursor by 10 samples",[["Shift","←"],["Shift","→"]]],
     ["Jump to a graph edge",[["Home"],["End"]]],
