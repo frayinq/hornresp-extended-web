@@ -30,7 +30,7 @@ html[data-hr-theme] :is(.hr-chart-svg,.editor-geometry-scroll):focus-visible{out
 html[data-hr-theme] :is(select,input[type=number],input[type=text],input[type=search],textarea){background-color:var(--hr-theme-input);color:var(--hr-theme-input-text);border-color:var(--hr-theme-border-strong)}
 html[data-hr-theme] :is(input,textarea)::placeholder{color:var(--hr-theme-muted)}
 html[data-hr-theme] :is(input[type=range],input[type=checkbox],input[type=radio]){accent-color:var(--hr-theme-accent)}
-html[data-hr-theme] select {
+html[data-hr-theme] select:not([multiple]):is(:not([size]),[size="1"]) {
   --hr-arrow:var(--hr-theme-select-arrow);
   background-image:linear-gradient(45deg,transparent 39%,var(--hr-arrow) 42%,var(--hr-arrow) 62%,transparent 65%),
     linear-gradient(-45deg,transparent 39%,var(--hr-arrow) 42%,var(--hr-arrow) 62%,transparent 65%);

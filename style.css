@@ -400,3 +400,7 @@ html[data-theme="dark"] .hr-cabinet-preview{
 
 /* The range uses a continuous pointer gesture with live Shift sensitivity. */
 .editor-precise-range{touch-action:none}
+
+/* Multi-row library lists scroll without moving their current selection. */
+.hr-desktop-library-list{max-height:clamp(6rem,calc(100dvh - 14rem),16rem);overflow-y:auto;overscroll-behavior:contain}
+html[data-theme] select.hr-desktop-library-list{appearance:auto;background-image:none;padding-inline-end:.4rem}
