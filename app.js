@@ -719,30 +719,48 @@ async function browserRun(action,payload={}) {
   }
   await handleSharedAction(action,payload);
 }
-function reloadVersion(next) {
-  checkpointTab();
-  if(!persistRecords()){
-    status('New preview version ready. Save your records before refreshing.',true);return;
-  }
-  const url=new URL(location.href);
-  url.searchParams.set('preview',next);url.searchParams.set('t',Date.now());location.replace(url);
+const previewBanner=()=>[...document.querySelectorAll('[role="note"]')].find(e=>
+  /^Branch preview: [a-z0-9-]+ · [a-f0-9]{7}$/.test(e.textContent.trim()) ||
+  e.classList.contains('hr-preview-banner'));
+function showPreviewUpdate(next) {
+  const match=previewBanner();
+  if(!match)return;
+  if(match.querySelector('.hr-preview-notice'))return;
+  const branch=match.textContent.match(/^Branch preview: ([a-z0-9-]+)/)?.[1]||'branch';
+  match.classList.add('hr-preview-banner');
+  const notice=document.createElement('span');
+  notice.className='hr-preview-notice';
+  const label=document.createElement('strong');
+  label.setAttribute('role','status');
+  label.textContent='New '+branch[0].toUpperCase()+branch.slice(1)+' update available';
+  const refresh=document.createElement('button');
+  refresh.type='button';refresh.textContent='Refresh';
+  refresh.addEventListener('click',()=>{
+    if(!recordTabUI){status('Wait for the workspace to finish loading, then refresh.',true);return;}
+    checkpointTab();
+    if(!persistRecords()){status('Save your records before refreshing.',true);return;}
+    const url=new URL(location.href);
+    url.searchParams.set('preview',refreshVersion||next);
+    url.searchParams.set('t',Date.now());
+    location.replace(url);
+  });
+  notice.append(label,refresh);match.prepend(notice);
 }
+// Compare the version in the actual published HTML. A separate revision
+// request can hit a different cache and leave the two documents disagreeing.
 async function checkForUpdate() {
-  if(polling||document.hidden)return;
+  if(polling||document.hidden||!rev||!previewBanner())return;
   polling=true;
   try {
-    const response=await fetch('./revision.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(4000)});
+    const url=new URL('index.html',location.href);
+    url.searchParams.set('check',Date.now());
+    const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
     if(!response.ok)return;
-    const next=(await response.json()).revision;
-    if(typeof next!=='string'|| !/^[0-9a-f]{16}$/.test(next)||next===rev)return;
-    if(document.querySelector('dialog[open]')||pickerAction||document.activeElement?.matches('input,select,textarea')){
-      if(refreshVersion!==next) {
-        refreshVersion=next;
-        status('New preview version ready. Close the open dialog or finish editing to refresh.');
-      }
-      return;
-    }
-    reloadVersion(next);
+    const source=await response.text();
+    const next=source.match(/src="app\.js\?v=([a-f0-9]{16})"/)?.[1];
+    if(!next||next===rev||refreshVersion===next)return;
+    refreshVersion=next;
+    showPreviewUpdate(next);
   } catch{} finally {polling=false;}
 }
 for(const view of ['geometry','topology']){
@@ -770,7 +788,8 @@ $('clear-room-gain')?.addEventListener('click',()=>setProfile(null));
 $('wizard').addEventListener('close',()=>{newPending=false;});
 document.addEventListener('visibilitychange',checkForUpdate);
 addEventListener('pagehide',()=>{if(recordTabUI){checkpointTab();persistRecords();}});
-setInterval(checkForUpdate,5000);
+setInterval(checkForUpdate,20000);
+checkForUpdate();
 enableDesktopWheel();
 const themeSettings=createThemeSettings({getTheme:()=>document.documentElement.dataset.theme,setStatus:status});
 setTheme(getLocal(themeKey));
@@ -888,6 +907,12 @@ async function initialize() {
     if(!restored)addRecordTab(starter,{name:starterName,defaultName:starterName});
     if(!current && !activeTab())status('No record open. Use + to create one, or File → Open.');
     renderRecordTabs();syncMenu();
+    const here=new URL(location.href);
+    if(/^[0-9a-f]{16}$/.test(here.searchParams.get('preview')||'')){
+      here.searchParams.delete('preview');
+      if(/^\d+$/.test(here.searchParams.get('t')||''))here.searchParams.delete('t');
+      history.replaceState(history.state,'',here);
+    }
   } catch (error) {
     const message=error.message||'Browser solver could not start.';
     $('welcome').textContent=message;
