@@ -626,7 +626,7 @@ function areaLabel(area, units) {
 function volumeLabel(volumeLitres, units) {
   return units === 'imperial' ? `${(volumeLitres / 28.316846592).toFixed(1)} ft³` : `${pretty(volumeLitres, 2)} L`;
 }
-function profileRadius(section, t) {
+export function profileRadius(section, t) {
   const a = countN(section.a), b = countN(section.b);
   switch (String(section.profile || '').toLowerCase()) {
     case 'con': case 'conical':
@@ -634,12 +634,33 @@ function profileRadius(section, t) {
     case 'exp': case 'exponential':
       return a > 0 && b > 0 ? getDiameter(a * (b/a)**t)/2 : getDiameter(a * (1-t) + b*t)/2;
     case 'cyl': case 'cylindrical':
-      return getDiameter(a * (1-t) + b*t)/2;
+      return getDiameter(a)/2;
+    case 'bes': case 'bessel': {
+      const m=Number(section.param??1),r=getDiameter(a)/2;
+      if(m===0)return r;
+      if(m===99999&&a>0&&b>0)return getDiameter(a*(b/a)**t)/2;
+      if(a>0&&b>0&&Number.isFinite(m)){
+        const radius=r*(1+t*((b/a)**(1/m)-1))**(m/2);
+        if(Number.isFinite(radius))return radius;
+      }
+      break;
+    }
+    case 'hyp': case 'hypex': {
+      const T=Number(section.param??1),r1=getDiameter(a)/2,r2=getDiameter(b)/2;
+      if(T===99999.99)return (1-t)*r1+t*r2;
+      if(a>0&&b>0&&Number.isFinite(T)&&T>=0){
+        const ratio=r2/r1;
+        const rate=Math.log((ratio+Math.sqrt(ratio**2-(1+T)*(1-T)))/(1+T));
+        const radius=Math.abs(r1/2*((T+1)*Math.exp(t*rate)+(1-T)*Math.exp(-t*rate)));
+        if(Number.isFinite(radius))return radius;
+      }
+      break;
+    }
     case 'par': case 'parabolic':
       return getDiameter(a * (1-t) + b*t)/2;
-    default:
-      return getDiameter(a * (1-t) + b*t)/2;
+    default: break;
   }
+  return getDiameter(a * (1-t) + b*t)/2;
 }
 
 /** Draw a physical scale diagram from the current canonical input, not from output curves. */
