@@ -780,6 +780,31 @@ async function browserRun(action,payload={}) {
   }
   await handleSharedAction(action,payload);
 }
+const updateHistoryKey='hornresp.preview.update-history.v1';
+function readUpdateHistory(){
+  try {const h=JSON.parse(sessionStorage.getItem(updateHistoryKey)||'{}');
+    return {current:typeof h.current==='string'?h.current:'',
+      offered:typeof h.offered==='string'?h.offered:'',
+      old:Array.isArray(h.old)?h.old.filter(v=>/^[a-f0-9]{16}$/.test(v)).slice(-40):[]};
+  } catch {return {current:'',offered:'',old:[]};}
+}
+const updateHistory=readUpdateHistory();
+function saveUpdateHistory(){
+  try{sessionStorage.setItem(updateHistoryKey,JSON.stringify(updateHistory));}catch{}
+}
+function noteLoadedPreview(){
+  if(!rev||!previewBanner())return;
+  if(updateHistory.current&&updateHistory.current!==rev&&updateHistory.offered===rev){
+    updateHistory.old=[...new Set([...updateHistory.old,updateHistory.current])].slice(-40);
+  }
+  if(!updateHistory.old.includes(rev))updateHistory.current=rev;
+  if(updateHistory.offered===rev)updateHistory.offered='';
+  saveUpdateHistory();
+}
+function hidePreviewUpdate(){
+  previewBanner()?.querySelector('.hr-preview-notice')?.remove();
+  refreshVersion='';
+}
 const previewBanner=()=>[...document.querySelectorAll('[role="note"]')].find(e=>
   /^Branch preview: [a-z0-9-]+ · [a-f0-9]{7}$/.test(e.textContent.trim()) ||
   e.classList.contains('hr-preview-banner'));
@@ -800,27 +825,42 @@ function showPreviewUpdate(next) {
     if(!recordTabUI){status('Wait for the workspace to finish loading, then refresh.',true);return;}
     checkpointTab();
     if(!persistRecords()){status('Save your records before refreshing.',true);return;}
-    const url=new URL(location.href);
+    const url=new URL('index.html',location.href);
+    url.search=location.search;url.hash=location.hash;
     url.searchParams.set('preview',refreshVersion||next);
     url.searchParams.set('t',Date.now());
     location.replace(url);
   });
   notice.append(label,refresh);match.prepend(notice);
 }
-// Compare the version in the actual published HTML. A separate revision
-// request can hit a different cache and leave the two documents disagreeing.
+// A stale CDN response can advertise an older deployment. Require the
+// current manifest and the actual HTML to agree, and remember revisions
+// this tab has already successfully superseded.
 async function checkForUpdate() {
   if(polling||document.hidden||!rev||!previewBanner())return;
   polling=true;
   try {
+    const stamp=Date.now();
     const url=new URL('index.html',location.href);
-    url.searchParams.set('check',Date.now());
+    url.searchParams.set('check',stamp);
     const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
     if(!response.ok)return;
     const source=await response.text();
     const next=source.match(/src="app\.js\?v=([a-f0-9]{16})"/)?.[1];
-    if(!next||next===rev||refreshVersion===next)return;
+    if(!next)return;
+    if(next===rev||updateHistory.old.includes(next)){hidePreviewUpdate();return;}
+    if(refreshVersion===next)return;
+    const manifestUrl=new URL('build-info.json',location.href);
+    manifestUrl.searchParams.set('check',stamp);
+    const manifest=await fetch(manifestUrl,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!manifest.ok)return;
+    const metadata=await manifest.json();
+    if(typeof metadata.commit!=='string'||metadata.commit.slice(0,16)!==next){
+      if(metadata.commit?.slice?.(0,16)===rev)hidePreviewUpdate();
+      return;
+    }
     refreshVersion=next;
+    updateHistory.offered=next;saveUpdateHistory();
     showPreviewUpdate(next);
   } catch{} finally {polling=false;}
 }
@@ -850,6 +890,7 @@ $('wizard').addEventListener('close',()=>{newPending=false;});
 document.addEventListener('visibilitychange',checkForUpdate);
 addEventListener('pagehide',()=>{if(recordTabUI){checkpointTab();persistRecords();}});
 setInterval(checkForUpdate,20000);
+noteLoadedPreview();
 checkForUpdate();
 enableDesktopWheel();
 const {createShortcutSettings}=await import(moduleUrl('web-shortcuts.js'));
@@ -1010,6 +1051,7 @@ async function initialize() {
     if(/^[0-9a-f]{16}$/.test(here.searchParams.get('preview')||'')){
       here.searchParams.delete('preview');
       if(/^\d+$/.test(here.searchParams.get('t')||''))here.searchParams.delete('t');
+      if(here.pathname.endsWith('/index.html'))here.pathname=here.pathname.slice(0,-10);
       history.replaceState(history.state,'',here);
     }
   } catch (error) {
