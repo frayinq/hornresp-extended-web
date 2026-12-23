@@ -67,6 +67,30 @@ test("each existing topology has a distinct finite cabinet cutaway",()=>{
         }
       }
       const tees=elements(picture).filter(n=>n.attrs["data-component"]==="duct-junction");
+      if(/^(?:th1?|front-loaded|rear-loaded|od[12]?)$/.test(id)){
+        const air=elements(picture).find(n=>n.tag==="polygon");
+        const [tl,tr,br,bl]=air.attrs.points.split(" ").map(p=>p.split(",").map(Number));
+        assert.equal(tl[1],tr[1],id+" has a straight top rail");
+        assert.equal(bl[1],br[1],id+" has a straight bottom rail");
+        assert.equal(tr[0],br[0],id+" is a true square return");
+        const dividers=elements(picture)
+          .filter(n=>n.attrs["data-component"]==="shared-partition")
+          .map(n=>n.attrs.points.split(" ").map(p=>p.split(",").map(Number)))
+          .filter(p=>p.length===2&&p[1][0]-p[0][0]>20&&p.some(([,y])=>y>65));
+        const slopes=dividers.map(([[a,b],[c,d]])=>(d-b)/(c-a));
+        for(const slope of slopes)
+          assert.ok(id.endsWith("-loaded")?slope<0:slope>0,id+" flares in its actual direction of travel");
+        assert.ok(slopes.every(n=>Math.abs(n-slopes[0])<0.0001),id+" retains a straight flare at its driver cut");
+      }
+      if(/^sh[1-4]$/.test(id)){
+        const profile=elements(picture).find(n=>n.attrs["data-component"]==="joined-cabinet");
+        const [,stub]=profile.children.filter(n=>n.tag==="polygon");
+        const [a,b,c,d]=stub.attrs.points.split(" ").map(p=>p.split(",").map(Number));
+        assert.equal(a[0],d[0],"left stub wall is straight");
+        assert.equal(b[0],c[0],"right stub wall is straight");
+        assert.equal(c[1],d[1],"stub cap is square");
+        assert.ok(!profile.children.some(n=>n.tag==="polyline"&&n.attrs.points===`${a.join(",")} ${b.join(",")}`),"no divider across a stub entrance");
+      }
       if(id==="sh4"){
         assert.equal(tees.length,1);
         const marker=elements(tees[0]).find(n=>n.tag==="circle");

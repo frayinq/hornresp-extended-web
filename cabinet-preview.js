@@ -149,7 +149,7 @@ function drawJunction(g,x,y,label,tx,ty){
 function drawHorn(g,draw){
   const scene={air:[],panels:[],drivers:[],stations:[]};
   draw(scene);
-  const coords=points=>points.map(p=>p.join(",")).join(" ");
+  const coords=points=>points.map(p=>p.map(n=>Number(n.toFixed(3))).join(",")).join(" ");
   const profile=set(g,"g",{"data-component":"joined-cabinet"});
   scene.air.forEach(points=>set(profile,"polygon",{points:coords(points),class:classes.airway,style:"stroke:none"}));
   // Two passes join the ends and corners cleanly. Each inner divider exists once,
@@ -166,67 +166,85 @@ function drawHorn(g,draw){
   for(const args of scene.drivers)driver(g,...args);
   for(const args of scene.stations)drawJunction(g,...args);
 }
-// Stock two-pass fold, with the divider tapering toward the return. The open end
-// of the divider is the turn itself, so there is no second wall or dead slot.
-const foldTop=[[90,60],[486,60],[540,106],[540,178],[501,220],[90,220]];
-const dividerY=x=>128+(x-90)*.046;
+// One straight shared board provides a steady flare in both directions of
+// travel around the square return. The loaded layouts drive the opposite run.
+const fold={left:90,right:540,top:56,bottom:224,tip:456};
+const foldSlope=35/(fold.tip-fold.left);
+const foldTop=[[fold.left,fold.top],[fold.right,fold.top],[fold.right,fold.bottom],[fold.left,fold.bottom]];
+function foldDividerY(x,fromBottom=false){
+  const y=100+(x-fold.left)*foldSlope;
+  return fromBottom?fold.top+fold.bottom-y:y;
+}
 function foldAir(g){hornAir(g,foldTop);}
 function foldWalls(g){hornPanel(g,foldTop);}
-function foldDivider(g,mount=null){
-  const end=[466,145.3];
-  if(!mount)hornPanel(g,[[90,128],end],true);
+function foldDivider(g,{mount,fromBottom=false}={}){
+  const at=x=>[x,foldDividerY(x,fromBottom)];
+  const start=at(fold.left),end=at(fold.tip);
+  if(!mount)hornPanel(g,[start,end],true);
   else{
     const [x,r]=mount;
-    hornPanel(g,[[90,128],[x-r,dividerY(x-r)]],true);
-    hornPanel(g,[[x+r,dividerY(x+r)],end],true);
+    const span=r/Math.hypot(1,foldSlope);
+    hornPanel(g,[start,at(x-span)],true);
+    hornPanel(g,[at(x+span),end],true);
   }
 }
 function loaded(g,rear){
-  foldAir(g);foldWalls(g);foldDivider(g);
-  const r=20,y=174;
+  foldAir(g);foldWalls(g);foldDivider(g,{fromBottom:true});
+  const r=18,y=202;
+  const {left,bottom}=fold;
+  const deck=x=>foldDividerY(x,true);
   if(rear){
-    hornPanel(g,[[90,128],[90,y-r]]);
-    hornPanel(g,[[90,y+r],[90,220]]);
-    hornDriver(g,90,y,r);
+    hornPanel(g,[[left,deck(left)],[left,y-r]]);
+    hornPanel(g,[[left,y+r],[left,bottom]]);
+    hornDriver(g,left,y,r);
   }else{
     const partition=184;
-    hornPanel(g,[[90,128],[90,220]]);
-    const a=dividerY(partition);
-    hornPanel(g,[[partition,a],[partition,y-r]],true);
-    hornPanel(g,[[partition,y+r],[partition,220]],true);
+    hornPanel(g,[[left,deck(left)],[left,bottom]]);
+    hornPanel(g,[[partition,deck(partition)],[partition,y-r]],true);
+    hornPanel(g,[[partition,y+r],[partition,bottom]],true);
     hornDriver(g,partition,y,r,180);
   }
 }
 function tapped(g,closeTap){
-  foldAir(g);foldWalls(g);hornPanel(g,[[90,60],[90,128]]);
+  foldAir(g);foldWalls(g);hornPanel(g,[[fold.left,fold.top],[fold.left,foldDividerY(fold.left)]]);
   const x=closeTap?231:323, r=17;
-  foldDivider(g,[x,r]);
-  hornDriver(g,x,dividerY(x),r,92.6);
+  foldDivider(g,{mount:[x,r]});
+  hornDriver(g,x,foldDividerY(x),r,90+Math.atan(foldSlope)*180/Math.PI);
 }
 function offset(g,n){
   foldAir(g);
+  const {left:start,top}=fold;
   const x=[177,281,386][n], r=17, left=x-33,right=x+34;
-  hornAir(g,[[left,22],[right,22],[right,60],[left,60]]);
-  hornPanel(g,[[90,60],[x-r,60]],true);
-  hornPanel(g,[[x+r,60],...foldTop.slice(1)],true);
-  hornPanel(g,[[left,60],[left,22],[right,22],[right,60]]);
-  hornPanel(g,[[90,60],[90,128]]);
+  hornAir(g,[[left,22],[right,22],[right,top],[left,top]]);
+  hornPanel(g,[[start,top],[x-r,top]],true);
+  hornPanel(g,[[x+r,top],...foldTop.slice(1)],true);
+  hornPanel(g,[[left,top],[left,22],[right,22],[right,top]]);
+  hornPanel(g,[[start,top],[start,foldDividerY(start)]]);
   foldDivider(g);
-  hornDriver(g,x,60,r,270);
+  hornDriver(g,x,top,r,270);
 }
 function stubbed(g,n){
-  const base=135, end=532, lower=x=>134+(x-base)*(32/(end-base));
-  const x=[163,272,390,532][n], left=n===3?490:x-13,right=n===3?532:x+13;
-  const capX=n===3?454:x-28, ly=lower(left),ry=lower(right);
-  hornAir(g,[[75,82],[base,96],[end,60],[end,166],[base,134],[75,151]]);
-  hornAir(g,[[left,ly],[right,ry],[right-16,202],[capX+15,222],[capX-2,204],[left-13,188]]);
-  hornPanel(g,[[base,96],[end,60]]);
-  hornPanel(g,[[base,134],[left,ly]],true);
-  if(n!==3)hornPanel(g,[[right,ry],[end,166]],true);
-  hornPanel(g,[[left,ly],[left-13,188],[capX-2,204],[capX+15,222],[right-16,202],[right,ry]]);
-  hornPanel(g,[[base,96],[75,82],[75,151],[base,134]]);
-  hornDriver(g,base,115,19,180);
-  hornStation(g,x,n===3?113:lower(x)-9,n===3?"S4 · stub / mouth":`S${n+1} · closed stub`,n===3?475:x,244);
+  const throat=135,mouth=532,center=110,driveRadius=21;
+  const half=x=>driveRadius+(x-throat)*(37/(mouth-throat));
+  const lower=x=>center+half(x),upper=x=>center-half(x);
+  const station=[163,272,390,mouth][n], atMouth=n===3;
+  const left=atMouth?mouth-30:station-15, right=atMouth?mouth:station+15;
+  const cap=lower(station)+62, ly=lower(left), ry=lower(right);
+  const throatTop=[throat,upper(throat)], throatBottom=[throat,lower(throat)];
+  const mouthTop=[mouth,upper(mouth)], mouthBottom=[mouth,lower(mouth)];
+  const backTop=[79,77],backBottom=[79,143];
+  hornAir(g,[backTop,throatTop,mouthTop,mouthBottom,throatBottom,backBottom]);
+  hornAir(g,[[left,ly],[right,ry],[right,cap],[left,cap]]);
+  hornPanel(g,[throatTop,mouthTop]);
+  hornPanel(g,[throatBottom,[left,ly]],true);
+  if(!atMouth)hornPanel(g,[[right,ry],mouthBottom],true);
+  // No board across the entrance. SH4's exterior stub rail ends on the
+  // same plane as the open main mouth, rather than implying a fifth station.
+  hornPanel(g,[[left,ly],[left,cap],[right,cap],[right,ry]]);
+  hornPanel(g,[throatTop,backTop,backBottom,throatBottom]);
+  hornDriver(g,throat,center,driveRadius,180);
+  hornStation(g,station,atMouth?center:lower(station),
+    atMouth?"S4 · stub / mouth":`S${n+1} · closed stub`,atMouth?477:station,262);
 }
 function compound(scene,n){
   // Back-to-back passages on opposite faces of one common baffle. Each
@@ -235,12 +253,12 @@ function compound(scene,n){
   const frontStart=n===0?drive-31:n===1?207:n===2?184:172;
   const rearEnd=n===3?423:drive+32;
   const left=65, right=535;
-  const rearOutline=n>=2
-    ? [[left,62],[197,83],[252,103],[drive-34,105],[rearEnd,n===3?109:112]]
-    : [[left,64],[190,85],[drive-40,110],[rearEnd,112]];
-  const frontOutline=n===0
-    ? [[frontStart,170],[drive+25,172],[424,193],[right,223]]
-    : [[frontStart,n===3?164:166],[drive-36,174],[drive+26,182],[right,n===1?223:229]];
+  // Each main path has a single, straight taper. The offset closed legs
+  // remain distinct from the widening run they tee into.
+  const rearMouth=[left,n>=2?62:64],rearThroat=[drive,n===3?105:n===2?107:110];
+  const rearOutline=[rearMouth,rearThroat,[rearEnd,rearThroat[1]]];
+  const frontThroat=[drive,n===0?169:n===3?180:175],frontMouth=[right,n===0||n===1?223:229];
+  const frontOutline=[[frontStart,frontThroat[1]],frontThroat,frontMouth];
   hornAir(scene,[[left,y],...rearOutline,[rearEnd,y]]);
   hornAir(scene,[[frontStart,y],...frontOutline,[right,y]]);
   hornPanel(scene,[...rearOutline,[rearEnd,y]]);
@@ -279,10 +297,10 @@ function paraflex(scene,n){
   };
   const stops=[...new Set([...partial.map(p=>p[0]),drive-r,drive+r,merge-mergeGap,merge+mergeGap])].sort((a,b)=>a-b);
   const roof=stops.map(x=>[x,roofAt(x)]);
-  const base=[[left,175],[229,181],[368,197],[right,228]];
-  const loopTop=reversed
-    ? [[loopMin,69],[278,69],[375,84],[loopMax,106]]
-    : [[loopMin,106],[214,84],[313,69],[loopMax,69]];
+  // Linear widening on the main and return runs; the local H7 neck
+  // deliberately remains a separate feature in PH3 and PH4.
+  const base=[[left,175],[right,228]];
+  const loopTop=reversed?[[loopMin,61],[loopMax,101]]:[[loopMin,101],[loopMax,61]];
   hornAir(scene,[...roof,...base.slice().reverse()]);
   const loopFloor=roof.filter(([x])=>x>=loopMin&&x<=loopMax);
   hornAir(scene,[...loopTop,...loopFloor.slice().reverse()]);
