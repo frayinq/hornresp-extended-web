@@ -1307,11 +1307,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           diagrams.dataset.count=String(ids.length);
           for (const [i,id] of ids.entries()) {
             const selected=T.get(id);
-            const data=getTopologyDiagram(selected), label=wizardLabel(selected);
+            const state=i===0?draft:newEditorRecord(selected);
+            const data=getTopologyDiagram(selected,state), label=wizardLabel(selected);
             const pane=el("section","editor-topology-diagram-pane");
             pane.setAttribute("aria-label",(i ? "Comparison: " : "Selected: ")+label);
             if(i) pane.append(el("h4","editor-topology-diagram-title",label));
-            const visual=previewView==="cabinet" ? renderCabinetPreview({...selected,label}) :
+            const visual=previewView==="cabinet" ? renderCabinetPreview({...selected,label},state) :
               data ? renderTopologyDiagram(data) : null;
             if(visual) pane.append(visual);
             else pane.append(el("p","editor-topology-note",previewView==="cabinet" ?

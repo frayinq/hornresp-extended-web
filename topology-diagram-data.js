@@ -189,10 +189,40 @@ for(let i=0;i<=3;i++) drawings[i===0?"ch":"ch"+i]=compound(i);
 for(let i=1;i<=4;i++) drawings["ph"+i]=paraflex(i);
 
 export const topologyDiagrams=drawings;
-export function getTopologyDiagram(template, _state) {
+// OD/SH rear termination is independent of the closed horn leg or stub.
+// Match the bridge's _rear(): "none" or zero chamber dimensions omit the load.
+export function hasRearChamber(template, state) {
+  const v=state?.values ?? Object.fromEntries((template?.params||[]).map(p=>[p.key,p.value]));
+  return v.rear_kind!=="none" && Number(v.Vrc)>0 && Number(v.Lrc)>0;
+}
+const rearVariants=new Map();
+function hornRearVariant(base, enabled) {
+  const key=base.label+":"+enabled;
+  if(rearVariants.has(key)) return rearVariants.get(key);
+  let nodes=base.nodes, edges=base.edges;
+  if(enabled){
+    if(base.group==="offset"){
+      nodes=nodes.map(n=>n.id==="d"?{...n,y:61,align:"right"}:{...n,y:n.y-8});
+      nodes=[...nodes,chamber("rear",nodes.find(n=>n.id==="d").x,88,"Rear chamber","right",76,28)];
+    } else {
+      // Make room to the left of the throat without changing the branch order.
+      nodes=nodes.map(n=>({...n,x:29+(n.x-9)*61/74}));
+      nodes=[...nodes,chamber("rear",9,41,"Rear chamber","above",68,28)];
+    }
+    edges=[...edges,driverLink("d","rear")];
+  }
+  const result={...base,nodes,edges,
+    description:base.description+(enabled?" The opposite driver face loads the rear chamber.":" No rear chamber is enabled."),
+    note:base.note+" Optional throat chamber omitted."};
+  rearVariants.set(key,result);
+  return result;
+}
+export function getTopologyDiagram(template, state) {
   const id=typeof template==="string"?template:template?.id;
-  return topologyDiagrams[String(id||"").toLowerCase()] ||
+  const data=topologyDiagrams[String(id||"").toLowerCase()] ||
       topologyDiagrams[String(template?.topology||"").toLowerCase()] || null;
+  return data && ["offset","stubbed"].includes(data.group)
+    ? hornRearVariant(data,hasRearChamber(template,state)) : data;
 }
 
 

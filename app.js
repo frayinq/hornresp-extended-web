@@ -128,7 +128,7 @@ function cleanState(state) {
 function updateSchematic() {
   if(!current || current.stockReadOnly || !renderSchematic) return;
   const template=chooseTemplate(current);
-  const data=getTopologyDiagram(template);
+  const data=getTopologyDiagram(template,current);
   const showTopology=modelView==='topology'&&!!data;
   $('model-topology').disabled=!data;
   $('model-topology').setAttribute('aria-pressed',String(showTopology));
