@@ -1,5 +1,5 @@
 .hr-record-tabstrip{
-  display:flex;align-items:stretch;gap:.2rem;min-width:0;padding:.24rem .55rem 0;
+  display:flex;align-items:stretch;gap:.2rem;min-width:0;padding:.24rem .55rem .24rem;
   background:var(--hr-theme-top-bar,var(--surface,#e8eef6));
   border-bottom:1px solid var(--line,#b8c4d2)
 }
@@ -9,11 +9,11 @@
 }
 .hr-record-tab-item{
   display:flex;align-items:center;flex:none;min-width:0;max-width:min(19rem,75vw);min-height:2rem;
-  border:1px solid var(--line,#b8c4d2);border-block-end:0;border-radius:.28rem .28rem 0 0;
+  border:1px solid var(--line,#b8c4d2);border-radius:.28rem;
   color:var(--ink,#172333);background:var(--hr-theme-raised,var(--panel,#fff))
 }
 .hr-record-tab-item[data-selected=true]{
-  background:var(--paper,#fff);box-shadow:inset 0 2px var(--accent,#165a9d)
+  background:var(--paper,#fff);border-color:var(--accent,#165a9d);box-shadow:none
 }
 .hr-record-tabstrip :is(.hr-record-tab,.hr-record-tab-close,.hr-record-tab-new){
   border:0;min-height:1.8rem;color:var(--ink,#172333);background:transparent
@@ -40,7 +40,7 @@
     linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat
 }
 .hr-record-tab-close::before{transform:rotate(45deg)}
-.hr-record-tab-close{margin-inline-end:.13rem}
+.hr-record-tabstrip .hr-record-tab-close{width:1.65rem;height:1.55rem;min-height:1.55rem;margin-inline-end:.13rem}
 .hr-record-tab-new{margin-inline-start:.15rem}
 .hr-record-tabstrip[data-empty=true] .hr-record-tablist{flex:none}
 .hr-record-info{
@@ -58,12 +58,12 @@
 
 /* The compare mode stays pinned while the horizontally scrollable tabs move. */
 .hr-record-tabstrip > .hr-record-compare-mode{
-  flex:none;align-self:stretch;padding:.24rem .60rem;border:1px solid var(--line,#b8c4d2);border-block-end:0;
-  border-radius:.28rem .28rem 0 0;min-height:2rem;
+  flex:none;align-self:stretch;padding:.24rem .60rem;border:1px solid var(--line,#b8c4d2);
+  border-radius:.28rem;min-height:2rem;
   color:var(--ink,#172333);background:var(--hr-theme-raised,var(--panel,#fff));font-weight:600
 }
 .hr-record-tabstrip > .hr-record-compare-mode[aria-pressed=true]{
-  background:var(--paper,#fff);box-shadow:inset 0 2px var(--accent,#165a9d)
+  background:var(--paper,#fff);border-color:var(--accent,#165a9d);box-shadow:none
 }
 .hr-record-tabstrip > .hr-record-compare-mode:focus-visible{outline-offset:-2px}
 .hr-record-tab-compare{align-self:stretch;display:grid;place-items:center;min-width:1.7rem;padding-inline-start:.2rem;cursor:pointer}
