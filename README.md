@@ -1,5 +1,7 @@
 # Hornresp Extended Web
 
+**Open in browser:** [Main](https://frayinq.github.io/hornresp-extended-web/) · [Fray preview](https://frayinq.github.io/hornresp-extended-web/preview/fray/) · [Aaron preview](https://frayinq.github.io/hornresp-extended-web/preview/aaron/)
+
 An unofficial browser-based loudspeaker enclosure simulator. The numerical solver runs locally in a Web Worker using Pyodide. It does not upload your designs or saved driver records. The GitHub build loads the pinned Pyodide 0.27.7 runtime from its recommended CDN. The downloadable web build can use the included runtime offline.
 
 ## Run locally
