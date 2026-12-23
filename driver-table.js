@@ -1,3 +1,4 @@
+const {driverXmax,setDriverXmax}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 /**
  * Focused E-M / Thiele-Small editor. Native metric numbers are maintained in
  * state; only dimensions are converted for display. Blank means not supplied/known.
@@ -443,6 +444,30 @@ export function renderDriverTable({container,state,template,units="metric",chang
   }
   addRows(DRIVER_KEYS,"Hornresp E-M");
   addRows(COMMON,"Datasheet T/S");
+  // The stock driver extra already contains Xmax for imported/bundled presets.
+  // Use that field so editing, copying, saving and exporting retain the value.
+  const xmaxRow=el("tr"),xmaxHeading=el("th"),xmaxField=el("td"),xmaxResolved=el("td","hr-driver-value");
+  xmaxHeading.scope="row";
+  const xmaxLabel=el("label",null,"Xmax"),xmaxInput=el("input","editor-number"),xmaxEntry=el("span","hr-unit-entry hr-driver-entry");
+  xmaxInput.id=prefix+"-Xmax";xmaxLabel.htmlFor=xmaxInput.id;
+  xmaxInput.type="number";xmaxInput.step="any";xmaxInput.min="0";
+  xmaxInput.value=driverXmax(state)??"";
+  xmaxInput.dataset.desktopWheelStep="0.1";
+  xmaxInput.title=xmaxLabel.title="One-way linear peak excursion in mm, from the driver datasheet. Optional; not peak-to-peak or an inferred T/S parameter.";
+  xmaxHeading.append(xmaxLabel);xmaxEntry.append(xmaxInput,el("span","hr-input-unit","mm"));xmaxField.append(xmaxEntry);
+  xmaxRow.append(xmaxHeading,xmaxField,xmaxResolved);tbody.append(xmaxRow);
+  const paintXmax=()=>{xmaxResolved.textContent=driverXmax(state)??"Unknown";};
+  paintXmax();
+  xmaxInput.addEventListener("input",()=>{
+    if(xmaxInput.validity.badInput)return;
+    if(xmaxInput.value===""){setDriverXmax(state,null);xmaxInput.setCustomValidity("");}
+    else if(xmaxInput.valueAsNumber>0&&Number.isFinite(xmaxInput.valueAsNumber)){setDriverXmax(state,xmaxInput.valueAsNumber);xmaxInput.setCustomValidity("");}
+    else{xmaxInput.setCustomValidity("Enter a positive value or clear the field.");return;}
+    paintXmax();changed();
+  });
+  xmaxInput.addEventListener("blur",()=>{
+    if(!xmaxInput.checkValidity()){xmaxInput.value=driverXmax(state)??"";xmaxInput.setCustomValidity("");paintXmax();}
+  });
   function applyCmsUnit(unit) {
     if(!cmsUnits.has(unit) || malformed.has("Cms") || rows.Cms.input.validity?.badInput) {
       cmsSelect.value=cmsUnit;
@@ -522,6 +547,7 @@ export function renderDriverTable({container,state,template,units="metric",chang
   }
   clear.addEventListener("click",()=>{
     source={}; malformed.clear(); leFrequencyHz=null; leReference.value="";
+    setDriverXmax(state,null);xmaxInput.value="";xmaxInput.setCustomValidity("");paintXmax();
     for(const row of Object.values(rows)) row.input.value="";
     refresh(true); rows.Sd.input.focus();
   });

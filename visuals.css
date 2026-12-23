@@ -94,3 +94,8 @@
   overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable
 }
 .hr-plot[data-panel=velocity] .hr-plot-menu-curve span{overflow-wrap:anywhere}
+
+.hr-chart-xmax{stroke:#bc6400;stroke-width:1.6;stroke-dasharray:6 3;vector-effect:non-scaling-stroke}
+.hr-chart-xmax-label{fill:#bc6400;font-size:11px;font-weight:600}
+html[data-theme="dark"] .hr-chart-xmax{stroke:#ffb759}
+html[data-theme="dark"] .hr-chart-xmax-label{fill:#ffb759}
