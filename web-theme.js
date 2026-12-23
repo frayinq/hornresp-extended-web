@@ -13,25 +13,25 @@ const groups=[
     ["section-bar","Section heading background","#e6edf6","#2a2a2a","Header strips above the system model, editor and graphs."],
     ["status-bar","Status bar background","#f8fafc","#2a2a2a","Bottom strip that reports solver and file status."],
     ["dialog","Dialog background","#ffffff","#212121","Wizard, help and other application dialogs."],
-    ["overlay","Dialog backdrop","#12243a55","#0c0a09b5","Tint laid over the page when a modal is open. The final two digits control opacity."],
-    ["shadow","Dialog shadow","#15203140","#0c0a09b0","Shadow behind a dialog. The final two digits control opacity."],
+    ["overlay","Dialog backdrop","#12243a55","#0b0b0bb5","Tint laid over the page when a modal is open. The final two digits control opacity."],
+    ["shadow","Dialog shadow","#15203140","#0b0b0bb0","Shadow behind a dialog. The final two digits control opacity."],
     ["table-stripe","Alternating table rows","#f2f6fa","#252525","Tint on every other geometry row to make long tables easier to scan."],
     ["table-divider","Geometry row divider","#dce4ec","#515151","Thin line separating rows in the compact geometry table."],
     ["diagram-panel","Diagram card background","#f9fbfd","#232323","Background around each topology preview in the New Record wizard."],
   ]],
   ["Text & controls",[
-    ["ink","Main text","#172333","#fff6f5","Primary page text, headings and many control labels."],
-    ["muted","Secondary text","#4d5d71","#c6bcb7","Quiet labels, units, hints and status text."],
+    ["ink","Main text","#172333","#f3f3f3","Primary page text, headings and many control labels."],
+    ["muted","Secondary text","#4d5d71","#bdbdbd","Quiet labels, units, hints and status text."],
     ["border","Panel border","#b8c4d2","#515151","Standard separators, panel outlines and section dividers."],
     ["border-strong","Control border","#899cb1","#7b7b7b","Outline around editable fields and modal windows."],
     ["accent","Control accent","#165a9d","#c3c3c3","Slider, checkbox and selected control accent color."],
     ["focus","Keyboard focus ring","#145a95","#d5d5d5","Outline that shows where keyboard input will go."],
     ["input","Input background","#ffffff","#1c1c1c","Background behind numeric, text and dropdown values."],
-    ["input-text","Input text","#172333","#fff6f5","Values entered in inputs and the selected text of dropdowns."],
-    ["select-arrow","Dropdown arrow","#4d5d71","#c6bcb7","Small chevron on a select box."],
+    ["input-text","Input text","#172333","#f3f3f3","Values entered in inputs and the selected text of dropdowns."],
+    ["select-arrow","Dropdown arrow","#4d5d71","#bdbdbd","Small chevron on a select box."],
     ["button","Button background","#edf3fa","#303030","Ordinary command button fill."],
     ["button-hover","Hovered button","#dbe9f8","#3e3e3e","Button fill when the pointer is over it."],
-    ["button-text","Button text","#172333","#fff6f5","Text on ordinary command buttons."],
+    ["button-text","Button text","#172333","#f3f3f3","Text on ordinary command buttons."],
     ["link","Links","#165a9d","#d0d0d0","Color for links not previously visited."],
     ["visited","Visited links","#663b93","#d1bbfb","Color for links previously opened."],
   ]],
@@ -43,16 +43,16 @@ const groups=[
     ["error","Error text","#9b2525","#ff9ba1","Error text, including failed calculations and invalid driver values."],
     ["error-border","Invalid field border","#ad5056","#ff9ba1","Outline of a field that needs correcting."],
     ["tooltip","Tooltip background","#f5f8fc","#2d2d2d","Floating help box shown for an editor control."],
-    ["tooltip-ink","Tooltip text","#172333","#fff6f5","Text inside a floating help box."],
+    ["tooltip-ink","Tooltip text","#172333","#f3f3f3","Text inside a floating help box."],
     ["tooltip-border","Tooltip border","#576a7c","#7b7b7b","Outline separating a tooltip from the editor behind it."],
-    ["tooltip-shadow","Tooltip shadow","#12243a33","#0c0a0990","Soft edge behind a tooltip. Eight-digit hex adds opacity."],
+    ["tooltip-shadow","Tooltip shadow","#12243a33","#0b0b0b90","Soft edge behind a tooltip. Eight-digit hex adds opacity."],
   ]],
   ["Graphs",[
     ["graph-panel","Graph card background","#ffffff","#212121","Surface behind the chart legend and its frame."],
     ["graph-header","Graph heading background","#ffffff","#282828","Strip behind the graph title, controls and cursor readout."],
     ["plot-surface","Plotting surface","#ffffff","#212121","Area behind grid lines and response traces."],
-    ["plot-ink","Graph labels","#172333","#fff6f5","Frequency and level tick labels and graph title."],
-    ["plot-muted","Graph units and readouts","#4d5d71","#c6bcb7","Axis units, readouts and secondary legend text."],
+    ["plot-ink","Graph labels","#172333","#f3f3f3","Frequency and level tick labels and graph title."],
+    ["plot-muted","Graph units and readouts","#4d5d71","#bdbdbd","Axis units, readouts and secondary legend text."],
     ["grid-minor","Minor grid lines","#d5dfe2","#383838","Fainter subdivisions between major graph ticks."],
     ["grid-major","Major grid lines","#aab9bf","#585858","Grid lines associated with the main graph ticks."],
     ["axes","Plot outline","#8d9da4","#7b7b7b","Outline around the plotted data bounds."],
@@ -66,42 +66,42 @@ const groups=[
       "Curve, legend swatch and cursor marker for palette slot "+(i+1)+". Slots repeat after the eighth trace; dash styles remain independent."]),
   ]],
   ["System schematic",[
-    ["model-horn","Horn fill","#d7eaf4","#393430","Fill of the first horn path in the live size-changing system schematic."],
-    ["model-horn-alt","Alternate horn fill","#e3f1f4","#48413b","Second horn or branch fill, for distinguishing neighboring paths."],
-    ["model-outline","Horn outline","#1c566f","#b9a38f","Line along the boundary of a horn path."],
-    ["model-center","Acoustic centerline","#486472","#b0a49b","Dashed line down a live horn path."],
+    ["model-horn","Horn fill","#d7eaf4","#353535","Fill of the first horn path in the live size-changing system schematic."],
+    ["model-horn-alt","Alternate horn fill","#e3f1f4","#424242","Second horn or branch fill, for distinguishing neighboring paths."],
+    ["model-outline","Horn outline","#1c566f","#aaaaaa","Line along the boundary of a horn path."],
+    ["model-center","Acoustic centerline","#486472","#aaaaaa","Dashed line down a live horn path."],
     ["model-driver","Driver / tap mark","#9b3d14","#ffac72","Live driver marks, tap positions and branch connectors."],
-    ["model-baffle","Baffle line","#536a72","#ac9f96","Baffle edge for the direct-radiator system drawing."],
-    ["model-chamber","Chamber fill","#e2edf0","#373331","Area inside a chamber on the live system diagram."],
-    ["model-chamber-line","Chamber outline","#536a72","#b6a7a0","Line around live chamber shapes."],
+    ["model-baffle","Baffle line","#536a72","#a5a5a5","Baffle edge for the direct-radiator system drawing."],
+    ["model-chamber","Chamber fill","#e2edf0","#353535","Area inside a chamber on the live system diagram."],
+    ["model-chamber-line","Chamber outline","#536a72","#aaaaaa","Line around live chamber shapes."],
     ["model-port","Port fill","#efe8d6","#443b26","Area inside live port or duct shapes."],
     ["model-port-line","Port outline","#77602d","#e1bf75","Line around live port shapes."],
-    ["model-ink","Schematic labels","#172333","#fff6f5","Live diagram labels and primary dimension readouts."],
-    ["model-muted","Schematic readout captions","#4d5d71","#c6bcb7","Path names and dimension captions beneath the schematic."],
+    ["model-ink","Schematic labels","#172333","#f3f3f3","Live diagram labels and primary dimension readouts."],
+    ["model-muted","Schematic readout captions","#4d5d71","#bdbdbd","Path names and dimension captions beneath the schematic."],
   ]],
   ["Topology diagrams",[
     ["topo-paper","Diagram background","#fbfdfe","#1e1e1e","Drawing surface in topology comparison diagrams."],
     ["topo-border","Diagram frame","#b8c9d0","#515151","Outer frame around each topology drawing."],
-    ["topo-ink","Diagram labels and stations","#203444","#fff6f5","Main labels and node marks in the topology chooser."],
-    ["topo-muted","Secondary diagram labels","#4d6371","#c6bcb7","Smaller edge labels, captions and notes."],
-    ["topo-fill","Horn-path fill","#dceaf1","#393430","Fill inside horns in the reference topology diagrams."],
-    ["topo-line","Horn and chamber outline","#3d687e","#b8a597","Outlines of horn paths, chamber bodies and stations."],
-    ["topo-center","Path centerline","#526b7a","#b3a499","Line connecting topology elements."],
-    ["topo-duct","Duct centerline","#688291","#ad9f95","Dashed centerline inside an acoustic duct."],
-    ["topo-coupling","Coupling fill","#edf3f7","#3e3733","Fill inside a link coupling two parts of the topology."],
-    ["topo-wire","Electrical link","#7b8a91","#a79c96","Dashed electrical connection in reference diagrams."],
+    ["topo-ink","Diagram labels and stations","#203444","#f3f3f3","Main labels and node marks in the topology chooser."],
+    ["topo-muted","Secondary diagram labels","#4d6371","#bdbdbd","Smaller edge labels, captions and notes."],
+    ["topo-fill","Horn-path fill","#dceaf1","#353535","Fill inside horns in the reference topology diagrams."],
+    ["topo-line","Horn and chamber outline","#3d687e","#aaaaaa","Outlines of horn paths, chamber bodies and stations."],
+    ["topo-center","Path centerline","#526b7a","#a9a9a9","Line connecting topology elements."],
+    ["topo-duct","Duct centerline","#688291","#a3a3a3","Dashed centerline inside an acoustic duct."],
+    ["topo-coupling","Coupling fill","#edf3f7","#383838","Fill inside a link coupling two parts of the topology."],
+    ["topo-wire","Electrical link","#7b8a91","#a0a0a0","Dashed electrical connection in reference diagrams."],
     ["topo-driver-line","Driver outline","#8e4527","#ffac72","Driver cone outline and links that represent driver motion."],
     ["topo-driver-fill","Driver fill","#f2e3d8","#523729","Inside the loudspeaker cone symbol."],
-    ["topo-chamber","Chamber fill","#edf4f7","#373331","Fill inside boxes or coupling chambers."],
+    ["topo-chamber","Chamber fill","#edf4f7","#353535","Fill inside boxes or coupling chambers."],
     ["topo-port","Port fill","#f0e8d5","#443b26","Fill inside highlighted port passages."],
     ["topo-port-line","Port and passive radiator line","#806226","#e1bf75","Outlines of ports and marks for passive radiators."],
-    ["topo-mouth","Mouth and open-air mark","#31647c","#d3ba9f","Radiating mouth and open-air symbols."],
-    ["topo-leader","Label leader line","#7b909b","#a79c96","Fine lines connecting a label to a diagram part."],
+    ["topo-mouth","Mouth and open-air mark","#31647c","#bfbfbf","Radiating mouth and open-air symbols."],
+    ["topo-leader","Label leader line","#7b909b","#a0a0a0","Fine lines connecting a label to a diagram part."],
   ]],
   ["Menus",[
     ["menu-bg","Menu panel background","#ffffff","#212121","Background of fly-out File, Settings and Help menus."],
-    ["menu-ink","Menu text","#172333","#fff6f5","Menu names and command labels."],
-    ["menu-muted","Keyboard shortcuts","#4d5d71","#c6bcb7","Shortcut hints and secondary menu marks."],
+    ["menu-ink","Menu text","#172333","#f3f3f3","Menu names and command labels."],
+    ["menu-muted","Keyboard shortcuts","#4d5d71","#bdbdbd","Shortcut hints and secondary menu marks."],
     ["menu-hover","Menu highlight","#dae5ef","#383838","Fill behind a hovered or open menu command."],
     ["menu-line","Menu border and dividers","#b8c4d2","#515151","Popup outlines and lines between command groups."],
     ["menu-shadow","Menu shadow","#00000040","#00000075","Shadow behind an open menu. Eight-digit hex adds opacity."],
@@ -152,7 +152,9 @@ const darkSurfaceRamps={
   violet: ["#191620","#1e1a27","#201c2a","#241f2e","#262130","#292433","#2c2738","#302a3d","#332d41","#363044","#453c56","#5c536f","#897d9c"],
   rose:   ["#1d161a","#231a20","#261c22","#2a1f25","#2c2127","#2f242a","#33272e","#362a31","#392d35","#3c3038","#4c3c46","#65515c","#917986"],
 };
-const presetKeys=(mode)=>mode==="dark" ? [...accentKeys,...darkSurfaceTones.flat()] : accentKeys;
+// Neutral default also resets old warm text and nonsemantic schematic colors.
+const darkNeutralKeys=["ink","muted","input-text","select-arrow","button-text","tooltip-ink","plot-ink","plot-muted","model-ink","model-muted","model-horn","model-horn-alt","model-outline","model-center","model-baffle","model-chamber","model-chamber-line","topo-ink","topo-muted","topo-fill","topo-line","topo-center","topo-duct","topo-coupling","topo-wire","topo-chamber","topo-mouth","topo-leader","menu-ink","menu-muted"];
+const presetKeys=(mode)=>mode==="dark" ? [...accentKeys,...darkSurfaceTones.flat(),...darkNeutralKeys] : accentKeys;
 export function accentPresetValues(mode,id) {
   const preset=accentPresets.find(([key])=>key===id);
   if(!preset||!(mode==="light"||mode==="dark"))return null;
@@ -163,6 +165,7 @@ export function accentPresetValues(mode,id) {
     darkSurfaceTones.forEach((keys,i)=>{
       for(const key of keys) values[key]=ramp?.[i]??fields.get(key).dark;
     });
+    if(id==="default")for(const key of darkNeutralKeys)values[key]=fields.get(key).dark;
   }
   return values;
 }
@@ -207,7 +210,7 @@ function ratio(foreground,background,base) {
   return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
 }
 
-export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
+export function createThemeSettings({getTheme, setAppearance=()=>{}, setStatus=()=>{}}={}) {
   const root=document.documentElement;
   const activeMode=()=> {
     const selected=getTheme?.();
@@ -219,7 +222,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
   let studio={}, recovery=null;
   try { studio=JSON.parse(localStorage.getItem(STUDIO_KEY))||{}; } catch {}
   try { recovery=JSON.parse(sessionStorage.getItem(DRAFT_KEY)); } catch {}
-  let draft=null, dialog=null, editing="light", group=groups[0][0], rowHost, note, formStatus, preview, commit, popup, popupAnchor, accentSelect;
+  let draft=null, dialog=null, originalMode="light", editing="light", group=groups[0][0], rowHost, note, formStatus, preview, commit, popup, popupAnchor, accentSelect;
   const rememberStudio=()=>{
     studio={editing,group};
     try { localStorage.setItem(STUDIO_KEY,JSON.stringify(studio)); } catch {}
@@ -248,8 +251,8 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
     }
     if(note && draft) {
       note.textContent= editing===mode ?
-        "Editing the active palette. Changes preview immediately until you cancel or apply." :
-        "Editing the inactive palette. The sample below previews it; your workspace stays in "+mode+" mode.";
+        "Changes preview in the selected appearance. Apply to keep them, or Cancel to restore the previous appearance." :
+        "Previewing the selected colors.";
     }
   }
   function hideHelp(target) {
@@ -376,6 +379,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
     clearRecovery();
     errors.clear();
     hideHelp();
+    setAppearance(originalMode,false);
     apply();
   }
   function save() {
@@ -384,6 +388,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
     draft=null;
     clearRecovery();
     hideHelp();
+    setAppearance(editing,true);
     apply();
     try {
       localStorage.setItem(THEME_STORAGE_KEY,JSON.stringify(profiles));
@@ -410,7 +415,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
       label.append(control);selectors.append(label);
       return control;
     };
-    const scheme=select("Palette",[["light","Light"],["dark","Dark"]],v=>{editing=v;rememberStudio();dialog.dataset.profile=v;renderRows();update();});
+    const scheme=select("Appearance",[["light","Light"],["dark","Dark"]],v=>{editing=v;rememberStudio();dialog.dataset.profile=v;setAppearance(v,false);renderRows();update();});
     scheme.dataset.role="profile";
     accentSelect=select("Accent preset",[...accentPresets.map(([id,label])=>[id,label]),["custom","Custom"]],changeAccent);
     accentSelect.querySelector('option[value="custom"]').disabled=true;
@@ -437,7 +442,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
     const button=(label,action,cls)=>{
       const n=el("button",cls,label);n.type="button";n.addEventListener("click",action);buttons.append(n);return n;
     };
-    button("Reset palette",resetProfile,"hr-theme-reset-all").title="Restore defaults for the selected light or dark palette. Apply to keep the reset.";
+    button("Reset colors",resetProfile,"hr-theme-reset-all").title="Restore defaults for the selected light or dark palette. Apply to keep the reset.";
     button("Cancel",()=>{discard();dialog.close();});
     commit=button("Apply colors",save,"hr-theme-apply");
     const footer=el("footer","hr-theme-footer");footer.append(formStatus,buttons);
@@ -451,8 +456,10 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
   function open() {
     if(dialog?.open) return;
     if(!dialog) initDialog();
+    originalMode=activeMode();
     draft=readThemeProfiles(recovery||profiles);
-    editing=["light","dark"].includes(studio.editing)?studio.editing:activeMode();
+    editing=recovery&&["light","dark"].includes(studio.editing)?studio.editing:originalMode;
+    setAppearance(editing,false);
     group=groups.some(([key])=>key===studio.group)?studio.group:groups[0][0];
     errors.clear();
     dialog.dataset.profile=editing;

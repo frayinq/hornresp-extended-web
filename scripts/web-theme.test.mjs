@@ -33,9 +33,14 @@ test('default restores original dark surfaces; light presets leave surfaces alon
 
 test('dark Default keeps gray surfaces and controls instead of a warm cast',()=>{
   const colors=accentPresetValues('dark','default');
-  for(const key of ['page','pane','top-bar','accent','focus','link','plot-button-on','plot-button-ink','menu-hover']){
+  for(const key of ['page','pane','top-bar','accent','focus','link','plot-button-on','plot-button-ink','menu-hover','ink','muted','input-text','model-horn','model-outline','topo-line','topo-muted','menu-ink']){
     const [r,g,b]=colors[key].slice(1).match(/../g);
     assert.equal(r,g,key);
     assert.equal(g,b,key);
   }
+});
+
+test('dark default does not neutralize semantic warning, driver, port and trace colors',()=>{
+ const colors=accentPresetValues('dark','default');
+ for(const key of ['warning-bg','warning-ink','model-driver','model-port','topo-port-line','trace-1']) assert.equal(Object.hasOwn(colors,key),false);
 });

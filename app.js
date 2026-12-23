@@ -553,10 +553,10 @@ async function runLatest() {
     else if(activeTab()?.kind!=='comparison'&&!inlineGraphs())showCalculating(false);
   }
 }
-function setTheme(value) {
+function setTheme(value,{persist=true}={}) {
   const theme = value==='light'?'light':'dark';
   document.documentElement.dataset.theme=theme;
-  saveLocal(themeKey,theme);
+  if(persist)saveLocal(themeKey,theme);
   themeSettings?.apply();
   syncMenu();
   return {theme};
@@ -975,7 +975,7 @@ createWebContextMenu({
     if(panel.isConnected&&!panel.hidden)plots?.toggle(panel.dataset.panel);
   }
 });
-const themeSettings=createThemeSettings({getTheme:()=>document.documentElement.dataset.theme,setStatus:status});
+const themeSettings=createThemeSettings({getTheme:()=>document.documentElement.dataset.theme,setAppearance:(mode,persist)=>setTheme(mode,{persist}),setStatus:status});
 setTheme(getLocal(themeKey));
 requestAnimationFrame(()=>themeSettings.resume());
 async function initialize() {
