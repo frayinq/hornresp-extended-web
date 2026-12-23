@@ -780,11 +780,12 @@ async function browserRun(action,payload={}) {
   }
   await handleSharedAction(action,payload);
 }
+const previewBanner=()=>[...document.querySelectorAll('[role="note"]')].find(e=>
+  /^Branch preview: [a-z0-9-]+ · [a-f0-9]{7}$/.test(e.textContent.trim()) ||
+  e.classList.contains('hr-preview-banner'));
 function showPreviewUpdate(next) {
-  const match=[...document.querySelectorAll('[role="note"]')].find(e=>
-    /^Branch preview: [a-z0-9-]+ · [a-f0-9]{7}$/.test(e.textContent.trim()) ||
-    e.classList.contains('hr-preview-banner'));
-  if(!match){status('A new version is available. Refresh when you’re ready.');return;}
+  const match=previewBanner();
+  if(!match)return;
   if(match.querySelector('.hr-preview-notice'))return;
   const branch=match.textContent.match(/^Branch preview: ([a-z0-9-]+)/)?.[1]||'branch';
   match.classList.add('hr-preview-banner');
@@ -804,27 +805,21 @@ function showPreviewUpdate(next) {
     url.searchParams.set('t',Date.now());
     location.replace(url);
   });
-  notice.append(label,refresh);match.append(notice);
+  notice.append(label,refresh);match.prepend(notice);
 }
-// A deployment may briefly serve mismatched HTML and revision metadata. Never
-// refresh for the user: both setup dialogs and unsaved edits stay in place.
+// Compare the version in the actual published HTML. A separate revision
+// request can hit a different cache and leave the two documents disagreeing.
 async function checkForUpdate() {
-  if(polling||document.hidden)return;
+  if(polling||document.hidden||!rev||!previewBanner())return;
   polling=true;
   try {
-    const response=await fetch('./revision.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(4000)});
-    if(!response.ok)return;
-    const next=(await response.json()).revision;
-    if(typeof next!=='string'|| !/^[0-9a-f]{16}$/.test(next)||next===rev||refreshVersion===next)return;
-    // The static host can serve stale JSON or HTML on different edges. Offer an
-    // update only after the next HTML itself advertises the same version.
-    const url=new URL('./',location.href);
-    url.searchParams.set('preview',next);
+    const url=new URL('index.html',location.href);
     url.searchParams.set('check',Date.now());
-    const html=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(4000)});
-    if(!html.ok)return;
-    const source=await html.text();
-    if(!source.includes('src="app.js?v='+next+'"'))return;
+    const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)return;
+    const source=await response.text();
+    const next=source.match(/src="app\.js\?v=([a-f0-9]{16})"/)?.[1];
+    if(!next||next===rev||refreshVersion===next)return;
     refreshVersion=next;
     showPreviewUpdate(next);
   } catch{} finally {polling=false;}
@@ -854,7 +849,8 @@ $('clear-room-gain')?.addEventListener('click',()=>setProfile(null));
 $('wizard').addEventListener('close',()=>{newPending=false;});
 document.addEventListener('visibilitychange',checkForUpdate);
 addEventListener('pagehide',()=>{if(recordTabUI){checkpointTab();persistRecords();}});
-setInterval(checkForUpdate,30000);
+setInterval(checkForUpdate,20000);
+checkForUpdate();
 enableDesktopWheel();
 const {createShortcutSettings}=await import(moduleUrl('web-shortcuts.js'));
 const shortcutSettings=createShortcutSettings(document);
