@@ -10,6 +10,7 @@ const RANGES=Object.freeze([
   {keys:["vertical","excursion","mm"],label:"Excursion (mm)",name:"Excursion",unit:"mm"},
   {keys:["vertical","impedance","Ω"],label:"Impedance (Ω)",name:"Impedance",unit:"Ω"},
   {keys:["vertical","velocity","m/s"],label:"Particle velocity (m/s)",name:"Particle velocity",unit:"m/s"},
+  {keys:["vertical","apparent-driver-power","W"],label:"Apparent vs driver power (W)",name:"Apparent vs driver power",unit:"W"},
   {keys:["vertical","driver-power","W"],label:"Input / output power (W)",name:"Input / output power",unit:"W"},
   {keys:["vertical","phase","°"],label:"Wrapped acoustic phase (°)",name:"Acoustic phase",unit:"°",signed:true},
   {keys:["vertical","phase","deg"],label:"Unwrapped acoustic phase (°)",name:"Acoustic phase",unit:"deg",signed:true}
