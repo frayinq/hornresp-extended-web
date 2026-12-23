@@ -1,4 +1,4 @@
-const {driverXmax,setDriverXmax}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
+const {driverXmax,setDriverXmax,driverDimensions,setDriverDimension}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 /**
  * Focused E-M / Thiele-Small editor. Native metric numbers are maintained in
  * state; only dimensions are converted for display. Blank means not supplied/known.
@@ -468,6 +468,32 @@ export function renderDriverTable({container,state,template,units="metric",chang
   xmaxInput.addEventListener("blur",()=>{
     if(!xmaxInput.checkValidity()){xmaxInput.value=driverXmax(state)??"";xmaxInput.setCustomValidity("");paintXmax();}
   });
+  const dimInputs={};
+  const dimFactor=units==="imperial"?1/2.54:1,dimUnit=units==="imperial"?"in":"cm";
+  const dimDisplay=n=>Number.isFinite(n)?String(Number((n*dimFactor).toFixed(units==="imperial"?1:2))):"";
+  for(const [key,label,tip] of [
+    ["diameter","Driver diameter","Nominal outside frame diameter, not Sd. Used only for the size model; leave blank to estimate from Sd."],
+    ["depth","Mounting depth","Distance behind the mounting flange to the back of the motor. Cabinet preview only; not a solver input. Leave blank for an estimate."]
+  ]){
+    const row=el("tr"),heading=el("th"),field=el("td"),resolvedCell=el("td","hr-driver-value");
+    heading.scope="row";
+    const title=el("label",null,label),input=el("input","editor-number"),entry=el("span","hr-unit-entry hr-driver-entry");
+    input.id=prefix+"-dimension-"+key;title.htmlFor=input.id;
+    input.type="number";input.step="any";input.min="0";input.title=title.title=tip;
+    input.value=dimDisplay(driverDimensions(state)[key]);input.dataset.desktopWheelStep="0.1";
+    heading.append(title);entry.append(input,el("span","hr-input-unit",dimUnit));field.append(entry);row.append(heading,field,resolvedCell);tbody.append(row);
+    const paint=()=>{resolvedCell.textContent=driverDimensions(state)[key]===undefined?"Auto":dimDisplay(driverDimensions(state)[key]);};
+    paint();
+    input.addEventListener("input",()=>{
+      if(input.validity.badInput)return;
+      if(input.value==="")setDriverDimension(state,key,null);
+      else if(input.valueAsNumber>0&&Number.isFinite(input.valueAsNumber))setDriverDimension(state,key,input.valueAsNumber/dimFactor);
+      else{input.setCustomValidity("Enter a positive dimension or clear the field.");return;}
+      input.setCustomValidity("");paint();changed();
+    });
+    input.addEventListener("blur",()=>{if(!input.checkValidity()){input.value=dimDisplay(driverDimensions(state)[key]);input.setCustomValidity("");paint();}});
+    dimInputs[key]={input,paint};
+  }
   function applyCmsUnit(unit) {
     if(!cmsUnits.has(unit) || malformed.has("Cms") || rows.Cms.input.validity?.badInput) {
       cmsSelect.value=cmsUnit;
@@ -548,6 +574,7 @@ export function renderDriverTable({container,state,template,units="metric",chang
   clear.addEventListener("click",()=>{
     source={}; malformed.clear(); leFrequencyHz=null; leReference.value="";
     setDriverXmax(state,null);xmaxInput.value="";xmaxInput.setCustomValidity("");paintXmax();
+    for(const [key,{input,paint}] of Object.entries(dimInputs)){setDriverDimension(state,key,null);input.value="";input.setCustomValidity("");paint();}
     for(const row of Object.values(rows)) row.input.value="";
     refresh(true); rows.Sd.input.focus();
   });

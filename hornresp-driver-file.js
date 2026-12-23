@@ -21,7 +21,13 @@ export function cleanHornrespDriverData(data) {
     if(Number.isFinite(value)&&value>=0&&(!FLAG.has(key)||value===0||value===1))extra[key]=value;
   }
   const name=nameText(data.name);
-  return name||Object.keys(extra).length ? {name,extra} : undefined;
+  const dimensionsCm={};
+  for(const k of ["diameter","depth"]){
+    const v=data.dimensionsCm?.[k];
+    if(Number.isFinite(v)&&v>0)dimensionsCm[k]=v;
+  }
+  return name||Object.keys(extra).length||Object.keys(dimensionsCm).length
+    ? {name,extra,...(Object.keys(dimensionsCm).length?{dimensionsCm}:{})} : undefined;
 }
 
 /** Xmax is optional one-way peak displacement (mm), not a T/S inference. */
@@ -37,6 +43,20 @@ export function setDriverXmax(state,value) {
   const next=cleanHornrespDriverData(data);
   if(next)state.hornrespDriver=next;else delete state.hornrespDriver;
   return state;
+}
+// Cabinet-only values, intentionally NOT exported as nonstandard Hornresp TXT fields.
+export function driverDimensions(state){
+  return cleanHornrespDriverData(state?.hornrespDriver)?.dimensionsCm??{};
+}
+export function setDriverDimension(state,key,value){
+  if(!["diameter","depth"].includes(key))throw new Error("Unknown driver dimension.");
+  const data=cleanHornrespDriverData(state.hornrespDriver)??{name:"",extra:{}};
+  data.dimensionsCm??={};
+  if(value==null||value==="")delete data.dimensionsCm[key];
+  else if(Number.isFinite(value)&&value>0)data.dimensionsCm[key]=value;
+  else throw new Error("Enter a positive driver dimension.");
+  const next=cleanHornrespDriverData(data);
+  if(next)state.hornrespDriver=next;else delete state.hornrespDriver;
 }
 export function parseHornrespDriver(text) {
   if(typeof text!=="string") throw new Error("Choose a Hornresp driver text file.");

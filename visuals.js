@@ -1,3 +1,4 @@
+const {directSizeLayout,drawDirectSizeModel}=await import(new URL("./direct-size-model.js"+new URL(import.meta.url).search,import.meta.url));
 const NS = 'http://www.w3.org/2000/svg';
 const panels = [
   ['power', 'Power response'],
@@ -728,7 +729,7 @@ export function renderSchematic(container, state, template, units = 'metric') {
   const title = template.label || 'Enclosure';
   const model = svg('svg',{viewBox:`0 0 ${W} 160`,role:'img',class:'hr-schematic-svg',
     'aria-label':`${title} acoustic schematic. ${usable.length} horn path groups and ${geometry.length} chamber or port elements.`});
-  model.append(svg('title',{},title+' acoustic schematic'));
+  model.append(svg('title',{},title+' size model'));
   let y0 = 19;
   const rows = [];
   const readouts = [];
@@ -821,7 +822,24 @@ export function renderSchematic(container, state, template, units = 'metric') {
       rows.push(`Stub joins S${stubStation}`);
     }
   }
-  if (!usable.length && (driverArea>0 || baffleArea>0 || singleBox)) {
+  const directLayout=template.family==='direct'&&!usable.length?directSizeLayout({
+    id:template.id,parts:geometry,driverArea,driverDimensions:state.hornrespDriver?.dimensionsCm,passiveArea,baffleArea,frontDepth,rearDepth
+  }):null;
+  if(directLayout && drawDirectSizeModel(model,directLayout,template.id,{
+    lengthLabel:n=>lengthLabel(n,units),areaLabel:n=>areaLabel(n,units),volumeLabel:n=>volumeLabel(n,units)
+  })){
+    const dims=[];
+    if(driverArea>0)dims.push(['Sd',areaLabel(driverArea,units)]);
+    const driverMount=directLayout.mounts.find(m=>m.type==="driver");
+    if(driverMount)dims.push(['Diameter'+(state.hornrespDriver?.dimensionsCm?.diameter?'':' (est.)'),lengthLabel(driverMount.diam,units)],
+      ['Mounting depth'+(state.hornrespDriver?.dimensionsCm?.depth?'':' (est.)'),lengthLabel(driverMount.length,units)]);
+    if(baffleArea>0)dims.push(['Baffle',areaLabel(baffleArea,units)]);
+    if(rearDepth)dims.push(['Rear depth',lengthLabel(rearDepth,units)]);
+    if(frontDepth)dims.push(['Front depth',lengthLabel(frontDepth,units)]);
+    if(dims.length)readouts.push({label:'Driver and baffle',measurements:dims});
+    if(passiveArea>0)readouts.push({label:'Passive radiator',measurements:[['Area',areaLabel(passiveArea,units)]]});
+    y0=directLayout.H;
+  } else if (!usable.length && (driverArea>0 || baffleArea>0 || singleBox)) {
     const baffleHalf=getDiameter(baffleArea)*vScale/2;
     const chamberHalf=(singleBox?.diam??0)*vScale/2;
     const driverHalf=Math.max(5,getDiameter(driverArea)*vScale/2);
@@ -871,17 +889,17 @@ export function renderSchematic(container, state, template, units = 'metric') {
     // Box-only models may draw their components; on horns, don't add detached
     // chamber/port rectangles underneath the acoustic path.
     // The corresponding dimensions remain available to assistive technology.
-    if (!usable.length && !singleBox && driverArea>0) y0+=9;
+    if (!directLayout && !usable.length && !singleBox && driverArea>0) y0+=9;
     let x=M,rowH=0;
     for (const obj of geometry) {
       const effectiveWidth=Math.max(4,obj.depth*hScale);
       const reserved=Math.max(48,effectiveWidth+16);
-      if (!usable.length && x+effectiveWidth>RIGHT && x!==M) { y0+=rowH+14;x=M;rowH=0; }
+      if (!directLayout && !usable.length && x+effectiveWidth>RIGHT && x!==M) { y0+=rowH+14;x=M;rowH=0; }
       const h=Math.max(4,obj.diam*vScale);
       const detail=obj.kind==='port' ? `${areaLabel(obj.area,units)} × ${lengthLabel(obj.depth,units)}` :
         `${volumeLabel(obj.volume,units)} · ${lengthLabel(obj.depth,units)} deep`;
       if (!usable.length) {
-        if(!singleBox){
+        if(!singleBox&&!directLayout){
           const box=svg('rect',{x,y:y0,width:effectiveWidth,height:h,rx:obj.kind==='port'?3:0,
             class:`hr-schematic-${obj.kind}`,'data-component':obj.id});
           box.append(svg('title',{},`${obj.label}: ${detail}`));
@@ -894,7 +912,7 @@ export function renderSchematic(container, state, template, units = 'metric') {
           : [['Volume',volumeLabel(obj.volume,units)],['Depth',lengthLabel(obj.depth,units)]]});
       }else rows.push(`${obj.label}: ${detail}`);
     }
-    if (!usable.length) y0+=rowH+12;
+    if (!directLayout&&!usable.length) y0+=rowH+12;
   }
   if (!rows.length && !readouts.length) {
     container.replaceChildren(html('p','hr-visual-empty','This topology has no dimensional geometry to draw yet.'));
@@ -903,6 +921,7 @@ export function renderSchematic(container, state, template, units = 'metric') {
   model.setAttribute('viewBox',`0 0 ${W} ${Math.max(90,y0)}`);
   const figure = html('figure','hr-schematic-figure');
   figure.append(model);
+  if(directLayout?.notes.length)figure.append(html('p','hr-schematic-fit-warning',directLayout.notes.join(' ')));
   if (readouts.length || mounts.length) {
     const caption = html('figcaption','hr-schematic-readouts');
     for (const group of readouts) {
