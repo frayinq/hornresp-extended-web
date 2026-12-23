@@ -240,7 +240,7 @@ export function createWebContextMenu({
       return ['Record',rows];
     }
     if(el.closest('#record-compare')){
-      rows.push(app('New comparison…','compare-records'));
+      rows.push(app('Compare open records','compare-records'));
       return ['Compare',rows];
     }
     if(state.ready) rows.push(app('New record…','new-record'),app('Open record…','open-project'),

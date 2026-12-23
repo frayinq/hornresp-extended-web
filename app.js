@@ -16,7 +16,9 @@ const modelViewKey = 'hornresp.preview.system-view.v1';
 let worker, editor, plots, renderSchematic, getTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
 let requested, calculating = false, stateRevision = 0;
 let roomGain=null, fileActions, webMenu, loadingRecord=false, newPending=false, recordTabUI;
-let compareUI,buildComparisonResult,compareVersion=0;
+let compareUI,buildComparisonResult,compareVersion=0,inlineCompareTimer;
+const inlineCompare={id:'tab-strip-compare',enabled:false,initialized:false,selectedIds:[],hasPlot:false};
+const inFlightRecordSolves=new WeakMap();
 const tabs=[];
 let activeTabId=null, tabSerial=0, persistTimer, pickerTabId=null;
 const sessionKey='hornresp.preview.open-records.v1';
@@ -53,7 +55,7 @@ function applyGraphAxes(next) {
   plots?.setAxes(graphAxes);
   if(previous.min!==graphAxes.frequency.min||previous.max!==graphAxes.frequency.max) {
     if(activeTab()?.kind==='comparison')runComparison(activeTab());
-    else if(current)queueSimulation();
+    else if(current){queueSimulation();if(inlineGraphs())scheduleInlineComparison();}
   }
 }
 const chooseTemplate = (state) => catalog.templates.find(t => t.id === state?.id);
@@ -147,7 +149,8 @@ const recordMeta=(value={})=>({
 });
 const visibleTabName=t=>t?.name.trim()||t?.defaultName||"Untitled record";
 function renderRecordTabs(){
-  recordTabUI?.render({tabs:tabs.map(({id,name,comments,dirty,defaultName,kind})=>({id,name,comments,dirty,defaultName,kind})),activeId:activeTabId});
+  recordTabUI?.render({tabs:tabs.map(({id,name,comments,dirty,defaultName,kind})=>({id,name,comments,dirty,defaultName,kind})),activeId:activeTabId,
+    compareEnabled:inlineCompare.enabled,compareIds:inlineCompare.selectedIds});
 }
 function persistRecords() {
   if(persistTimer) clearTimeout(persistTimer);
@@ -155,7 +158,7 @@ function persistRecords() {
     const records=tabs.map(({id,record,roomGain,name,comments,dirty,defaultName,scrollTop,kind,selectedIds})=>
       kind==='comparison'?{id,kind,name,defaultName,selectedIds}:
         {id,record,roomGain,name,comments,dirty,defaultName,scrollTop});
-    sessionStorage.setItem(sessionKey,JSON.stringify({records,activeId:activeTabId}));
+    sessionStorage.setItem(sessionKey,JSON.stringify({records,activeId:activeTabId,tabComparison:{enabled:inlineCompare.enabled,initialized:inlineCompare.initialized,selectedIds:inlineCompare.selectedIds}}));
     return true;
   }catch{return false;}
 }
@@ -193,15 +196,39 @@ function selectionFor(ids){
   const live=new Set(normalTabs().map(t=>t.id));
   return [...new Set(Array.isArray(ids)?ids:[])].filter(id=>live.has(id));
 }
-function makeComparison(){
-  ensureTabSpace();
-  let name='Compare';
-  for(let n=2;tabs.some(t=>visibleTabName(t)===name);n++) name='Compare ('+n+')';
-  const candidates=normalTabs();
-  const first=activeTab()?.kind==='comparison'?null:activeTab();
-  const defaults=[...(first?[first]:[]),...candidates.filter(t=>t!==first)].slice(0,2);
-  const tab={kind:'comparison',id:'record-'+(++tabSerial),name,defaultName:name,selectedIds:defaults.map(t=>t.id)};
-  tabs.push(tab);selectRecordTab(tab.id);
+function inlineGraphs(){return inlineCompare.enabled && !!activeTab() && activeTab().kind!=='comparison';}
+function scheduleInlineComparison(delay=0){
+  clearTimeout(inlineCompareTimer);
+  if(!inlineGraphs())return;
+  // Invalidate running graph work immediately, not when the replacement timer fires.
+  ++compareVersion;
+  if(delay)inlineCompareTimer=setTimeout(()=>runComparison(inlineCompare),delay);
+  else runComparison(inlineCompare);
+}
+function setInlineCompare(enabled){
+  if(enabled===inlineCompare.enabled)return;
+  if(enabled&&!normalTabs().length){status('Open a record to compare.');return;}
+  const tab=activeTab();
+  if(enabled&&!inlineCompare.initialized){
+    inlineCompare.initialized=true;
+    inlineCompare.selectedIds=[(tab?.kind==='comparison'?normalTabs()[0]:tab)?.id].filter(Boolean);
+  }
+  inlineCompare.enabled=enabled;inlineCompare.hasPlot=false;
+  renderRecordTabs();schedulePersist();
+  // Old saved compare tabs remain independent views. An active normal tab's
+  // editor, file history and scroll never change when Compare is toggled.
+  if(!tab||tab.kind==='comparison')return;
+  if(enabled){scheduleInlineComparison();}
+  else {
+    ++compareVersion;clearTimeout(inlineCompareTimer);
+    if(tab.cached?.key===bandKey()){stopWaiting();showResult(tab.cached.result);}
+    else {plots.render(null,'Calculating this record…');queueSimulation();}
+  }
+}
+function selectInlineRecord(id,include){
+  if(!inlineCompare.enabled || !normalTabs().some(t=>t.id===id))return;
+  inlineCompare.selectedIds=selectionFor(include?[...inlineCompare.selectedIds,id]:inlineCompare.selectedIds.filter(value=>value!==id));
+  renderRecordTabs();schedulePersist();scheduleInlineComparison();
 }
 function changeComparison(ids){
   const tab=activeTab();
@@ -220,76 +247,104 @@ function rememberResult(tab,result,key){
   // At most four record responses are cached. A comparison itself is not saved as a record.
   normalTabs().filter(t=>t.cached).sort((a,b)=>b.cached.at-a.cached.at).slice(4).forEach(t=>{t.cached=null;});
 }
+// The regular editor, legacy comparisons and tab-strip compare share the same
+// worker request when the band and record generation have not changed.
+async function solveRecord(tab,key,band){
+  if(tab.cached?.key===key)return tab.cached.result;
+  const generation=tab.generation||0, requestKey=JSON.stringify([key,generation]);
+  let requests=inFlightRecordSolves.get(tab);
+  if(!requests){requests=new Map();inFlightRecordSolves.set(tab,requests);}
+  if(requests.has(requestKey))return requests.get(requestKey);
+  const record=tab.record, gain=tab.roomGain;
+  const promise=(async()=>{
+    if(record.driverInputs?.missing?.length||record.driverInputs?.errors?.length)
+      throw new Error('Check its driver parameters.');
+    const result=await workerCall('solve',{...record,displayBand:band});
+    if(result?.error)throw new Error(result.error);
+    if(!Array.isArray(result?.freq)||!result.freq.length||!result.charts)
+      throw new Error('No response was returned.');
+    roomOverlay(result,gain??null);
+    if(tabs.includes(tab)&&(tab.generation||0)===generation&&key===bandKey())rememberResult(tab,result,key);
+    return result;
+  })();
+  requests.set(requestKey,promise);
+  try{return await promise;}finally{if(requests.get(requestKey)===promise)requests.delete(requestKey);}
+}
 async function runComparison(tab){
-  const version=++compareVersion, key=bandKey(), band={...graphAxes.frequency};
-  const valid=()=>version===compareVersion&&activeTabId===tab.id;
+  const version=++compareVersion, key=bandKey(), band=graphAxes.frequency.min===null?null:{...graphAxes.frequency};
+  const inline=tab===inlineCompare;
+  const valid=()=>version===compareVersion&&(inline?inlineGraphs():activeTabId===tab.id);
+  const update=(message,error=false)=>{if(!inline)updateComparePanel(tab,message,error);};
+  const minimum=inline?1:2;
   tab.selectedIds=selectionFor(tab.selectedIds);
   const selected=tab.selectedIds.map(id=>tabs.find(t=>t.id===id));
   $('welcome').hidden=true;$('warnings').hidden=true;
-  if(selected.length<2){
-    const message=normalTabs().length<2?'Open another record to compare.':'Select at least two records to compare.';
-    showCalculating(false);updateComparePanel(tab,message);plots.render(null,message);status(message);
+  if(selected.length<minimum){
+    const message=inline?'Check a record tab to show its curves.':
+      normalTabs().length<2?'Open another record to compare.':'Select at least two records to compare.';
+    if(inline)inlineCompare.hasPlot=false;
+    showCalculating(false);update(message);plots.render(null,message);status(message);
     return;
   }
   const results=[],failures=[];
   const signature=JSON.stringify([key,selected.map(t=>[t.id,t.generation||0,visibleTabName(t)])]);
   if(tab.comparisonResult?.signature===signature){
-    const {out,count}=tab.comparisonResult;
-    showComparison(tab,out,count);
+    const {out,count,singleLabel}=tab.comparisonResult;
+    showComparison(tab,out,count,[],singleLabel);
     return;
   }
-  updateComparePanel(tab,'Preparing '+selected.length+' records…');
-  plots.render(null,'Calculating the selected records…');showCalculating(true);status('Calculating comparison…');
+  update('Preparing '+selected.length+' records…');
+  const keepPlot=inline&&inlineCompare.hasPlot;
+  if(!keepPlot)plots.render(null,'Calculating the selected records…');
+  showCalculating(true);status(keepPlot?'Updating comparison…':'Calculating comparison…');
   try{
     for(const [i,t] of selected.entries()){
       if(!valid())return;
       const label=visibleTabName(t);
       try{
-        if(t.record.driverInputs?.missing?.length||t.record.driverInputs?.errors?.length)
-          throw new Error('Check its driver parameters.');
-        let result=t.cached?.key===key?t.cached.result:null;
-        if(!result){
-          result=await workerCall('solve',{...t.record,displayBand:band});
-          if(!valid())return;
-          if(result?.error)throw new Error(result.error);
-          if(!Array.isArray(result?.freq)||!result.freq.length||!result.charts)
-            throw new Error('No response was returned.');
-          roomOverlay(result,t.roomGain);
-          rememberResult(t,result,key);
-        }
+        const result=await solveRecord(t,key,band);
+        if(!valid())return;
         results.push({id:tab.id+':'+t.id,name:label,result,colorIndex:i});
       }catch(e){failures.push(label+': '+(e.message||'Calculation failed.'));}
     }
     if(!valid())return;
-    if(results.length<2)throw new Error(failures.join(' ')||'At least two records need a valid response.');
-    const out=buildComparisonResult(results);
+    if(results.length<minimum)throw new Error(failures.join(' ')||'The selection needs a valid response.');
+    // With one pick, show the unmodified, native solver curves (including
+    // visibility defaults). A multi-pick comparison still names every trace.
+    const singleLabel=inline&&selected.length===1?results[0].name:null;
+    const out=singleLabel?results[0].result:buildComparisonResult(results);
     if(!out?.freq?.length) throw new Error('The selected records have no frequency samples in this range.');
     if(!failures.length){
-      for(const other of tabs) if(other!==tab&&other.kind==='comparison')other.comparisonResult=null;
-      tab.comparisonResult={signature,out,count:results.length};
+      for(const other of [...tabs,inlineCompare]) if(other!==tab)other.comparisonResult=null;
+      tab.comparisonResult={signature,out,count:results.length,singleLabel};
     }
-    showComparison(tab,out,results.length,failures);
+    showComparison(tab,out,results.length,failures,singleLabel);
   }catch(e){
     if(!valid())return;
+    if(inline)inlineCompare.hasPlot=false;
     plots.render(null,'Change the selected records or graph frequency range.');
-    updateComparePanel(tab,e.message||'Comparison unavailable.',true);status('Comparison needs attention.',true);
+    const message=e.message||'Comparison unavailable.';
+    update(message,true);status(inline?message:'Comparison needs attention.',true);
   }finally{if(valid())showCalculating(false);}
 }
-function showComparison(tab,out,count,failures=[]){
+function showComparison(tab,out,count,failures=[],singleLabel=null){
+  const inline=tab===inlineCompare;
+  if(inline)inlineCompare.hasPlot=true;
   plots.render(out);
-  updateComparePanel(tab,failures.length?failures.join(' '):'Comparing '+count+' records.',!!failures.length);
-  $('warnings').textContent=(out.warnings||[]).join(' ');
+  if(!inline)updateComparePanel(tab,failures.length?failures.join(' '):'Comparing '+count+' records.',!!failures.length);
+  $('warnings').textContent=[...(out.warnings||[]),...(inline?failures:[])].join(' ');
   $('warnings').hidden=!$('warnings').textContent;
-  showCalculating(false);status('Comparing '+count+' records · '+out.freq.length+' frequencies');
+  const summary=singleLabel?'Showing '+singleLabel:'Comparing '+count+(count===1?' valid record':' records');
+  showCalculating(false);status(summary+' · '+out.freq.length+' frequencies');
 }
 function selectRecordTab(id){
   const tab=tabs.find(t=>t.id===id);
   if(!tab||activeTabId===id) return;
   checkpointTab();
-  ++compareVersion;
+  ++compareVersion;clearTimeout(inlineCompareTimer);
   activeTabId=id;
   if(tab.kind==='comparison'){
-    stopWaiting();current=null;roomGain=null;
+    inlineCompare.hasPlot=false;stopWaiting();current=null;roomGain=null;
     $('workspace').hidden=false;$('record-compare').hidden=false;
     $('system-model-pane').hidden=true;$('parameter-pane').hidden=true;
     $('clear-room-gain').hidden=true;fileActions?.resetHistory(null);
@@ -299,13 +354,13 @@ function selectRecordTab(id){
   $('record-compare').hidden=true;
   roomGain=tab.roomGain;
   // Never leave the previous record's curves/model under the newly selected tab.
-  if(!tab.cached||tab.cached.key!==bandKey()) plots.render(null,'Calculating this record…');
+  if(!inlineGraphs()&&(!tab.cached||tab.cached.key!==bandKey())) plots.render(null,'Calculating this record…');
   $('schematic').replaceChildren();
   activate(tab.record,{restore:tab.history});
   $('clear-room-gain').hidden=!roomGain;
   const pane=document.querySelector('.editor-pane');
   if(pane) pane.scrollTop=tab.scrollTop||0;
-  renderRecordTabs();schedulePersist();
+  renderRecordTabs();schedulePersist();scheduleInlineComparison();
 }
 function closeRecordTab(id){
   const i=tabs.findIndex(t=>t.id===id);
@@ -313,6 +368,7 @@ function closeRecordTab(id){
   const tab=tabs[i];
   if(tab.dirty&&!confirm('Close "'+visibleTabName(tab)+'" and discard its unsaved changes?'))return;
   tabs.splice(i,1);
+  inlineCompare.selectedIds=selectionFor(inlineCompare.selectedIds);
   for(const t of tabs) if(t.kind==='comparison')t.selectedIds=selectionFor(t.selectedIds);
   if(id===activeTabId){
     ++compareVersion;
@@ -320,11 +376,12 @@ function closeRecordTab(id){
     const next=tabs[Math.min(i,tabs.length-1)];
     if(next)selectRecordTab(next.id);
     else {
-      stopWaiting();plots.render(null);$('workspace').hidden=true;
+      stopWaiting();clearTimeout(inlineCompareTimer);inlineCompare.enabled=false;inlineCompare.hasPlot=false;plots.render(null);$('workspace').hidden=true;
       $('clear-room-gain').hidden=true;fileActions?.resetHistory(null);
       syncMenu();status('No record open. Use + to create one, or File → Open.');
     }
   }else if(activeTab()?.kind==='comparison')runComparison(activeTab());
+  else scheduleInlineComparison();
   renderRecordTabs();persistRecords();
 }
 function editRecordInfo(id,patch){
@@ -332,7 +389,9 @@ function editRecordInfo(id,patch){
   if(!tab || tab.kind==='comparison') return;
   const meta=recordMeta({...tab,...patch});
   if(meta.name===tab.name&&meta.comments===tab.comments)return;
+  const renamed=meta.name!==tab.name;
   Object.assign(tab,meta,{dirty:true});renderRecordTabs();schedulePersist();
+  if(renamed&&inlineCompare.selectedIds.includes(id))scheduleInlineComparison(120);
 }
 const bandKey=()=>JSON.stringify(graphAxes.frequency);
 function stopWaiting(){
@@ -345,6 +404,7 @@ function showResult(result){
   const impedance=(result.charts.impedance||[]).find(trace=>trace.id==='impedance');
   const minimum=(impedance?.values||[]).reduce((min,v)=>Number.isFinite(v)&&v>0?Math.min(min,v):min,Infinity);
   if(!current?.stockReadOnly)editor?.setImpedanceMinimum(minimum);
+  if(inlineGraphs())return;
   plots.render(result);
   $('welcome').hidden=true;
   const warnings=[...(result.warnings||[])];
@@ -395,7 +455,7 @@ function changed(state,{estimateOnly=false}={}) {
     tabs.push(tab);++compareVersion;activeTabId=tab.id;roomGain=null;
     $('record-compare').hidden=true;
     $('clear-room-gain').hidden=true;
-    plots.render(null,'Calculating this record…');
+    if(!inlineGraphs())plots.render(null,'Calculating this record…');
   }
   current=next;
   const tab=activeTab();
@@ -414,20 +474,24 @@ function changed(state,{estimateOnly=false}={}) {
     stopWaiting();showResult(tab.cached.result);
   }else queueSimulation();
   renderRecordTabs();schedulePersist();
+  if(created)scheduleInlineComparison();
 }
 function showCalculating(active) {
   $('calculation-indicator').dataset.active=String(active);
 }
 function queueSimulation() {
   if (!current) return;
+  const inline=inlineGraphs(),tab=activeTab();
+  if(inline&&inlineCompare.selectedIds.includes(tab?.id))scheduleInlineComparison(170);
   if(timer) clearTimeout(timer);
   const revision=++stateRevision;
   const missing=current.driverInputs?.missing || [];
   const errors=current.driverInputs?.errors || [];
   if(missing.length || errors.length) {
     requested=null;
-    showCalculating(false);
     if(!current.stockReadOnly)editor?.setImpedanceMinimum(null);
+    if(inline)return;
+    showCalculating(false);
     $('welcome').hidden=false;
     $('welcome').dataset.error='true';
     $('welcome').textContent=errors.length ? errors[0] : 'More driver values needed: '+missing.join(', ')+'.';
@@ -436,9 +500,8 @@ function queueSimulation() {
     status('Check the driver table.',true);
     return;
   }
-  requested={record:current,revision,band:graphAxes.frequency.min===null?null:{...graphAxes.frequency}};
-  showCalculating(true);
-  status('Calculating…');
+  requested={tab,revision,key:bandKey(),band:graphAxes.frequency.min===null?null:{...graphAxes.frequency}};
+  if(!inline){showCalculating(true);status('Calculating…');}
   timer=setTimeout(runLatest,175);
 }
 async function runLatest() {
@@ -447,17 +510,14 @@ async function runLatest() {
   requested=null;
   calculating=true;
   try {
-    const result=await workerCall('solve',{...request.record,displayBand:request.band});
-    if(request.revision!==stateRevision) return;
-    if(result?.error) throw new Error(result.error);
-    if(!Array.isArray(result?.freq) || !result.charts) throw new Error('Solver returned no response.');
-    roomOverlay(result);
-    const tab=activeTab();
-    if(tab)rememberResult(tab,result,bandKey());
+    if(!request.tab)return;
+    const result=await solveRecord(request.tab,request.key,request.band);
+    if(request.revision!==stateRevision||activeTab()!==request.tab)return;
     showResult(result);
   } catch (error) {
     if (request.revision!==stateRevision) return;
     if(!current?.stockReadOnly)editor?.setImpedanceMinimum(null);
+    if(inlineGraphs())return;
     $('welcome').hidden=false;
     $('welcome').textContent=String(error.message || error);
     $('welcome').dataset.error='true';
@@ -467,7 +527,7 @@ async function runLatest() {
   } finally {
     calculating=false;
     if(requested) runLatest();
-    else if(activeTab()?.kind!=='comparison')showCalculating(false);
+    else if(activeTab()?.kind!=='comparison'&&!inlineGraphs())showCalculating(false);
   }
 }
 function setTheme(value) {
@@ -512,7 +572,7 @@ function setProfile(profile,id=activeTabId) {
     roomGain=tab.roomGain;
     $('clear-room-gain').hidden=!roomGain;
     queueSimulation();
-  }
+  }else if(inlineCompare.selectedIds.includes(id))scheduleInlineComparison(100);
   renderRecordTabs();schedulePersist();
 }
 function startNewRecord(){
@@ -679,7 +739,7 @@ async function browserRun(action,payload={}) {
     }});
     return;
   }
-  if(action==='compare-records')return makeComparison();
+  if(action==='compare-records'){setInlineCompare(true);return;}
   if(action==='graph-axes'){
     showGraphAxes({getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status});return;
   }
@@ -799,7 +859,8 @@ createWebContextMenu({
   canSendToRew:(_panel,graph)=>rewCurves(graph).length>0,
   sendToRew:async(_panel,graph)=>{
     if(sendingRew)throw new Error('A REW import is already in progress.');
-    const tab=activeTab();
+    const only=inlineGraphs() ? selectionFor(inlineCompare.selectedIds) : [];
+    const tab=only.length===1 ? tabs.find(t=>t.id===only[0]) : activeTab();
     sendingRew=true;
     status('Sending the calculated response to REW…');
     try {await sendRewGraph(graph,{recordName:tab?visibleTabName(tab):'Hornresp simulation',status});}
@@ -857,6 +918,7 @@ async function initialize() {
     recordTabUI=tabViews.createRecordTabs({
       tabsHost:$('record-tabs'),infoHost:$('record-info'),compareHost:$('record-compare'),
       onSelect:selectRecordTab,onClose:closeRecordTab,onMeta:editRecordInfo,
+      onCompareMode:setInlineCompare,onCompareRecord:selectInlineRecord,
       onNew:()=>{try{startNewRecord();}catch(e){status(e.message,true);}}
     });
     $('record-tabs').hidden=false;
@@ -918,6 +980,12 @@ async function initialize() {
           }catch{}
         }
         restored=tabs.length>0||saved.records.length===0;
+        const compare=saved.tabComparison;
+        if(compare&&typeof compare==='object'){
+          inlineCompare.enabled=compare.enabled===true&&normalTabs().length>0;
+          inlineCompare.initialized=compare.initialized===true;
+          inlineCompare.selectedIds=selectionFor(compare.selectedIds);
+        }
         if(tabs.length) selectRecordTab(tabs.find(t=>t.id===saved.activeId)?.id||tabs[0].id);
       }
     }catch{}

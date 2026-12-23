@@ -36,9 +36,6 @@ const MENU = [
   ["Signal",[
     {label:"EQ and delay…",action:"signal",when:"hasEditableRecord"}
   ]],
-  ["Tools",[
-    {label:"Compare…",action:"compare-records"}
-  ]],
   ["Help",[
     {label:"Credits",action:"about"},
     {label:"Keyboard shortcuts",action:"shortcuts"}
