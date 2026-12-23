@@ -1,0 +1,54 @@
+name: Publish Hornresp and branch previews
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Hornresp preview branch changed]
+    branches: [fray, aaron]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: hornresp-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          path: code-main
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/fray
+          path: code-fray
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/aaron
+          path: code-aaron
+          persist-credentials: false
+      - name: Stage all three static builds
+        run: python3 code-main/scripts/stage-pages.py site code-main code-fray code-aaron
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
