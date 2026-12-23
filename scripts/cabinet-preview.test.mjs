@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cabinetPreviewIds, renderCabinetPreview } from "../cabinet-preview.js";
+import { cabinetPreviewIds, renderCabinetPreview, foldedStations } from "../cabinet-preview.js";
 import { getTopologyDiagram, hasRearChamber, topologyDiagrams } from "../topology-diagram-data.js";
 import { renderTopologyDiagram } from "../topology-diagram.js";
 
@@ -164,4 +164,20 @@ test("offset and stubbed cabinet and topology previews agree on the optional rea
     if(before===undefined)delete globalThis.document;
     else globalThis.document=before;
   }
+});
+
+test("folded tapped horn moves the driver and draws the actual selected station boundaries",()=>{
+ const previous=globalThis.document;globalThis.document=documentStub;
+ try{
+  for(const [n,taps] of [[3,[2,3]],[7,[2,6]],[7,[3,7]],[256,[2,255]]]){
+    const points=foldedStations(n,taps),selected=points.filter(p=>p.tap);
+    assert.equal(points.length,n+1);assert.equal(selected.length,2);assert.notEqual(selected[0].first,selected[1].first);assert.ok(Math.abs(selected[0].x-selected[1].x)<1e-8);
+  }
+  const draw=(n,taps)=>elements(renderCabinetPreview({id:"th"},{values:{rear_kind:"none",Vtc:0,Atc:0},sections:{main:Array.from({length:n},()=>({profile:"Con"}))},taps}));
+  const a=draw(5,[2,4]),b=draw(7,[3,7]);
+  assert.equal(a.filter(n=>n.attrs["data-segment-station"]).length,4);assert.equal(b.filter(n=>n.attrs["data-segment-station"]).length,6);
+  assert.ok(a.some(n=>n.attrs["aria-label"]==="S2 · driver tap"));assert.ok(b.some(n=>n.attrs["aria-label"]==="S7 · driver tap"));
+  assert.notEqual(a.find(n=>n.attrs["data-component"]==="driver").attrs.transform,b.find(n=>n.attrs["data-component"]==="driver").attrs.transform);
+  assert.ok(a.some(n=>n.attrs["stroke-dasharray"]==="4 4"));
+ }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });
