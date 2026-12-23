@@ -30,7 +30,7 @@ html[data-hr-theme] :is(.hr-chart-svg,.editor-geometry-scroll):focus-visible{out
 html[data-hr-theme] :is(select,input[type=number],input[type=text],input[type=search],textarea){background-color:var(--hr-theme-input);color:var(--hr-theme-input-text);border-color:var(--hr-theme-border-strong)}
 html[data-hr-theme] :is(input,textarea)::placeholder{color:var(--hr-theme-muted)}
 html[data-hr-theme] :is(input[type=range],input[type=checkbox],input[type=radio]){accent-color:var(--hr-theme-accent)}
-html[data-hr-theme] select {
+html[data-hr-theme] select:not([multiple]):is(:not([size]),[size="1"]) {
   --hr-arrow:var(--hr-theme-select-arrow);
   background-image:linear-gradient(45deg,transparent 39%,var(--hr-arrow) 42%,var(--hr-arrow) 62%,transparent 65%),
     linear-gradient(-45deg,transparent 39%,var(--hr-arrow) 42%,var(--hr-arrow) 62%,transparent 65%);
@@ -133,7 +133,7 @@ html[data-hr-theme] .hr-web-menubar :is(.hr-web-menu-title:hover,.hr-web-menu-ti
 html[data-hr-theme] .hr-web-menu-popup{box-shadow:0 .3rem .75rem var(--hr-theme-menu-shadow)}
 html[data-hr-theme] .hr-web-menubar :is(.hr-web-menu-title,.hr-web-menu-item):focus-visible{outline-color:var(--hr-theme-focus)}
 
-/* Neutral controls here remain readable even when the working palette is experimental. */
+/* Keep studio text readable; dark surfaces preview the active workspace tint. */
 .hr-theme-dialog{
   --studio-paper:#ffffff;--studio-ink:#142231;--studio-muted:#475b6d;--studio-line:#bdcad5;
   --studio-hover:#e6eef7;--studio-raised:#f0f4f8;--studio-focus:#155e9b;--studio-warning:#943737;
@@ -143,8 +143,8 @@ html[data-hr-theme] .hr-web-menubar :is(.hr-web-menu-title,.hr-web-menu-item):fo
   background:var(--studio-paper);color:var(--studio-ink);overflow:hidden;
 }
 html[data-hr-theme=dark] .hr-theme-dialog{
-  --studio-paper:#222120;--studio-ink:#fff6f5;--studio-muted:#c6bcb7;--studio-line:#625954;
-  --studio-hover:#433e3b;--studio-raised:#2c2a28;--studio-focus:#efcda9;--studio-warning:#ffb5bb;
+  --studio-paper:var(--hr-theme-dialog);--studio-ink:#fff6f5;--studio-muted:#c6bcb7;--studio-line:var(--hr-theme-border);
+  --studio-hover:var(--hr-theme-button-hover);--studio-raised:var(--hr-theme-section-bar);--studio-focus:var(--hr-theme-focus);--studio-warning:#ffb5bb;
   color-scheme:dark;
 }
 .hr-theme-dialog[open]{display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;gap:.55rem}

@@ -1,0 +1,7 @@
+#web-credits{width:min(36rem,calc(100vw - 1rem));max-height:calc(100dvh - 1rem);overflow:auto}
+#web-credits h2{margin:0 0 .55rem}
+.hr-credit-list{display:grid;gap:.55rem;list-style:none;padding:0;margin:1rem 0}
+.hr-credit-list li{padding:.55rem .75rem;border:1px solid var(--line);border-radius:.3rem;background:var(--paper)}
+.hr-credit-list li a{font-weight:650}
+.hr-credit-list li p{margin:.22rem 0 0;color:var(--muted)}
+.hr-credits-foot{margin:.85rem 0;color:var(--muted)}

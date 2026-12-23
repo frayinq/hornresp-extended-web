@@ -1,65 +1,67 @@
 /** User-editable palette for the hosted Hornresp GUI. All saved values are colors, never CSS. */
 export const THEME_STORAGE_KEY = "hornresp.web.theme.v1";
+const STUDIO_KEY="hornresp.web.theme.studio.v1";
+const DRAFT_KEY="hornresp.web.theme.draft.v1";
 const traceLight=["#00729b","#aa4b19","#6b4f9a","#237449","#9a3659","#826200","#315db1","#a32930"];
 const traceDark=["#8cbfc6","#ffa66f","#c2a6fc","#6dd7a0","#f18ebb","#e9cf69","#a7afd3","#ff777f"];
 const groups=[
   ["Workspace",[
-    ["page","Page background","#ecf0f4","#191817","Space around the editor, schematic and charts."],
-    ["pane","Panel background","#ffffff","#222120","Main surface behind the editor and drawings."],
-    ["raised","Raised surface","#e8eef6","#292725","Secondary panels and small inset areas."],
-    ["top-bar","App bar background","#f8fafc","#2c2a28","Top strip containing menus, the app name and the calculation indicator."],
-    ["section-bar","Section heading background","#e6edf6","#2c2a28","Header strips above the system model, editor and graphs."],
-    ["status-bar","Status bar background","#f8fafc","#2c2a28","Bottom strip that reports solver and file status."],
-    ["dialog","Dialog background","#ffffff","#222120","Wizard, help and other application dialogs."],
+    ["page","Page background","#ecf0f4","#181818","Space around the editor, schematic and charts."],
+    ["pane","Panel background","#ffffff","#212121","Main surface behind the editor and drawings."],
+    ["raised","Raised surface","#e8eef6","#282828","Secondary panels and small inset areas."],
+    ["top-bar","App bar background","#f8fafc","#2a2a2a","Top strip containing menus, the app name and the calculation indicator."],
+    ["section-bar","Section heading background","#e6edf6","#2a2a2a","Header strips above the system model, editor and graphs."],
+    ["status-bar","Status bar background","#f8fafc","#2a2a2a","Bottom strip that reports solver and file status."],
+    ["dialog","Dialog background","#ffffff","#212121","Wizard, help and other application dialogs."],
     ["overlay","Dialog backdrop","#12243a55","#0c0a09b5","Tint laid over the page when a modal is open. The final two digits control opacity."],
     ["shadow","Dialog shadow","#15203140","#0c0a09b0","Shadow behind a dialog. The final two digits control opacity."],
-    ["table-stripe","Alternating table rows","#f2f6fa","#272524","Tint on every other geometry row to make long tables easier to scan."],
-    ["table-divider","Geometry row divider","#dce4ec","#56514e","Thin line separating rows in the compact geometry table."],
-    ["diagram-panel","Diagram card background","#f9fbfd","#252321","Background around each topology preview in the New Record wizard."],
+    ["table-stripe","Alternating table rows","#f2f6fa","#252525","Tint on every other geometry row to make long tables easier to scan."],
+    ["table-divider","Geometry row divider","#dce4ec","#515151","Thin line separating rows in the compact geometry table."],
+    ["diagram-panel","Diagram card background","#f9fbfd","#232323","Background around each topology preview in the New Record wizard."],
   ]],
   ["Text & controls",[
     ["ink","Main text","#172333","#fff6f5","Primary page text, headings and many control labels."],
     ["muted","Secondary text","#4d5d71","#c6bcb7","Quiet labels, units, hints and status text."],
-    ["border","Panel border","#b8c4d2","#56514e","Standard separators, panel outlines and section dividers."],
-    ["border-strong","Control border","#899cb1","#837a74","Outline around editable fields and modal windows."],
-    ["accent","Control accent","#165a9d","#d7bda9","Slider, checkbox and selected control accent color."],
-    ["focus","Keyboard focus ring","#145a95","#efcda9","Outline that shows where keyboard input will go."],
-    ["input","Input background","#ffffff","#1d1c1b","Background behind numeric, text and dropdown values."],
+    ["border","Panel border","#b8c4d2","#515151","Standard separators, panel outlines and section dividers."],
+    ["border-strong","Control border","#899cb1","#7b7b7b","Outline around editable fields and modal windows."],
+    ["accent","Control accent","#165a9d","#c3c3c3","Slider, checkbox and selected control accent color."],
+    ["focus","Keyboard focus ring","#145a95","#d5d5d5","Outline that shows where keyboard input will go."],
+    ["input","Input background","#ffffff","#1c1c1c","Background behind numeric, text and dropdown values."],
     ["input-text","Input text","#172333","#fff6f5","Values entered in inputs and the selected text of dropdowns."],
     ["select-arrow","Dropdown arrow","#4d5d71","#c6bcb7","Small chevron on a select box."],
-    ["button","Button background","#edf3fa","#33302e","Ordinary command button fill."],
-    ["button-hover","Hovered button","#dbe9f8","#433e3b","Button fill when the pointer is over it."],
+    ["button","Button background","#edf3fa","#303030","Ordinary command button fill."],
+    ["button-hover","Hovered button","#dbe9f8","#3e3e3e","Button fill when the pointer is over it."],
     ["button-text","Button text","#172333","#fff6f5","Text on ordinary command buttons."],
-    ["link","Links","#165a9d","#edc4a4","Color for links not previously visited."],
+    ["link","Links","#165a9d","#d0d0d0","Color for links not previously visited."],
     ["visited","Visited links","#663b93","#d1bbfb","Color for links previously opened."],
   ]],
   ["Messages & tooltips",[
-    ["info","Information background","#f1f6fc","#292725","Quiet welcome and informational panel fill."],
+    ["info","Information background","#f1f6fc","#282828","Quiet welcome and informational panel fill."],
     ["warning-bg","Warning background","#fff4e1","#372e1b","Background behind solver or record warnings."],
     ["warning-ink","Warning text","#49371e","#f3d896","Text printed in warning panels."],
     ["warning-edge","Warning accent","#a5611a","#ddb159","Visible accent line alongside a warning."],
     ["error","Error text","#9b2525","#ff9ba1","Error text, including failed calculations and invalid driver values."],
     ["error-border","Invalid field border","#ad5056","#ff9ba1","Outline of a field that needs correcting."],
-    ["tooltip","Tooltip background","#f5f8fc","#302c2a","Floating help box shown for an editor control."],
+    ["tooltip","Tooltip background","#f5f8fc","#2d2d2d","Floating help box shown for an editor control."],
     ["tooltip-ink","Tooltip text","#172333","#fff6f5","Text inside a floating help box."],
-    ["tooltip-border","Tooltip border","#576a7c","#837a74","Outline separating a tooltip from the editor behind it."],
+    ["tooltip-border","Tooltip border","#576a7c","#7b7b7b","Outline separating a tooltip from the editor behind it."],
     ["tooltip-shadow","Tooltip shadow","#12243a33","#0c0a0990","Soft edge behind a tooltip. Eight-digit hex adds opacity."],
   ]],
   ["Graphs",[
-    ["graph-panel","Graph card background","#ffffff","#222120","Surface behind the chart legend and its frame."],
-    ["graph-header","Graph heading background","#ffffff","#292725","Strip behind the graph title, controls and cursor readout."],
-    ["plot-surface","Plotting surface","#ffffff","#222120","Area behind grid lines and response traces."],
+    ["graph-panel","Graph card background","#ffffff","#212121","Surface behind the chart legend and its frame."],
+    ["graph-header","Graph heading background","#ffffff","#282828","Strip behind the graph title, controls and cursor readout."],
+    ["plot-surface","Plotting surface","#ffffff","#212121","Area behind grid lines and response traces."],
     ["plot-ink","Graph labels","#172333","#fff6f5","Frequency and level tick labels and graph title."],
     ["plot-muted","Graph units and readouts","#4d5d71","#c6bcb7","Axis units, readouts and secondary legend text."],
-    ["grid-minor","Minor grid lines","#d5dfe2","#3b3735","Fainter subdivisions between major graph ticks."],
-    ["grid-major","Major grid lines","#aab9bf","#5f5652","Grid lines associated with the main graph ticks."],
-    ["axes","Plot outline","#8d9da4","#847974","Outline around the plotted data bounds."],
-    ["cursor","Graph cursor","#324e60","#c5b8b1","Guide line that tracks the current sample."],
-    ["marker-ring","Cursor marker ring","#ffffff","#222120","Small ring around each sampled point; the center uses its trace color."],
-    ["plot-button-on","Selected graph toggle","#dcecf4","#42372f","Fill of a selected graph toggle button."],
-    ["plot-button-hover","Selected graph toggle hover","#d4e9f3","#524239","Fill when hovering over a selected graph toggle."],
-    ["plot-button-line","Selected graph toggle border","#86acbd","#988071","Outline of selected graph toggles."],
-    ["plot-button-ink","Selected graph toggle text","#123b51","#fff6f5","Text on a selected graph toggle."],
+    ["grid-minor","Minor grid lines","#d5dfe2","#383838","Fainter subdivisions between major graph ticks."],
+    ["grid-major","Major grid lines","#aab9bf","#585858","Grid lines associated with the main graph ticks."],
+    ["axes","Plot outline","#8d9da4","#7b7b7b","Outline around the plotted data bounds."],
+    ["cursor","Graph cursor","#324e60","#bababa","Guide line that tracks the current sample."],
+    ["marker-ring","Cursor marker ring","#ffffff","#212121","Small ring around each sampled point; the center uses its trace color."],
+    ["plot-button-on","Selected graph toggle","#dcecf4","#383838","Fill of a selected graph toggle button."],
+    ["plot-button-hover","Selected graph toggle hover","#d4e9f3","#444444","Fill when hovering over a selected graph toggle."],
+    ["plot-button-line","Selected graph toggle border","#86acbd","#858585","Outline of selected graph toggles."],
+    ["plot-button-ink","Selected graph toggle text","#123b51","#f6f6f6","Text on a selected graph toggle."],
     ...traceLight.map((light,i)=>["trace-"+(i+1),"Trace "+(i+1),light,traceDark[i],
       "Curve, legend swatch and cursor marker for palette slot "+(i+1)+". Slots repeat after the eighth trace; dash styles remain independent."]),
   ]],
@@ -78,8 +80,8 @@ const groups=[
     ["model-muted","Schematic readout captions","#4d5d71","#c6bcb7","Path names and dimension captions beneath the schematic."],
   ]],
   ["Topology diagrams",[
-    ["topo-paper","Diagram background","#fbfdfe","#201e1d","Drawing surface in topology comparison diagrams."],
-    ["topo-border","Diagram frame","#b8c9d0","#56514e","Outer frame around each topology drawing."],
+    ["topo-paper","Diagram background","#fbfdfe","#1e1e1e","Drawing surface in topology comparison diagrams."],
+    ["topo-border","Diagram frame","#b8c9d0","#515151","Outer frame around each topology drawing."],
     ["topo-ink","Diagram labels and stations","#203444","#fff6f5","Main labels and node marks in the topology chooser."],
     ["topo-muted","Secondary diagram labels","#4d6371","#c6bcb7","Smaller edge labels, captions and notes."],
     ["topo-fill","Horn-path fill","#dceaf1","#393430","Fill inside horns in the reference topology diagrams."],
@@ -97,11 +99,11 @@ const groups=[
     ["topo-leader","Label leader line","#7b909b","#a79c96","Fine lines connecting a label to a diagram part."],
   ]],
   ["Menus",[
-    ["menu-bg","Menu panel background","#ffffff","#222120","Background of fly-out File, Settings and Help menus."],
+    ["menu-bg","Menu panel background","#ffffff","#212121","Background of fly-out File, Settings and Help menus."],
     ["menu-ink","Menu text","#172333","#fff6f5","Menu names and command labels."],
     ["menu-muted","Keyboard shortcuts","#4d5d71","#c6bcb7","Shortcut hints and secondary menu marks."],
-    ["menu-hover","Menu highlight","#dae5ef","#3d3733","Fill behind a hovered or open menu command."],
-    ["menu-line","Menu border and dividers","#b8c4d2","#56514e","Popup outlines and lines between command groups."],
+    ["menu-hover","Menu highlight","#dae5ef","#383838","Fill behind a hovered or open menu command."],
+    ["menu-line","Menu border and dividers","#b8c4d2","#515151","Popup outlines and lines between command groups."],
     ["menu-shadow","Menu shadow","#00000040","#00000075","Shadow behind an open menu. Eight-digit hex adds opacity."],
   ]],
 ];
@@ -109,7 +111,7 @@ const fields = new Map(groups.flatMap(([group,rows])=>rows.map(([key,label,light
   [key,{key,group,label,light,dark,tip}])));
 export const THEME_FIELDS = Object.freeze([...fields.values()].map(field=>Object.freeze({...field})));
 
-// Presets only recolor interaction accents. Text, surfaces and plot traces are untouched.
+// Light presets change accents only; dark presets also recolor the warm workspace surfaces.
 const accentKeys=["accent","focus","link","menu-hover","plot-button-on",
   "plot-button-hover","plot-button-line","plot-button-ink"];
 const accentPresets=[
@@ -133,11 +135,36 @@ const accentPresets=[
     ["#9a365a","#a03259","#9a365a","#f5e3ea","#f7e8ee","#f5dce7","#bf8097","#6e2b43"],
     ["#f3a1bc","#ffb9cd","#f9b9ce","#4a303c","#4a303c","#5a3a48","#bb7894","#fff0f5"]],
 ];
+// Each ramp keeps the dark/light hierarchy of the original surfaces. Semantic colors,
+// plot traces, and intentional black layers are not part of the preset.
+const darkSurfaceTones=[
+  ["page"], ["input"], ["topo-paper"],
+  ["pane","dialog","graph-panel","plot-surface","marker-ring","menu-bg"],
+  ["diagram-panel"], ["table-stripe"], ["raised","info","graph-header"],
+  ["top-bar","section-bar","status-bar"], ["tooltip"], ["button"], ["button-hover"],
+  ["border","table-divider","menu-line"], ["border-strong","tooltip-border"],
+];
+const darkSurfaceRamps={
+  blue:   ["#151a21","#191f28","#1b222b","#1d2530","#1f2733","#222a36","#242d3a","#27313e","#2a3442","#2c3746","#37465a","#4e5b6d","#75849a"],
+  teal:   ["#151c1c","#192121","#1b2424","#1d2727","#1f2929","#222c2c","#252f2f","#273333","#2b3636","#2d3939","#394949","#4c5f5c","#738b84"],
+  green:  ["#171b16","#1c211a","#1e231c","#20261e","#222820","#252b22","#272e25","#2a3127","#2d352a","#30382d","#3d4736","#535e4d","#7d8a71"],
+  amber:  ["#1d1914","#231e17","#25201a","#28231b","#2a251d","#2d2720","#302a22","#332d24","#373027","#393229","#494031","#625747","#8f816c"],
+  violet: ["#191620","#1e1a27","#201c2a","#241f2e","#262130","#292433","#2c2738","#302a3d","#332d41","#363044","#453c56","#5c536f","#897d9c"],
+  rose:   ["#1d161a","#231a20","#261c22","#2a1f25","#2c2127","#2f242a","#33272e","#362a31","#392d35","#3c3038","#4c3c46","#65515c","#917986"],
+};
+const presetKeys=(mode)=>mode==="dark" ? [...accentKeys,...darkSurfaceTones.flat()] : accentKeys;
 export function accentPresetValues(mode,id) {
   const preset=accentPresets.find(([key])=>key===id);
   if(!preset||!(mode==="light"||mode==="dark"))return null;
   const colors=preset[mode==="dark"?3:2];
-  return Object.fromEntries(accentKeys.map((key,i)=>[key, colors?.[i]??fields.get(key)[mode]]));
+  const values=Object.fromEntries(accentKeys.map((key,i)=>[key, colors?.[i]??fields.get(key)[mode]]));
+  if(mode==="dark") {
+    const ramp=darkSurfaceRamps[id];
+    darkSurfaceTones.forEach((keys,i)=>{
+      for(const key of keys) values[key]=ramp?.[i]??fields.get(key).dark;
+    });
+  }
+  return values;
 }
 function matchingAccent(mode,profile) {
   return accentPresets.find(([id])=>Object.entries(accentPresetValues(mode,id))
@@ -189,7 +216,23 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
   let profiles;
   try { profiles=readThemeProfiles(localStorage.getItem(THEME_STORAGE_KEY)); }
   catch { profiles=readThemeProfiles(null); }
+  let studio={}, recovery=null;
+  try { studio=JSON.parse(localStorage.getItem(STUDIO_KEY))||{}; } catch {}
+  try { recovery=JSON.parse(sessionStorage.getItem(DRAFT_KEY)); } catch {}
   let draft=null, dialog=null, editing="light", group=groups[0][0], rowHost, note, formStatus, preview, commit, popup, popupAnchor, accentSelect;
+  const rememberStudio=()=>{
+    studio={editing,group};
+    try { localStorage.setItem(STUDIO_KEY,JSON.stringify(studio)); } catch {}
+  };
+  const clearRecovery=()=>{
+    recovery=null;
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
+  };
+  const protectDraft=()=>{
+    if(JSON.stringify(draft)===JSON.stringify(profiles)){clearRecovery();return;}
+    recovery=draft;
+    try { sessionStorage.setItem(DRAFT_KEY,JSON.stringify(draft)); } catch {}
+  };
   const rendered=new Map(), errors=new Map();
   const uid="hr-theme-"+(++instance);
   const valueFor=(scheme,key,source=draft||profiles)=>source[scheme][key] || fields.get(key)[scheme];
@@ -227,9 +270,9 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
   function updateFooter() {
     if (!draft) return;
     const labelErrors=[...errors.values()].map(e=>e.label);
-    accentSelect.value=accentKeys.some(key=>errors.has(editing+"/"+key))?"custom":matchingAccent(editing,draft[editing]);
+    accentSelect.value=presetKeys(editing).some(key=>errors.has(editing+"/"+key))?"custom":matchingAccent(editing,draft[editing]);
     const v=k=>valueFor(editing,k);
-    const base=editing==="dark" ? "#191817" : "#ffffff";
+    const base=v("page");
     const checks=[
       ["main text / panel",ratio(v("ink"),v("pane"),base)],
       ["input text / input background",ratio(v("input-text"),v("input"),base)],
@@ -245,7 +288,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
       preview.style.setProperty("--hr-sample-"+key,v(key));
     }
   }
-  function update() {apply();updateFooter();}
+  function update() {apply();updateFooter();if(draft)protectDraft();}
   function renderRows() {
     hideHelp();
     rowHost.replaceChildren();
@@ -330,6 +373,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
   }
   function discard() {
     draft=null;
+    clearRecovery();
     errors.clear();
     hideHelp();
     apply();
@@ -338,6 +382,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
     if(errors.size) return;
     profiles=readThemeProfiles(draft);
     draft=null;
+    clearRecovery();
     hideHelp();
     apply();
     try {
@@ -365,11 +410,11 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
       label.append(control);selectors.append(label);
       return control;
     };
-    const scheme=select("Palette",[["light","Light"],["dark","Dark"]],v=>{editing=v;dialog.dataset.profile=v;renderRows();update();});
+    const scheme=select("Palette",[["light","Light"],["dark","Dark"]],v=>{editing=v;rememberStudio();dialog.dataset.profile=v;renderRows();update();});
     scheme.dataset.role="profile";
     accentSelect=select("Accent preset",[...accentPresets.map(([id,label])=>[id,label]),["custom","Custom"]],changeAccent);
     accentSelect.querySelector('option[value="custom"]').disabled=true;
-    accentSelect.title="Change control accents, focus rings, links, menu highlights and selected graph buttons for this palette only.";
+    accentSelect.title="Change controls and highlights for this palette. Dark presets also tint workspace surfaces.";
     const category=select("Color group",groups.map(([name])=>[name,name]),v=>{group=v;renderRows();rowHost.scrollTop=0;});
     category.dataset.role="category";
     note=el("p","hr-theme-note");
@@ -406,8 +451,10 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
   function open() {
     if(dialog?.open) return;
     if(!dialog) initDialog();
-    draft=readThemeProfiles(profiles);
-    editing=activeMode();group=groups[0][0];errors.clear();
+    draft=readThemeProfiles(recovery||profiles);
+    editing=["light","dark"].includes(studio.editing)?studio.editing:activeMode();
+    group=groups.some(([key])=>key===studio.group)?studio.group:groups[0][0];
+    errors.clear();
     dialog.dataset.profile=editing;
     dialog.querySelector('[data-role="profile"]').value=editing;
     dialog.querySelector('[data-role="category"]').value=group;
@@ -416,5 +463,5 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
     accentSelect.focus();
   }
   apply();
-  return {apply,open};
+  return {apply,open,resume:()=>{if(recovery)open();}};
 }

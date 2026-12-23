@@ -34,7 +34,7 @@ export function enableDesktopWheel(root=document) {
   const seen=new WeakMap();
   const callback=(event)=>{
     const el=event.target?.closest?.("select:not([multiple]), input[type='number'], input[type='range']");
-    if(!el||el.disabled||el.readOnly||event.ctrlKey||event.metaKey||event.altKey) return;
+    if(!el||el.tagName==='SELECT'&&el.size>1||el.disabled||el.readOnly||event.ctrlKey||event.metaKey||event.altKey) return;
     const horizontal=Math.abs(event.deltaX)>Math.abs(event.deltaY);
     const delta=horizontal && event.shiftKey ? event.deltaX : event.deltaY;
     if(!delta || (horizontal&&!event.shiftKey))return;

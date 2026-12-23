@@ -7,7 +7,7 @@ button,select,input[type="number"],input[type="text"]{border:1px solid var(--lin
 button{background:#edf3fa;cursor:pointer;font-weight:550}
 button:hover:not(:disabled){background:#dbe9f8}
 button:disabled{opacity:.53;cursor:default}
-select{appearance:none;padding-right:1.4rem;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%234d5d71' stroke-width='1.5'/%3E%3C/svg%3E") right .42rem center/10px no-repeat}
+select:not([multiple]):is(:not([size]),[size="1"]){appearance:none;padding-right:1.4rem;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%234d5d71' stroke-width='1.5'/%3E%3C/svg%3E") right .42rem center/10px no-repeat}
 /* Paint a smaller circle inside the normal-size native slider control. */
 input[type="range"]{
   appearance:none;-webkit-appearance:none;min-width:0;min-block-size:1.5rem;
@@ -122,7 +122,98 @@ legend{font-size:.88rem;font-weight:650;padding:0 .25rem}
 @media(max-width:1099px){.editor-topology-diagrams[data-count="2"]{grid-template-columns:minmax(0,1fr)} .editor-topology-diagram-pane{max-width:48rem;width:100%;justify-self:center}}
 .editor-topology-diagram-title{font-size:.875rem;margin:.05rem .2rem .15rem}
 
-/* One 4:3 window. It does not grow on ultrawide displays or resize between steps. */
+/* Cabinet examples in the Fray chooser; never used for measured geometry. */
+.editor-preview-section{min-width:0;margin-top:.6rem}
+.editor-preview-header{
+  display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;
+  gap:.4rem .7rem;padding:.38rem .5rem;background:var(--panel);border:1px solid var(--line);
+  border-radius:.3rem .3rem 0 0;
+}
+.editor-preview-header .editor-topology-diagram-title{margin:0;flex:1 1 10rem;line-height:1.25}
+.editor-preview-section .editor-topology-diagrams{margin-top:0}
+.editor-preview-section .editor-topology-diagram-pane{border-radius:0 0 .3rem .3rem}
+.editor-preview-section .editor-topology-diagram-pane:first-child{border-top:0}
+.editor-preview-views{
+  display:inline-flex;flex-wrap:wrap;gap:.14rem;padding:.14rem;
+  border:1px solid var(--line);border-radius:.32rem;background:var(--paper);
+}
+html .editor-preview-views button{
+  padding:.23rem .5rem;min-height:1.65rem;font-size:.78rem;line-height:1.25;
+  border:1px solid transparent;border-radius:.23rem;white-space:normal;
+}
+html .editor-preview-views button[aria-pressed=false]:not(:hover){
+  background:transparent;color:var(--muted);
+}
+html .editor-preview-views button[aria-pressed=true],
+html .editor-preview-views button[aria-pressed=true]:hover:not(:disabled){
+  background:var(--accent);color:var(--paper);
+  border-color:var(--accent);font-weight:700;
+}
+html[data-hr-theme=dark] .editor-preview-views button[aria-pressed=true]{
+  box-shadow:0 0 .38rem color-mix(in srgb,var(--accent) 40%,transparent);
+}
+.hr-cabinet-preview{
+  --cabinet-edge:color-mix(in srgb,var(--ink) 71%,var(--paper));
+  --cabinet-board:color-mix(in srgb,var(--paper) 70%,#aa713c);
+  --cabinet-finish:color-mix(in srgb,var(--paper) 53%,#80644f);
+  --cabinet-interior:color-mix(in srgb,var(--paper) 87%,var(--accent));
+  --cabinet-air:var(--hr-theme-diagram-panel,#f9fbfd);
+  --cabinet-cone:color-mix(in srgb,var(--paper) 44%,var(--accent));
+  --cabinet-metal:color-mix(in srgb,var(--paper) 48%,var(--ink));
+  margin:0;color:var(--muted)
+}
+html[data-theme="dark"] .hr-cabinet-preview{
+  --cabinet-board:color-mix(in srgb,var(--paper) 70%,#bd976d);
+  --cabinet-finish:color-mix(in srgb,var(--paper) 81%,#c9a581);
+  --cabinet-air:var(--hr-theme-diagram-panel,#202e38);
+}
+.hr-cabinet-svg{display:block;width:min(100%,41rem);height:auto;margin:auto}
+.hr-cabinet-preview figcaption{display:flex;flex-wrap:wrap;justify-content:center;gap:.19rem .66rem;padding:.1rem .28rem .32rem;text-align:center;font-size:.82rem;line-height:1.35}
+.hr-cabinet-preview figcaption strong{color:var(--ink)}
+.hr-cabinet-board{fill:var(--cabinet-board);stroke:var(--cabinet-edge);stroke-width:1.8}
+.hr-cabinet-line{fill:none;stroke:var(--cabinet-edge);stroke-width:1;opacity:.48}
+.hr-cabinet-air{fill:var(--cabinet-air)}
+.hr-cabinet-airway{fill:var(--cabinet-interior);stroke:var(--cabinet-edge);stroke-width:1.7;stroke-linejoin:round}
+.hr-cabinet-trim{fill:var(--cabinet-finish);opacity:.5}
+.hr-cabinet-rail{fill:var(--cabinet-board);stroke:var(--cabinet-edge);stroke-width:2.35;stroke-linecap:round}
+.hr-cabinet-cone,.hr-cabinet-dustcap{fill:var(--cabinet-cone);stroke:var(--cabinet-edge);stroke-width:1.8;stroke-linejoin:round}
+.hr-cabinet-dustcap{fill:var(--cabinet-metal)}
+.hr-cabinet-motor{fill:var(--cabinet-metal);stroke:var(--cabinet-edge);stroke-width:1.8}
+.hr-cabinet-basket{fill:none;stroke:var(--cabinet-edge);stroke-width:1.4}
+.hr-cabinet-open-edge{stroke:var(--cabinet-edge);stroke-width:1.5;stroke-dasharray:4 6;opacity:.45}
+
+/* Short, fixed wizard choices remain visible, with native radio keyboard behavior. */
+.editor-choice-set{border:0;min-width:0;padding:0;margin:.55rem 0 .8rem}
+.editor-choice-set legend{padding:0;font-size:.9rem}
+.editor-choice-hint{font-size:.83rem;line-height:1.35;color:var(--muted);margin:.18rem 0 .5rem}
+.editor-choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14.7rem),1fr));gap:.38rem .46rem}
+.editor-choice-card{
+  display:flex;min-width:0;min-height:2.85rem;align-items:center;gap:.54rem;
+  padding:.45rem .58rem;border:1px solid var(--line);border-radius:.38rem;
+  background:var(--hr-theme-input,var(--paper));color:var(--ink);cursor:pointer;line-height:1.3
+}
+.editor-choice-card:has(.editor-choice-radio:enabled):hover{
+  border-color:var(--line-strong);background:var(--hr-theme-button-hover,var(--surface))
+}
+.editor-choice-card:has(.editor-choice-radio:checked){
+  border-color:var(--accent);background:color-mix(in srgb,var(--hr-theme-input,var(--paper)) 86%,var(--accent));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 48%,transparent)
+}
+.editor-choice-card:has(.editor-choice-radio:focus-visible){
+  outline:2px solid var(--hr-theme-focus,var(--accent));outline-offset:2px
+}
+.editor-choice-card:has(.editor-choice-radio:disabled){opacity:.56;cursor:default}
+.editor-choice-radio{flex:none;width:1.05rem;height:1.05rem;margin:0;accent-color:var(--accent);cursor:inherit}
+.editor-choice-card .editor-choice-radio:focus-visible{outline:none}
+.editor-choice-caption{min-width:0;overflow-wrap:anywhere;display:grid;gap:.13rem}
+.editor-choice-title{font-size:.88rem;font-weight:620}
+.editor-choice-detail{color:var(--muted);font-size:.78rem}
+@media(forced-colors:active){
+  .editor-choice-card:has(.editor-choice-radio:checked){border-color:Highlight}
+  .editor-choice-card:has(.editor-choice-radio:focus-visible){outline-color:Highlight}
+}
+
+/* A fixed 4:3 window on desktop; narrow screens reuse height instead of hiding the choices. */
 #wizard[open]{
   --wizard-width:min(56rem,calc(100dvw - 1.25rem),calc((100dvh - 1.25rem) * 4 / 3));
   position:fixed;
@@ -139,6 +230,9 @@ legend{font-size:.88rem;font-weight:650;padding:0 .25rem}
   grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto auto minmax(0,1fr) auto;
   overflow:hidden;
+}
+@media(max-width:600px){
+  #wizard[open]{height:min(44rem,calc(100dvh - 1.25rem))}
 }
 #wizard>.editor-step{
   display:block;
@@ -303,3 +397,44 @@ legend{font-size:.88rem;font-weight:650;padding:0 .25rem}
 .hr-axis-field .hr-axis-bound{flex:1 1 0}
 .hr-signal-delay{display:flex;align-items:center;gap:.45rem}
 .hr-signal-table .hr-unit-entry{display:flex}
+
+/* The range uses a continuous pointer gesture with live Shift sensitivity. */
+.editor-precise-range{touch-action:none}
+
+/* Multi-row library lists scroll without moving their current selection. */
+.hr-desktop-library-list{max-height:clamp(6rem,calc(100dvh - 14rem),16rem);overflow-y:auto;overscroll-behavior:contain}
+html[data-theme] select.hr-desktop-library-list{appearance:none;background-image:none;padding-inline-end:.4rem}
+
+/* A sequence of angles, not a set of unrelated placement cards. */
+.editor-angular-set{max-width:42rem}
+.editor-angular-ends{display:flex;justify-content:space-between;font-size:.76rem;color:var(--muted);margin:.75rem .15rem .15rem}
+.editor-angular-steps{position:relative;display:grid;grid-template-columns:repeat(var(--angular-count),minmax(0,1fr));gap:.15rem}
+.editor-angular-steps::before{
+  content:"";position:absolute;inset:.98rem calc(50% / var(--angular-count)) auto;
+  border-top:1px solid var(--line-strong);pointer-events:none;z-index:1;
+}
+.editor-angular-option,.editor-angular-special{
+  position:relative;display:grid;justify-items:center;gap:.42rem;min-width:0;
+  padding:.45rem .3rem;text-align:center;cursor:pointer;border-radius:.32rem;
+}
+.editor-angular-option:hover,.editor-angular-special:hover{background:var(--panel)}
+.editor-angular-option:has(:checked) .editor-angular-angle,.editor-angular-special:has(:checked) .editor-angular-angle{color:var(--accent)}
+.editor-angular-option:has(:focus-visible),.editor-angular-special:has(:focus-visible){outline:2px solid var(--hr-theme-focus,var(--accent));outline-offset:-2px}
+.editor-angular-option .editor-choice-radio{position:relative;margin:0;z-index:2}
+.editor-angular-caption{display:grid;gap:.12rem;min-width:0;font-size:.8rem;font-weight:620}
+.editor-angular-angle{font-size:1.14rem;font-weight:720;line-height:1.12}
+.editor-angular-caption small{font-size:.74rem;font-weight:400;line-height:1.26;color:var(--muted)}
+.editor-angular-special{
+  margin-top:.8rem;padding:.45rem .55rem;display:flex;align-items:center;text-align:left;
+  border:1px solid var(--line);width:fit-content;max-width:100%;
+}
+.editor-angular-special .editor-angular-caption{grid-template-columns:auto 1fr;align-items:baseline;gap:.13rem .45rem}
+.editor-angular-special small{grid-column:2}
+@media(max-width:480px){
+  .editor-angular-steps{grid-template-columns:minmax(0,1fr)}
+  .editor-angular-ends{display:none}
+  .editor-angular-steps::before{inset:1.4rem auto 1.4rem .84rem;border-top:0;border-left:1px solid var(--line-strong)}
+  .editor-angular-option{display:flex;align-items:center;gap:.55rem;text-align:left;min-height:2.75rem}
+  .editor-angular-caption{grid-template-columns:2.15rem minmax(0,1fr);align-items:baseline;gap:.15rem .4rem}
+  .editor-angular-caption small{grid-column:2}
+}

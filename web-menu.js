@@ -1,4 +1,5 @@
 /** Browser counterpart of the Windows File / Settings / Help menu. */
+import { DEFAULT_SHORTCUTS, shortcutBinding } from "./web-shortcuts.js";
 const MENU = [
   ["File",[
     {label:"New…",action:"new-record"},
@@ -6,8 +7,8 @@ const MENU = [
     {label:"Editor…",action:"record-editor"},
     {label:"Save As…",action:"collect-project",when:"hasRecord"},
     "separator",
-    {label:"Undo",action:"undo",when:"canUndo",shortcut:"Ctrl+Z"},
-    {label:"Redo",action:"redo",when:"canRedo",shortcut:"Ctrl+Y"},
+    {label:"Undo",action:"undo",when:"canUndo"},
+    {label:"Redo",action:"redo",when:"canRedo"},
     "separator",
     {label:"Copy Driver",action:"copy-driver",when:"hasDriver"},
     {label:"Paste Driver",action:"paste-driver",when:"hasRecord"},
@@ -35,11 +36,8 @@ const MENU = [
   ["Signal",[
     {label:"EQ and delay…",action:"signal",when:"hasEditableRecord"}
   ]],
-  ["Tools",[
-    {label:"Compare…",action:"compare-records"}
-  ]],
   ["Help",[
-    {label:"About Hornresp",action:"about"},
+    {label:"Credits",action:"about"},
     {label:"Keyboard shortcuts",action:"shortcuts"}
   ]]
 ];
@@ -54,7 +52,7 @@ function makeNode(doc, tag, cls, content) {
  * Use the web menu's local key events to keep a fresh browser user gesture
  * through run() for file selection or clipboard. The promise may finish later.
  */
-export function createWebMenu(container,{run,setStatus=()=>{}}={}) {
+export function createWebMenu(container,{run,setStatus=()=>{},shortcuts}={}) {
   if(!container || typeof run!=="function") throw new TypeError("A menu container and action handler are required.");
   const doc=container.ownerDocument || globalThis.document;
   const root=makeNode(doc,"div","hr-web-menubar");
@@ -151,7 +149,7 @@ export function createWebMenu(container,{run,setStatus=()=>{}}={}) {
       button.type="button";button.tabIndex=-1;button.dataset.action=def.action||"";
       button.setAttribute("role",def.checked?"menuitemcheckbox":"menuitem");
       const name=makeNode(doc,"span","hr-web-menu-label",def.label);
-      const accessory=makeNode(doc,"span","hr-web-menu-accessory",def.shortcut||(def.children?"▸":def.checked?"✓":""));
+      const accessory=makeNode(doc,"span","hr-web-menu-accessory",(shortcuts?.value(def.action)||DEFAULT_SHORTCUTS[def.action])||(def.children?"▸":def.checked?"✓":""));
       accessory.setAttribute("aria-hidden","true");
       const mark=def.checked?accessory:null;
       if(def.checked){
@@ -160,6 +158,7 @@ export function createWebMenu(container,{run,setStatus=()=>{}}={}) {
         button.append(mark,name);
       } else button.append(name,accessory);
       const item={button,def,group:to,branch:null,mark};
+      item.accessory=accessory;
       to.items.push(item);allItems.push(item);itemsByButton.set(button,item);
       button.addEventListener("click",()=>choose(item));
       if(def.children){
@@ -237,14 +236,24 @@ export function createWebMenu(container,{run,setStatus=()=>{}}={}) {
   const recordShortcuts=e=>{
     // Allow the browser's own history inside text fields. Shortcuts apply to
     // the record only when focus is outside text entry and wizard dialogs.
-    if(!e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.defaultPrevented||doc.querySelector("dialog[open]"))return;
+    if(e.defaultPrevented||doc.querySelector("dialog[open]"))return;
     const t=e.target;
     if(t?.isContentEditable || t?.closest?.("input,select,textarea,[contenteditable]"))return;
-    const key=e.key.toLocaleLowerCase();
-    const action=key==="z"&&state.canUndo?"undo":key==="y"&&state.canRedo?"redo":null;
-    if(action){stop(e);invoke(action);}
+    const key=shortcutBinding(e);
+    const action=shortcuts?shortcuts.match(e):Object.keys(DEFAULT_SHORTCUTS).find(id=>DEFAULT_SHORTCUTS[id]===key);
+    if(action && state[action==="undo"?"canUndo":"canRedo"]){stop(e);invoke(action);}
   };
   doc.addEventListener("keydown",recordShortcuts);
+  function updateShortcutHints(){
+    for(const item of allItems){
+      if(!Object.hasOwn(DEFAULT_SHORTCUTS,item.def.action))continue;
+      const key=shortcuts?.value(item.def.action)||DEFAULT_SHORTCUTS[item.def.action];
+      item.accessory.textContent=key;
+      item.button.setAttribute("aria-keyshortcuts",key.replace("Ctrl","Control"));
+    }
+  }
+  const unsubscribe=shortcuts?.subscribe(updateShortcutHints);
+  updateShortcutHints();
   function update(next={}){
     if(Object.hasOwn(next,"hasDriver"))driverStateExplicit=true;
     Object.assign(state,next);
@@ -261,6 +270,7 @@ export function createWebMenu(container,{run,setStatus=()=>{}}={}) {
   }
   function destroy(){
     closeAll();
+    unsubscribe?.();
     doc.removeEventListener("pointerdown",outside,true);
     doc.removeEventListener("focusin",outside,true);
     doc.removeEventListener("keydown",recordShortcuts);

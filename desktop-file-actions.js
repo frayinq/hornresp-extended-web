@@ -8,7 +8,9 @@ import { cleanHornrespDriverData, hornrespDriverDownload } from "./hornresp-driv
 const STORE = {
   records: "hornresp.desktop.saved-records.v1",
   drivers: "hornresp.desktop.driver-database.v1",
-  sort: "hornresp.desktop.record-order.v1"
+  sort: "hornresp.desktop.record-order.v1", // Legacy record preference, used for migration only.
+  pickerSort: "hornresp.desktop.library-picker-sort.v1",
+  driverUse: "hornresp.desktop.driver-last-use.v1"
 };
 const NATIVE = ["Sd", "Re", "Le", "Mmd", "Cms", "Bl", "Rms"];
 const MEASURED = [...NATIVE, "Fs", "Qes", "Qms", "Qts", "Vas", "Mms"];
@@ -19,6 +21,31 @@ const plain = x => x != null && typeof x === "object" && !Array.isArray(x);
 const copy = x => x == null ? x : JSON.parse(JSON.stringify(x));
 const cleanName = x => typeof x === "string" ? x.trim().slice(0,160) : "";
 const compareText = new Intl.Collator(undefined, { sensitivity:"base", numeric:true });
+const timestamp = value => Number.isFinite(value) && value>0 ? value : 0;
+const driverUseKey = entry => (entry.builtIn?"bundled:":"local:")+entry.name.normalize("NFC").toLocaleLowerCase("en-US");
+const driverMetric = (entry, key) => timestamp(entry.driver?.provided?.[key]) || timestamp(entry.driver?.values?.[key]);
+const driverSortMetrics = {area:"Sd",resistance:"Re"};
+const compareName = (a,b) => compareText.compare(a.name,b.name)||compareText.compare(a.topology||"",b.topology||"");
+function sortedEntries(entries,order,recency=()=>0) {
+  const direction=order.reverse?-1:1;
+  return [...entries].sort((a,b)=>{
+    // Treat the current record as a source shortcut, not a dated database entry.
+    if(Boolean(a.current)!==Boolean(b.current))return a.current?-1:1;
+    if(order.mode==="recent"){
+      const at=timestamp(recency(a)), bt=timestamp(recency(b));
+      // Never-used entries have no date and stay after known dates either way.
+      if(!at||!bt)return (at?0:1)-(bt?0:1)||compareName(a,b);
+      return direction*(bt-at)||compareName(a,b);
+    }
+    if(order.mode==="topology")return direction*(compareText.compare(a.topology,b.topology)||compareName(a,b));
+    if(Object.hasOwn(driverSortMetrics,order.mode)){
+      const key=driverSortMetrics[order.mode], av=driverMetric(a,key), bv=driverMetric(b,key);
+      if(!av||!bv)return (av?0:1)-(bv?0:1)||compareName(a,b);
+      return direction*(av-bv)||compareName(a,b);
+    }
+    return direction*compareName(a,b);
+  });
+}
 const labelFor = state => cleanName(state?.name) || cleanName(state?.label)
   || cleanName(state?.stock?.comment) || cleanName(state?.id) || "Untitled record";
 const isDesign = x => plain(x) && typeof x.id === "string" && x.id.length > 0
@@ -202,9 +229,98 @@ function selectList(container,label) {
   wrap.append(document.createTextNode(label));
   const list=document.createElement("select");
   list.size=7;
-  list.style.cssText="width:100%;min-width:0;box-sizing:border-box";
+  list.setAttribute("aria-label",label);
+  list.className="hr-desktop-library-list";
+  list.style.cssText="width:100%;min-width:0;box-sizing:border-box;appearance:none;background-image:none;padding-inline-end:.4rem";
   wrap.append(list); container.append(wrap);
   return list;
+}
+
+function createPickerSort(container,{storage,purpose,record=false,topologies=[],refresh,report}) {
+  const modes=[["name","Alphabetical"],["recent","Recent"],...(record
+    ?[["topology","Topology"]]:[["area","Cone area (Sd)"],["resistance","DC resistance (Re)"]])];
+  const read=()=>storedObject(storage,STORE.pickerSort,{});
+  const saved=read()?.[purpose];
+  const legacy=record?storedObject(storage,STORE.sort,"name"):"name";
+  const valid=mode=>modes.some(([id])=>id===mode);
+  let mode=valid(saved?.mode)?saved.mode:valid(legacy)?legacy:"name";
+  const reverse=Object.fromEntries(modes.map(([id])=>[id,saved?.reverse?.[id]===true]));
+  const filters=record?[["all","All topologies"],...topologies.map(id=>[id,id])]
+    :[["all","All drivers"],["bundled","Bundled drivers"],["local","My saved drivers"],...(purpose==="export-hr-driver"?[["current","Current record"]]:[])];
+  let filter=filters.some(([id])=>id===saved?.filter)?saved.filter:"all";
+  const toolbar=document.createElement("div");
+  toolbar.className="hr-library-sort";
+  toolbar.style.cssText="display:flex;align-items:end;flex-wrap:wrap;gap:.45rem .6rem;margin-bottom:.65rem";
+  const label=document.createElement("label");
+  label.style.cssText="display:flex;align-items:center;gap:.45rem";
+  label.append("Sort by");
+  const primary=document.createElement("select");
+  primary.className="hr-library-sort-mode";
+  primary.setAttribute("aria-label","Sort by");
+  for(const [key,text] of modes){
+    const option=document.createElement("option");option.value=key;option.textContent=text;
+    primary.append(option);
+  }
+  primary.value=mode;
+  label.append(primary);
+  const direction=document.createElement("button");
+  direction.className="hr-library-sort-direction";
+  direction.type="button";
+  const filterLabel=document.createElement("label");
+  filterLabel.style.cssText=label.style.cssText;
+  filterLabel.append("Filter");
+  const filterControl=document.createElement("select");
+  filterControl.setAttribute("aria-label",record?"Filter by topology":"Filter by driver source");
+  for(const [key,text] of filters){
+    const option=document.createElement("option");option.value=key;option.textContent=text;
+    filterControl.append(option);
+  }
+  filterControl.value=filter;
+  filterLabel.append(filterControl);
+  toolbar.append(label,direction,filterLabel);container.append(toolbar);
+  const directions={
+    name:["A to Z","Z to A"],
+    recent:["Most recent first","Least recent first"],
+    topology:["Topology A to Z","Topology Z to A"],
+    area:["Smallest cone first","Largest cone first"],
+    resistance:["Lowest resistance first","Highest resistance first"],
+  };
+  const update=()=>{
+    const [forward,backward]=directions[mode], reversed=reverse[mode];
+    const current=reversed?backward:forward, other=reversed?forward:backward;
+    const ascending=mode==="recent"?reversed:!reversed;
+    direction.textContent=(ascending?"↑ ":"↓ ")+current;
+    direction.setAttribute("aria-label",current+". Switch to "+other.toLowerCase()+".");
+    direction.title="Switch to "+other.toLowerCase();
+  };
+  function changed(){
+    update();refresh();
+    try {storeObject(storage,STORE.pickerSort,{...read(),[purpose]:{mode,reverse,filter}});}
+    catch {report("The list changed, but the browser did not save this preference.");}
+  }
+  primary.addEventListener("change",()=>{mode=primary.value;changed();});
+  direction.addEventListener("click",()=>{reverse[mode]=!reverse[mode];changed();});
+  filterControl.addEventListener("change",()=>{filter=filterControl.value;changed();});
+  update();
+  return {
+    control:primary,order:()=>({mode,reverse:reverse[mode]}),
+    matches:entry=>filter==="all"||(record?entry.topology===filter
+      :filter==="current"?entry.current===true
+      :filter==="bundled"?entry.builtIn===true:entry.builtIn===false)
+  };
+}
+function updatePickerList(list,before,next,labelOf) {
+  const selected=before[list.selectedIndex];
+  const index=next.indexOf(selected);
+  const options=next.map((row,i)=>{
+    const option=document.createElement("option");
+    option.value=String(i);option.textContent=labelOf(row);
+    return option;
+  });
+  list.replaceChildren(...options);
+  list.selectedIndex=index>=0?index:next.length?0:-1;
+  // Keep the actual list focus when filters or data change; only rows are rebuilt.
+  return next;
 }
 
 export function createDesktopFileActions({
@@ -294,12 +410,23 @@ export function createDesktopFileActions({
     activeRecordName=title;
     return copy(entry);
   }
-  function sortedRecords(items, sort=storedObject(storage,STORE.sort,"name")) {
-    return [...items].sort((a,b)=>{
-      if(sort==="recent") return (b.updated||0)-(a.updated||0)||compareText.compare(a.name,b.name);
-      if(sort==="topology") return compareText.compare(a.topology,b.topology)||compareText.compare(a.name,b.name);
-      return compareText.compare(a.name,b.name);
-    });
+  const priorUse=storedObject(storage,STORE.driverUse,{});
+  const driverUse=new Map(plain(priorUse)?Object.entries(priorUse)
+    .filter(([key,value])=>key.length<=200 && timestamp(value)):[]);
+  const driverRecency=entry=>Math.max(timestamp(entry.updated),timestamp(driverUse.get(driverUseKey(entry))));
+  const recordRecency=entry=>Math.max(timestamp(entry.updated),timestamp(entry.lastUsed));
+  function markDriverUsed(entry) {
+    if(entry.current)return;
+    driverUse.set(driverUseKey(entry),now());
+    const bounded=[...driverUse].sort((a,b)=>b[1]-a[1]).slice(0,1024);
+    try {storeObject(storage,STORE.driverUse,Object.fromEntries(bounded));}catch{}
+  }
+  function markRecordOpened(entry) {
+    const items=readEntries(storage,STORE.records);
+    const match=items.find(item=>item.topology===entry.topology && compareText.compare(item.name,entry.name)===0);
+    if(!match)return;
+    match.lastUsed=now();
+    try {storeObject(storage,STORE.records,items);}catch{}
   }
   function ensureDialogAvailable(){
     if(typeof document==="undefined") throw new Error("The desktop WebView is not ready.");
@@ -313,30 +440,16 @@ export function createDesktopFileActions({
       "This library stores local copies of records you opened, saved, or added in this app.");
     let entries=readEntries(storage,STORE.records).filter(entry=>isDesign(entry.state));
     const search=labeledInput(s.content,"Search by record name or topology","search");
-    const ordering=document.createElement("select");
-    const sortLabel=document.createElement("label");
-    sortLabel.style.cssText="display:flex;gap:.4rem;align-items:center;margin-bottom:.8rem";
-    sortLabel.append(document.createTextNode("Order"));
-    for(const [key,label] of [["name","Name"],["topology","Topology then name"],["recent","Most recently added or saved"]]){
-      const option=document.createElement("option");
-      option.value=key;option.textContent=label;ordering.append(option);
-    }
-    ordering.value=storedObject(storage,STORE.sort,"name");
-    if(!ordering.value) ordering.value="name";
-    sortLabel.append(ordering);s.content.append(sortLabel);
+    const sorting=createPickerSort(s.content,{storage,purpose:mode,record:true,topologies:[...new Set(entries.map(entry=>entry.topology).filter(Boolean))].sort(compareText.compare),refresh,report:s.report});
     const list=selectList(s.content,"Local records");
     let currentRows=[];
-    let openButton,removeButton;
+    let openButton,removeButton,pending=null;
     function refresh(){
+      pending=null;
       const needle=search.value.trim().toLocaleLowerCase();
-      currentRows=sortedRecords(entries,ordering.value).filter(x=>
-        (x.name+" "+x.topology).toLocaleLowerCase().includes(needle));
-      list.replaceChildren();
-      currentRows.forEach((item,i)=>{
-        const option=document.createElement("option");
-        option.value=String(i);option.textContent=item.name+" · "+item.topology;list.append(option);
-      });
-      list.selectedIndex=currentRows.length?0:-1;
+      const next=sortedEntries(entries.filter(x=>
+        sorting.matches(x)&&(x.name+" "+x.topology).toLocaleLowerCase().includes(needle)),sorting.order(),recordRecency);
+      currentRows=updatePickerList(list,currentRows,next,item=>item.name+" · "+item.topology);
       if(openButton) openButton.disabled=!currentRows.length;
       if(removeButton) removeButton.disabled=!currentRows.length;
       s.report(currentRows.length?"":entries.length?"No matching records.":"No records in the local library yet.");
@@ -345,6 +458,7 @@ export function createDesktopFileActions({
       const selected=currentRows[list.selectedIndex];
       if(!selected)return;
       await loadState(copy(selected.state),{kind:"open-library",name:selected.name,meta:selected.meta});
+      markRecordOpened(selected);
       activeRecordName=selected.name;resetHistory(getState());
       s.dismiss();showEditor();setStatus("Opened "+selected.name+" from the local library.");
     };
@@ -363,7 +477,6 @@ export function createDesktopFileActions({
           catch(error) {setStatus(error.message,true);}
         },0);
       },{disabled:!isDesign(getState())});
-      let pending=null;
       removeButton=s.button("Remove library entry",()=>{
         const selected=currentRows[list.selectedIndex];
         if(!selected)return;
@@ -374,14 +487,11 @@ export function createDesktopFileActions({
     }
     s.button("Close",()=>s.dismiss());
     openButton=s.button("Open selected",open);
+    list.addEventListener("change",()=>{pending=null;});
     list.addEventListener("dblclick",()=>open().catch(error=>s.report(error.message)));
     list.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();open().catch(error=>s.report(error.message));}});
     search.addEventListener("input",refresh);
-    ordering.addEventListener("change",()=>{
-      try {storeObject(storage,STORE.sort,ordering.value);refresh();}
-      catch(error){s.report(error.message);}
-    });
-    refresh();s.show(sortMode?ordering:search);
+    refresh();s.show(sortMode?sorting.control:search);
   }
   function recordNameDialog(state) {
     ensureDialogAvailable();
@@ -427,8 +537,7 @@ export function createDesktopFileActions({
   }
   function exportDriverDialog(){
     ensureDialogAvailable();
-    const entries=availableDrivers(storage)
-      .sort((a,b)=>compareText.compare(a.name,b.name));
+    const entries=availableDrivers(storage);
     try {
       const driver=driverClipboardRecord(getState());
       const title=driver.hornrespDriver?.name||labelFor(getState());
@@ -437,43 +546,42 @@ export function createDesktopFileActions({
     } catch {}
     if(!entries.length)throw new Error("Complete the current driver measurements or import a driver first.");
     const s=dialogShell("Export Hornresp driver","Download one driver as a stock Hornresp text file. Enclosure settings, wiring and the Le measurement frequency are not included.");
+    const sorting=createPickerSort(s.content,{storage,purpose:"export-hr-driver",refresh,report:s.report});
     const list=selectList(s.content,"Driver to export");
-    entries.forEach((entry,i)=>{
-      const option=document.createElement("option");
-      option.value=String(i);
-      option.textContent=entry.current?"Current record: "+entry.name:entry.name;
-      list.append(option);
-    });
-    list.selectedIndex=0;
-    const save=()=>{
-      const selected=entries[list.selectedIndex];
+    let shown=[],downloadButton;
+    function refresh(){
+      shown=updatePickerList(list,shown,sortedEntries(entries.filter(sorting.matches),sorting.order(),driverRecency),
+        entry=>entry.current?"Current record: "+entry.name:entry.name);
+      if(downloadButton)downloadButton.disabled=!shown.length;
+      s.report(shown.length?"":"No drivers match this filter.");
+    }
+    const save=async()=>{
+      const selected=shown[list.selectedIndex];
       if(!selected)return;
-      downloadDriver(hornrespDriverDownload(checkedClipboard(selected.driver),selected.name));
+      await downloadDriver(hornrespDriverDownload(checkedClipboard(selected.driver),selected.name));
+      markDriverUsed(selected);
       s.dismiss();
     };
     s.button("Cancel",()=>s.dismiss());
-    s.button("Download .txt",save);
-    list.addEventListener("dblclick",()=>{try{save();}catch(error){s.report(error.message);}});
-    s.show(list);
+    downloadButton=s.button("Download .txt",save);
+    list.addEventListener("dblclick",()=>save().catch(error=>s.report(error.message)));
+    list.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();save().catch(error=>s.report(error.message));}});
+    refresh();s.show(list);
   }
   function driverDatabaseDialog(){
     ensureDialogAvailable();
     if(!isDesign(getState())) throw new Error("Open or create an enclosure before pasting a driver.");
     const s=dialogShell("Paste driver from database","Select a bundled or saved driver to replace the current record's driver parameters.");
     const search=labeledInput(s.content,"Search driver names","search");
+    const sorting=createPickerSort(s.content,{storage,purpose:"paste-driver-from-db",refresh,report:s.report});
     const list=selectList(s.content,"Stored drivers");
     let entries=availableDrivers(storage);
     let shown=[],pending=null,pasteButton,removeButton;
     function refresh(){
       const needle=search.value.trim().toLocaleLowerCase();
-      shown=[...entries].sort((a,b)=>compareText.compare(a.name,b.name))
-        .filter(x=>x.name.toLocaleLowerCase().includes(needle));
-      list.replaceChildren();
-      shown.forEach((x,i)=>{
-        const option=document.createElement("option");
-        option.value=String(i);option.textContent=x.name;list.append(option);
-      });
-      list.selectedIndex=shown.length?0:-1;
+      const next=sortedEntries(entries.filter(x=>sorting.matches(x)&&x.name.toLocaleLowerCase().includes(needle)),sorting.order(),driverRecency);
+      shown=updatePickerList(list,shown,next,x=>x.name);
+      pending=null;
       if(pasteButton) pasteButton.disabled=!shown.length;
       if(removeButton) removeButton.disabled=!shown.length || shown[list.selectedIndex]?.builtIn!==false;
       s.report(shown.length?"":entries.length?"No matching drivers.":"No drivers in the local database yet.");
@@ -482,6 +590,7 @@ export function createDesktopFileActions({
       const selected=shown[list.selectedIndex];
       if(!selected)return;
       await replaceDriver(selected.driver);
+      markDriverUsed(selected);
       // Pasting edits the current record in place; it isn't navigation.
       s.dismiss();
     };

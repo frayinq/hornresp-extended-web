@@ -1,10 +1,12 @@
 import { cleanDriverArrangement } from "./driver-arrangement.js";
 const { createThemeSettings } = await import(new URL("./web-theme.js"+new URL(import.meta.url).search,import.meta.url));
 import { createWebMenu } from "./web-menu.js";
-import { createDesktopFileActions } from './desktop-file-actions.js';
+import { createDesktopFileActions } from './desktop-file-actions.js?v=0f262d1db28bbf17';
 import { cleanHornrespDriverData, parseHornrespDriver } from './hornresp-driver-file.js';
 const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
+const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
+const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
   import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
 ]);
@@ -14,7 +16,9 @@ const modelViewKey = 'hornresp.preview.system-view.v1';
 let worker, editor, plots, renderSchematic, getTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
 let requested, calculating = false, stateRevision = 0;
 let roomGain=null, fileActions, webMenu, loadingRecord=false, newPending=false, recordTabUI;
-let compareUI,buildComparisonResult,compareVersion=0;
+let compareUI,buildComparisonResult,compareVersion=0,inlineCompareTimer;
+const inlineCompare={id:'tab-strip-compare',enabled:false,initialized:false,selectedIds:[],hasPlot:false};
+const inFlightRecordSolves=new WeakMap();
 const tabs=[];
 let activeTabId=null, tabSerial=0, persistTimer, pickerTabId=null;
 const sessionKey='hornresp.preview.open-records.v1';
@@ -51,13 +55,20 @@ function applyGraphAxes(next) {
   plots?.setAxes(graphAxes);
   if(previous.min!==graphAxes.frequency.min||previous.max!==graphAxes.frequency.max) {
     if(activeTab()?.kind==='comparison')runComparison(activeTab());
-    else if(current)queueSimulation();
+    else if(current){queueSimulation();if(inlineGraphs())scheduleInlineComparison();}
   }
 }
 const chooseTemplate = (state) => catalog.templates.find(t => t.id === state?.id);
-const status = (message, error=false) => {
-  $('status').textContent=message;
-  $('status').dataset.error=String(error);
+let footerStatusTimer;
+const status = (message, error=false, {persistent=false}={}) => {
+  const footer=$('status');
+  clearTimeout(footerStatusTimer);
+  footer.textContent=message;
+  footer.dataset.error=String(error);
+  if(message&&!persistent)footerStatusTimer=setTimeout(()=>{
+    footer.textContent='';
+    delete footer.dataset.error;
+  },error?12000:6000);
 };
 function workerCall(kind, payload) {
   return new Promise((resolve,reject) => {
@@ -145,7 +156,8 @@ const recordMeta=(value={})=>({
 });
 const visibleTabName=t=>t?.name.trim()||t?.defaultName||"Untitled record";
 function renderRecordTabs(){
-  recordTabUI?.render({tabs:tabs.map(({id,name,comments,dirty,defaultName,kind})=>({id,name,comments,dirty,defaultName,kind})),activeId:activeTabId});
+  recordTabUI?.render({tabs:tabs.map(({id,name,comments,dirty,defaultName,kind})=>({id,name,comments,dirty,defaultName,kind})),activeId:activeTabId,
+    compareEnabled:inlineCompare.enabled,compareIds:inlineCompare.selectedIds});
 }
 function persistRecords() {
   if(persistTimer) clearTimeout(persistTimer);
@@ -153,7 +165,7 @@ function persistRecords() {
     const records=tabs.map(({id,record,roomGain,name,comments,dirty,defaultName,scrollTop,kind,selectedIds})=>
       kind==='comparison'?{id,kind,name,defaultName,selectedIds}:
         {id,record,roomGain,name,comments,dirty,defaultName,scrollTop});
-    sessionStorage.setItem(sessionKey,JSON.stringify({records,activeId:activeTabId}));
+    sessionStorage.setItem(sessionKey,JSON.stringify({records,activeId:activeTabId,tabComparison:{enabled:inlineCompare.enabled,initialized:inlineCompare.initialized,selectedIds:inlineCompare.selectedIds}}));
     return true;
   }catch{return false;}
 }
@@ -191,15 +203,39 @@ function selectionFor(ids){
   const live=new Set(normalTabs().map(t=>t.id));
   return [...new Set(Array.isArray(ids)?ids:[])].filter(id=>live.has(id));
 }
-function makeComparison(){
-  ensureTabSpace();
-  let name='Compare';
-  for(let n=2;tabs.some(t=>visibleTabName(t)===name);n++) name='Compare ('+n+')';
-  const candidates=normalTabs();
-  const first=activeTab()?.kind==='comparison'?null:activeTab();
-  const defaults=[...(first?[first]:[]),...candidates.filter(t=>t!==first)].slice(0,2);
-  const tab={kind:'comparison',id:'record-'+(++tabSerial),name,defaultName:name,selectedIds:defaults.map(t=>t.id)};
-  tabs.push(tab);selectRecordTab(tab.id);
+function inlineGraphs(){return inlineCompare.enabled && !!activeTab() && activeTab().kind!=='comparison';}
+function scheduleInlineComparison(delay=0){
+  clearTimeout(inlineCompareTimer);
+  if(!inlineGraphs())return;
+  // Invalidate running graph work immediately, not when the replacement timer fires.
+  ++compareVersion;
+  if(delay)inlineCompareTimer=setTimeout(()=>runComparison(inlineCompare),delay);
+  else runComparison(inlineCompare);
+}
+function setInlineCompare(enabled){
+  if(enabled===inlineCompare.enabled)return;
+  if(enabled&&!normalTabs().length){status('Open a record to compare.');return;}
+  const tab=activeTab();
+  if(enabled&&!inlineCompare.initialized){
+    inlineCompare.initialized=true;
+    inlineCompare.selectedIds=[(tab?.kind==='comparison'?normalTabs()[0]:tab)?.id].filter(Boolean);
+  }
+  inlineCompare.enabled=enabled;inlineCompare.hasPlot=false;
+  renderRecordTabs();schedulePersist();
+  // Old saved compare tabs remain independent views. An active normal tab's
+  // editor, file history and scroll never change when Compare is toggled.
+  if(!tab||tab.kind==='comparison')return;
+  if(enabled){scheduleInlineComparison();}
+  else {
+    ++compareVersion;clearTimeout(inlineCompareTimer);
+    if(tab.cached?.key===bandKey()){stopWaiting();showResult(tab.cached.result);}
+    else {plots.render(null,'Calculating this record…');queueSimulation();}
+  }
+}
+function selectInlineRecord(id,include){
+  if(!inlineCompare.enabled || !normalTabs().some(t=>t.id===id))return;
+  inlineCompare.selectedIds=selectionFor(include?[...inlineCompare.selectedIds,id]:inlineCompare.selectedIds.filter(value=>value!==id));
+  renderRecordTabs();schedulePersist();scheduleInlineComparison();
 }
 function changeComparison(ids){
   const tab=activeTab();
@@ -218,76 +254,104 @@ function rememberResult(tab,result,key){
   // At most four record responses are cached. A comparison itself is not saved as a record.
   normalTabs().filter(t=>t.cached).sort((a,b)=>b.cached.at-a.cached.at).slice(4).forEach(t=>{t.cached=null;});
 }
+// The regular editor, legacy comparisons and tab-strip compare share the same
+// worker request when the band and record generation have not changed.
+async function solveRecord(tab,key,band){
+  if(tab.cached?.key===key)return tab.cached.result;
+  const generation=tab.generation||0, requestKey=JSON.stringify([key,generation]);
+  let requests=inFlightRecordSolves.get(tab);
+  if(!requests){requests=new Map();inFlightRecordSolves.set(tab,requests);}
+  if(requests.has(requestKey))return requests.get(requestKey);
+  const record=tab.record, gain=tab.roomGain;
+  const promise=(async()=>{
+    if(record.driverInputs?.missing?.length||record.driverInputs?.errors?.length)
+      throw new Error('Check its driver parameters.');
+    const result=await workerCall('solve',{...record,displayBand:band});
+    if(result?.error)throw new Error(result.error);
+    if(!Array.isArray(result?.freq)||!result.freq.length||!result.charts)
+      throw new Error('No response was returned.');
+    roomOverlay(result,gain??null);
+    if(tabs.includes(tab)&&(tab.generation||0)===generation&&key===bandKey())rememberResult(tab,result,key);
+    return result;
+  })();
+  requests.set(requestKey,promise);
+  try{return await promise;}finally{if(requests.get(requestKey)===promise)requests.delete(requestKey);}
+}
 async function runComparison(tab){
-  const version=++compareVersion, key=bandKey(), band={...graphAxes.frequency};
-  const valid=()=>version===compareVersion&&activeTabId===tab.id;
+  const version=++compareVersion, key=bandKey(), band=graphAxes.frequency.min===null?null:{...graphAxes.frequency};
+  const inline=tab===inlineCompare;
+  const valid=()=>version===compareVersion&&(inline?inlineGraphs():activeTabId===tab.id);
+  const update=(message,error=false)=>{if(!inline)updateComparePanel(tab,message,error);};
+  const minimum=inline?1:2;
   tab.selectedIds=selectionFor(tab.selectedIds);
   const selected=tab.selectedIds.map(id=>tabs.find(t=>t.id===id));
   $('welcome').hidden=true;$('warnings').hidden=true;
-  if(selected.length<2){
-    const message=normalTabs().length<2?'Open another record to compare.':'Select at least two records to compare.';
-    showCalculating(false);updateComparePanel(tab,message);plots.render(null,message);status(message);
+  if(selected.length<minimum){
+    const message=inline?'Check a record tab to show its curves.':
+      normalTabs().length<2?'Open another record to compare.':'Select at least two records to compare.';
+    if(inline)inlineCompare.hasPlot=false;
+    showCalculating(false);update(message);plots.render(null,message);status(message);
     return;
   }
   const results=[],failures=[];
   const signature=JSON.stringify([key,selected.map(t=>[t.id,t.generation||0,visibleTabName(t)])]);
   if(tab.comparisonResult?.signature===signature){
-    const {out,count}=tab.comparisonResult;
-    showComparison(tab,out,count);
+    const {out,count,singleLabel}=tab.comparisonResult;
+    showComparison(tab,out,count,[],singleLabel);
     return;
   }
-  updateComparePanel(tab,'Preparing '+selected.length+' records…');
-  plots.render(null,'Calculating the selected records…');showCalculating(true);status('Calculating comparison…');
+  update('Preparing '+selected.length+' records…');
+  const keepPlot=inline&&inlineCompare.hasPlot;
+  if(!keepPlot)plots.render(null,'Calculating the selected records…');
+  showCalculating(true);status(keepPlot?'Updating comparison…':'Calculating comparison…',false,{persistent:true});
   try{
     for(const [i,t] of selected.entries()){
       if(!valid())return;
       const label=visibleTabName(t);
       try{
-        if(t.record.driverInputs?.missing?.length||t.record.driverInputs?.errors?.length)
-          throw new Error('Check its driver parameters.');
-        let result=t.cached?.key===key?t.cached.result:null;
-        if(!result){
-          result=await workerCall('solve',{...t.record,displayBand:band});
-          if(!valid())return;
-          if(result?.error)throw new Error(result.error);
-          if(!Array.isArray(result?.freq)||!result.freq.length||!result.charts)
-            throw new Error('No response was returned.');
-          roomOverlay(result,t.roomGain);
-          rememberResult(t,result,key);
-        }
+        const result=await solveRecord(t,key,band);
+        if(!valid())return;
         results.push({id:tab.id+':'+t.id,name:label,result,colorIndex:i});
       }catch(e){failures.push(label+': '+(e.message||'Calculation failed.'));}
     }
     if(!valid())return;
-    if(results.length<2)throw new Error(failures.join(' ')||'At least two records need a valid response.');
-    const out=buildComparisonResult(results);
+    if(results.length<minimum)throw new Error(failures.join(' ')||'The selection needs a valid response.');
+    // With one pick, show the unmodified, native solver curves (including
+    // visibility defaults). A multi-pick comparison still names every trace.
+    const singleLabel=inline&&selected.length===1?results[0].name:null;
+    const out=singleLabel?results[0].result:buildComparisonResult(results);
     if(!out?.freq?.length) throw new Error('The selected records have no frequency samples in this range.');
     if(!failures.length){
-      for(const other of tabs) if(other!==tab&&other.kind==='comparison')other.comparisonResult=null;
-      tab.comparisonResult={signature,out,count:results.length};
+      for(const other of [...tabs,inlineCompare]) if(other!==tab)other.comparisonResult=null;
+      tab.comparisonResult={signature,out,count:results.length,singleLabel};
     }
-    showComparison(tab,out,results.length,failures);
+    showComparison(tab,out,results.length,failures,singleLabel);
   }catch(e){
     if(!valid())return;
+    if(inline)inlineCompare.hasPlot=false;
     plots.render(null,'Change the selected records or graph frequency range.');
-    updateComparePanel(tab,e.message||'Comparison unavailable.',true);status('Comparison needs attention.',true);
+    const message=e.message||'Comparison unavailable.';
+    update(message,true);status(inline?message:'Comparison needs attention.',true);
   }finally{if(valid())showCalculating(false);}
 }
-function showComparison(tab,out,count,failures=[]){
+function showComparison(tab,out,count,failures=[],singleLabel=null){
+  const inline=tab===inlineCompare;
+  if(inline)inlineCompare.hasPlot=true;
   plots.render(out);
-  updateComparePanel(tab,failures.length?failures.join(' '):'Comparing '+count+' records.',!!failures.length);
-  $('warnings').textContent=(out.warnings||[]).join(' ');
+  if(!inline)updateComparePanel(tab,failures.length?failures.join(' '):'Comparing '+count+' records.',!!failures.length);
+  $('warnings').textContent=[...(out.warnings||[]),...(inline?failures:[])].join(' ');
   $('warnings').hidden=!$('warnings').textContent;
-  showCalculating(false);status('Comparing '+count+' records · '+out.freq.length+' frequencies');
+  const summary=singleLabel?'Showing '+singleLabel:'Comparing '+count+(count===1?' valid record':' records');
+  showCalculating(false);status(summary+' · '+out.freq.length+' frequencies');
 }
 function selectRecordTab(id){
   const tab=tabs.find(t=>t.id===id);
   if(!tab||activeTabId===id) return;
   checkpointTab();
-  ++compareVersion;
+  ++compareVersion;clearTimeout(inlineCompareTimer);
   activeTabId=id;
   if(tab.kind==='comparison'){
-    stopWaiting();current=null;roomGain=null;
+    inlineCompare.hasPlot=false;stopWaiting();current=null;roomGain=null;
     $('workspace').hidden=false;$('record-compare').hidden=false;
     $('system-model-pane').hidden=true;$('parameter-pane').hidden=true;
     $('clear-room-gain').hidden=true;fileActions?.resetHistory(null);
@@ -297,13 +361,13 @@ function selectRecordTab(id){
   $('record-compare').hidden=true;
   roomGain=tab.roomGain;
   // Never leave the previous record's curves/model under the newly selected tab.
-  if(!tab.cached||tab.cached.key!==bandKey()) plots.render(null,'Calculating this record…');
+  if(!inlineGraphs()&&(!tab.cached||tab.cached.key!==bandKey())) plots.render(null,'Calculating this record…');
   $('schematic').replaceChildren();
   activate(tab.record,{restore:tab.history});
   $('clear-room-gain').hidden=!roomGain;
   const pane=document.querySelector('.editor-pane');
   if(pane) pane.scrollTop=tab.scrollTop||0;
-  renderRecordTabs();schedulePersist();
+  renderRecordTabs();schedulePersist();scheduleInlineComparison();
 }
 function closeRecordTab(id){
   const i=tabs.findIndex(t=>t.id===id);
@@ -311,6 +375,7 @@ function closeRecordTab(id){
   const tab=tabs[i];
   if(tab.dirty&&!confirm('Close "'+visibleTabName(tab)+'" and discard its unsaved changes?'))return;
   tabs.splice(i,1);
+  inlineCompare.selectedIds=selectionFor(inlineCompare.selectedIds);
   for(const t of tabs) if(t.kind==='comparison')t.selectedIds=selectionFor(t.selectedIds);
   if(id===activeTabId){
     ++compareVersion;
@@ -318,11 +383,12 @@ function closeRecordTab(id){
     const next=tabs[Math.min(i,tabs.length-1)];
     if(next)selectRecordTab(next.id);
     else {
-      stopWaiting();plots.render(null);$('workspace').hidden=true;
+      stopWaiting();clearTimeout(inlineCompareTimer);inlineCompare.enabled=false;inlineCompare.hasPlot=false;plots.render(null);$('workspace').hidden=true;
       $('clear-room-gain').hidden=true;fileActions?.resetHistory(null);
       syncMenu();status('No record open. Use + to create one, or File → Open.');
     }
   }else if(activeTab()?.kind==='comparison')runComparison(activeTab());
+  else scheduleInlineComparison();
   renderRecordTabs();persistRecords();
 }
 function editRecordInfo(id,patch){
@@ -330,7 +396,9 @@ function editRecordInfo(id,patch){
   if(!tab || tab.kind==='comparison') return;
   const meta=recordMeta({...tab,...patch});
   if(meta.name===tab.name&&meta.comments===tab.comments)return;
+  const renamed=meta.name!==tab.name;
   Object.assign(tab,meta,{dirty:true});renderRecordTabs();schedulePersist();
+  if(renamed&&inlineCompare.selectedIds.includes(id))scheduleInlineComparison(120);
 }
 const bandKey=()=>JSON.stringify(graphAxes.frequency);
 function stopWaiting(){
@@ -343,6 +411,7 @@ function showResult(result){
   const impedance=(result.charts.impedance||[]).find(trace=>trace.id==='impedance');
   const minimum=(impedance?.values||[]).reduce((min,v)=>Number.isFinite(v)&&v>0?Math.min(min,v):min,Infinity);
   if(!current?.stockReadOnly)editor?.setImpedanceMinimum(minimum);
+  if(inlineGraphs())return;
   plots.render(result);
   $('welcome').hidden=true;
   const warnings=[...(result.warnings||[])];
@@ -393,7 +462,7 @@ function changed(state,{estimateOnly=false}={}) {
     tabs.push(tab);++compareVersion;activeTabId=tab.id;roomGain=null;
     $('record-compare').hidden=true;
     $('clear-room-gain').hidden=true;
-    plots.render(null,'Calculating this record…');
+    if(!inlineGraphs())plots.render(null,'Calculating this record…');
   }
   current=next;
   const tab=activeTab();
@@ -412,20 +481,24 @@ function changed(state,{estimateOnly=false}={}) {
     stopWaiting();showResult(tab.cached.result);
   }else queueSimulation();
   renderRecordTabs();schedulePersist();
+  if(created)scheduleInlineComparison();
 }
 function showCalculating(active) {
   $('calculation-indicator').dataset.active=String(active);
 }
 function queueSimulation() {
   if (!current) return;
+  const inline=inlineGraphs(),tab=activeTab();
+  if(inline&&inlineCompare.selectedIds.includes(tab?.id))scheduleInlineComparison(170);
   if(timer) clearTimeout(timer);
   const revision=++stateRevision;
   const missing=current.driverInputs?.missing || [];
   const errors=current.driverInputs?.errors || [];
   if(missing.length || errors.length) {
     requested=null;
-    showCalculating(false);
     if(!current.stockReadOnly)editor?.setImpedanceMinimum(null);
+    if(inline)return;
+    showCalculating(false);
     $('welcome').hidden=false;
     $('welcome').dataset.error='true';
     $('welcome').textContent=errors.length ? errors[0] : 'More driver values needed: '+missing.join(', ')+'.';
@@ -434,9 +507,8 @@ function queueSimulation() {
     status('Check the driver table.',true);
     return;
   }
-  requested={record:current,revision,band:graphAxes.frequency.min===null?null:{...graphAxes.frequency}};
-  showCalculating(true);
-  status('Calculating…');
+  requested={tab,revision,key:bandKey(),band:graphAxes.frequency.min===null?null:{...graphAxes.frequency}};
+  if(!inline){showCalculating(true);status('Calculating…',false,{persistent:true});}
   timer=setTimeout(runLatest,175);
 }
 async function runLatest() {
@@ -445,17 +517,14 @@ async function runLatest() {
   requested=null;
   calculating=true;
   try {
-    const result=await workerCall('solve',{...request.record,displayBand:request.band});
-    if(request.revision!==stateRevision) return;
-    if(result?.error) throw new Error(result.error);
-    if(!Array.isArray(result?.freq) || !result.charts) throw new Error('Solver returned no response.');
-    roomOverlay(result);
-    const tab=activeTab();
-    if(tab)rememberResult(tab,result,bandKey());
+    if(!request.tab)return;
+    const result=await solveRecord(request.tab,request.key,request.band);
+    if(request.revision!==stateRevision||activeTab()!==request.tab)return;
     showResult(result);
   } catch (error) {
     if (request.revision!==stateRevision) return;
     if(!current?.stockReadOnly)editor?.setImpedanceMinimum(null);
+    if(inlineGraphs())return;
     $('welcome').hidden=false;
     $('welcome').textContent=String(error.message || error);
     $('welcome').dataset.error='true';
@@ -465,7 +534,7 @@ async function runLatest() {
   } finally {
     calculating=false;
     if(requested) runLatest();
-    else if(activeTab()?.kind!=='comparison')showCalculating(false);
+    else if(activeTab()?.kind!=='comparison'&&!inlineGraphs())showCalculating(false);
   }
 }
 function setTheme(value) {
@@ -510,7 +579,7 @@ function setProfile(profile,id=activeTabId) {
     roomGain=tab.roomGain;
     $('clear-room-gain').hidden=!roomGain;
     queueSimulation();
-  }
+  }else if(inlineCompare.selectedIds.includes(id))scheduleInlineComparison(100);
   renderRecordTabs();schedulePersist();
 }
 function startNewRecord(){
@@ -666,15 +735,6 @@ function download(result) {
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   return name;
 }
-function openHelp(kind) {
-  const box=$('web-help');
-  const title=box.querySelector('h2'), body=box.querySelector('p');
-  title.textContent=kind==='shortcuts'?'Keyboard and mouse':'About Hornresp Preview';
-  body.textContent=kind==='shortcuts'?
-    'Tab moves between controls. Arrow keys move through menus or change the focused slider. Press Escape to close a menu. Hover and scroll to change a dropdown, slider, or number field. Hold Shift for finer numeric steps.':
-    'The Python solver runs in this browser. Records, driver presets and appearance are local to this browser. Save As downloads an extended JSON record. Export supports compatible stock Hornresp records and legacy AkAbak 2.1 scripts, not AKABAK 3 projects.';
-  box.showModal();
-}
 async function browserRun(action,payload={}) {
   if(action==='signal'){
     ensureCurrent();
@@ -686,7 +746,7 @@ async function browserRun(action,payload={}) {
     }});
     return;
   }
-  if(action==='compare-records')return makeComparison();
+  if(action==='compare-records'){setInlineCompare(true);return;}
   if(action==='graph-axes'){
     showGraphAxes({getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status});return;
   }
@@ -695,7 +755,8 @@ async function browserRun(action,payload={}) {
   if(action==='set-theme'||action==='toggle-theme'){
     return setTheme(payload.theme || (document.documentElement.dataset.theme==='dark'?'light':'dark'));
   }
-  if(action==='about'||action==='shortcuts'){openHelp(action);return;}
+  if(action==='shortcuts'){shortcutSettings.open();return;}
+  if(action==='about'){$('web-credits').showModal();return;}
   if(action==='new-record') return startNewRecord();
   if(importActions.has(action))return openImportPicker(action);
   if(action==='collect-project'||action==='save-project'){
@@ -719,30 +780,88 @@ async function browserRun(action,payload={}) {
   }
   await handleSharedAction(action,payload);
 }
-function reloadVersion(next) {
-  checkpointTab();
-  if(!persistRecords()){
-    status('New preview version ready. Save your records before refreshing.',true);return;
-  }
-  const url=new URL(location.href);
-  url.searchParams.set('preview',next);url.searchParams.set('t',Date.now());location.replace(url);
+const updateHistoryKey='hornresp.preview.update-history.v1';
+function readUpdateHistory(){
+  try {const h=JSON.parse(sessionStorage.getItem(updateHistoryKey)||'{}');
+    return {current:typeof h.current==='string'?h.current:'',
+      offered:typeof h.offered==='string'?h.offered:'',
+      old:Array.isArray(h.old)?h.old.filter(v=>/^[a-f0-9]{16}$/.test(v)).slice(-40):[]};
+  } catch {return {current:'',offered:'',old:[]};}
 }
+const updateHistory=readUpdateHistory();
+function saveUpdateHistory(){
+  try{sessionStorage.setItem(updateHistoryKey,JSON.stringify(updateHistory));}catch{}
+}
+function noteLoadedPreview(){
+  if(!rev||!previewBanner())return;
+  if(updateHistory.current&&updateHistory.current!==rev&&updateHistory.offered===rev){
+    updateHistory.old=[...new Set([...updateHistory.old,updateHistory.current])].slice(-40);
+  }
+  if(!updateHistory.old.includes(rev))updateHistory.current=rev;
+  if(updateHistory.offered===rev)updateHistory.offered='';
+  saveUpdateHistory();
+}
+function hidePreviewUpdate(){
+  previewBanner()?.querySelector('.hr-preview-notice')?.remove();
+  refreshVersion='';
+}
+const previewBanner=()=>[...document.querySelectorAll('[role="note"]')].find(e=>
+  /^Branch preview: [a-z0-9-]+ · [a-f0-9]{7}$/.test(e.textContent.trim()) ||
+  e.classList.contains('hr-preview-banner'));
+function showPreviewUpdate(next) {
+  const match=previewBanner();
+  if(!match)return;
+  if(match.querySelector('.hr-preview-notice'))return;
+  const branch=match.textContent.match(/^Branch preview: ([a-z0-9-]+)/)?.[1]||'branch';
+  match.classList.add('hr-preview-banner');
+  const notice=document.createElement('span');
+  notice.className='hr-preview-notice';
+  const label=document.createElement('strong');
+  label.setAttribute('role','status');
+  label.textContent='New '+branch[0].toUpperCase()+branch.slice(1)+' update available';
+  const refresh=document.createElement('button');
+  refresh.type='button';refresh.textContent='Refresh';
+  refresh.addEventListener('click',()=>{
+    if(!recordTabUI){status('Wait for the workspace to finish loading, then refresh.',true);return;}
+    checkpointTab();
+    if(!persistRecords()){status('Save your records before refreshing.',true);return;}
+    const url=new URL('index.html',location.href);
+    url.search=location.search;url.hash=location.hash;
+    url.searchParams.set('preview',refreshVersion||next);
+    url.searchParams.set('t',Date.now());
+    location.replace(url);
+  });
+  notice.append(label,refresh);match.prepend(notice);
+}
+// A stale CDN response can advertise an older deployment. Require the
+// current manifest and the actual HTML to agree, and remember revisions
+// this tab has already successfully superseded.
 async function checkForUpdate() {
-  if(polling||document.hidden)return;
+  if(polling||document.hidden||!rev||!previewBanner())return;
   polling=true;
   try {
-    const response=await fetch('./revision.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(4000)});
+    const stamp=Date.now();
+    const url=new URL('index.html',location.href);
+    url.searchParams.set('check',stamp);
+    const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(8000)});
     if(!response.ok)return;
-    const next=(await response.json()).revision;
-    if(typeof next!=='string'|| !/^[0-9a-f]{16}$/.test(next)||next===rev)return;
-    if(document.querySelector('dialog[open]')||pickerAction||document.activeElement?.matches('input,select,textarea')){
-      if(refreshVersion!==next) {
-        refreshVersion=next;
-        status('New preview version ready. Close the open dialog or finish editing to refresh.');
-      }
+    const source=await response.text();
+    const next=source.match(/src="app\.js\?v=([a-f0-9]{16})"/)?.[1];
+    if(!next)return;
+    if(next===rev||updateHistory.old.includes(next)){hidePreviewUpdate();return;}
+    if(refreshVersion===next)return;
+    const manifestUrl=new URL('build-info.json',location.href);
+    manifestUrl.searchParams.set('check',stamp);
+    const manifest=await fetch(manifestUrl,{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!manifest.ok)return;
+    const metadata=await manifest.json();
+    if(typeof metadata.commit!=='string'||metadata.commit.slice(0,16)!==next){
+      if(metadata.commit?.slice?.(0,16)===rev)hidePreviewUpdate();
       return;
     }
-    reloadVersion(next);
+    refreshVersion=next;
+    updateHistory.offered=next;saveUpdateHistory();
+    showPreviewUpdate(next);
   } catch{} finally {polling=false;}
 }
 for(const view of ['geometry','topology']){
@@ -770,10 +889,43 @@ $('clear-room-gain')?.addEventListener('click',()=>setProfile(null));
 $('wizard').addEventListener('close',()=>{newPending=false;});
 document.addEventListener('visibilitychange',checkForUpdate);
 addEventListener('pagehide',()=>{if(recordTabUI){checkpointTab();persistRecords();}});
-setInterval(checkForUpdate,5000);
+setInterval(checkForUpdate,20000);
+noteLoadedPreview();
+checkForUpdate();
 enableDesktopWheel();
+const {createShortcutSettings}=await import(moduleUrl('web-shortcuts.js'));
+const shortcutSettings=createShortcutSettings(document);
+let sendingRew=false;
+createWebContextMenu({
+  run:browserRun,setStatus:status,
+  workspaceState:()=>({ready:!!recordTabUI,hasRecord:!!current,...fileActions?.availability?.()}),
+  describeGraph:panel=>plots?.contextFor(panel.dataset.panel),
+  canSendToRew:(_panel,graph)=>rewCurves(graph).length>0,
+  sendToRew:async(_panel,graph)=>{
+    if(sendingRew)throw new Error('A REW import is already in progress.');
+    const only=inlineGraphs() ? selectionFor(inlineCompare.selectedIds) : [];
+    const tab=only.length===1 ? tabs.find(t=>t.id===only[0]) : activeTab();
+    sendingRew=true;
+    status('Sending the calculated response to REW…',false,{persistent:true});
+    try {await sendRewGraph(graph,{recordName:tab?visibleTabName(tab):'Hornresp simulation',status});}
+    finally {sendingRew=false;}
+  },
+  editGraphAxes:(_panel,graph,returnFocus)=>{if(graph?.canEditAxes)showGraphAxes({
+    getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel:graph.id,unit:graph.unit,returnFocus
+  });},
+  resetGraphAxis:(_panel,graph)=>{
+    if(!graph?.hasManualAxis)return;
+    const next=normalizeAxes(graphAxes);
+    delete next.vertical[graph.id]?.[graph.unit];
+    applyGraphAxes(next);status('Vertical axis reset.');
+  },
+  hideGraph:panel=>{
+    if(panel.isConnected&&!panel.hidden)plots?.toggle(panel.dataset.panel);
+  }
+});
 const themeSettings=createThemeSettings({getTheme:()=>document.documentElement.dataset.theme,setStatus:status});
 setTheme(getLocal(themeKey));
+requestAnimationFrame(()=>themeSettings.resume());
 async function initialize() {
   try {
     const [ui,visuals,tabViews,compareView,compareCurves,topologies,topologyRenderer]=await Promise.all([
@@ -810,6 +962,7 @@ async function initialize() {
     recordTabUI=tabViews.createRecordTabs({
       tabsHost:$('record-tabs'),infoHost:$('record-info'),compareHost:$('record-compare'),
       onSelect:selectRecordTab,onClose:closeRecordTab,onMeta:editRecordInfo,
+      onCompareMode:setInlineCompare,onCompareRecord:selectInlineRecord,
       onNew:()=>{try{startNewRecord();}catch(e){status(e.message,true);}}
     });
     $('record-tabs').hidden=false;
@@ -833,7 +986,7 @@ async function initialize() {
       downloadDriver:data=>status('Downloaded '+download(data)+'.'),
       setStatus:status,onAvailability:()=>syncMenu()
     });
-    webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status});
+    webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status,shortcuts:shortcutSettings});
     const initial=catalog.templates.find(t=>t.id===catalog.defaultId)
       || catalog.templates.find(t=>t.taps) || catalog.templates[0];
     const starter=cleanState(ui.newEditorRecord(initial));
@@ -871,6 +1024,12 @@ async function initialize() {
           }catch{}
         }
         restored=tabs.length>0||saved.records.length===0;
+        const compare=saved.tabComparison;
+        if(compare&&typeof compare==='object'){
+          inlineCompare.enabled=compare.enabled===true&&normalTabs().length>0;
+          inlineCompare.initialized=compare.initialized===true;
+          inlineCompare.selectedIds=selectionFor(compare.selectedIds);
+        }
         if(tabs.length) selectRecordTab(tabs.find(t=>t.id===saved.activeId)?.id||tabs[0].id);
       }
     }catch{}
@@ -888,11 +1047,18 @@ async function initialize() {
     if(!restored)addRecordTab(starter,{name:starterName,defaultName:starterName});
     if(!current && !activeTab())status('No record open. Use + to create one, or File → Open.');
     renderRecordTabs();syncMenu();
+    const here=new URL(location.href);
+    if(/^[0-9a-f]{16}$/.test(here.searchParams.get('preview')||'')){
+      here.searchParams.delete('preview');
+      if(/^\d+$/.test(here.searchParams.get('t')||''))here.searchParams.delete('t');
+      if(here.pathname.endsWith('/index.html'))here.pathname=here.pathname.slice(0,-10);
+      history.replaceState(history.state,'',here);
+    }
   } catch (error) {
     const message=error.message||'Browser solver could not start.';
     $('welcome').textContent=message;
     $('welcome').dataset.error='true';
-    status('App could not start: '+message,true);
+    status('App could not start: '+message,true,{persistent:true});
   }
 }
 initialize();
