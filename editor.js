@@ -512,6 +512,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       if(!drag)slider.value="0";
       slider.setAttribute("aria-valuetext",display(raw)+(unit?" "+unit:""));
     }
+    function restoreDragScroll(gesture){
+        if(!gesture)return;
+        for(const [node,top,left] of gesture.scroll){node.scrollTop=top;node.scrollLeft=left;}
+        const panel=gesture.scroll.find(([node])=>node.matches(".editor-pane,.editor-step"))?.[0];
+        if(panel&&slider.isConnected)panel.scrollTop+=slider.getBoundingClientRect().top-gesture.anchorTop;
+      }
     function setSliderValue(x) {
       if(!Number.isFinite(x))return;
       const raw=int?Math.round(x):x===options.min?min:x===options.max?max:x/factor;
@@ -522,7 +528,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       if(changed){
         const scroll=drag?.scroll;
         commit(raw);
-        if(scroll)for(const [node,top,left] of scroll){node.scrollTop=top;node.scrollLeft=left;}
+        if(scroll)restoreDragScroll(drag);
       }
     }
     if(useRange&&(min==null||max==null||max>min)) {
@@ -593,7 +599,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         for(let node=slider.parentElement;node;node=node.parentElement){
           if(node.scrollHeight>node.clientHeight||node.scrollWidth>node.clientWidth)scroll.push([node,node.scrollTop,node.scrollLeft]);
         }
-        drag={id:e.pointerId,origin:mode==="normal"?centre:e.clientX,lastX:e.clientX,base:f(exact),mode,position:0,scroll};
+        drag={id:e.pointerId,origin:mode==="normal"?centre:e.clientX,lastX:e.clientX,base:f(exact),mode,position:0,scroll,anchorTop:slider.getBoundingClientRect().top};
         slider.focus({preventScroll:true});slider.setPointerCapture(e.pointerId);
         if(mode==="normal"){
           const t=sliderPosition(e.clientX,left,width);
@@ -609,8 +615,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       function finish(e){
         if(drag?.id!==e.pointerId)return;
         if(e.type==="pointerup"&&Math.abs(e.clientX-drag.lastX)>=.5)move(e);
-        const scroll=drag.scroll;stopEdge();drag=null;alignSlider(exact);
-        for(const [node,top,left] of scroll){node.scrollTop=top;node.scrollLeft=left;}
+        const gesture=drag;stopEdge();drag=null;alignSlider(exact);restoreDragScroll(gesture);
         window.removeEventListener("keydown",stopEdgeOnModifier);
         window.removeEventListener("blur",cancelGesture);
       }

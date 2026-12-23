@@ -902,6 +902,11 @@ export function renderSchematic(container, state, template, units = 'metric') {
   }
   model.setAttribute('viewBox',`0 0 ${W} ${Math.max(90,y0)}`);
   const figure = html('figure','hr-schematic-figure');
+  // Size the viewport by topology, not by the current dimensions. A numeric
+  // edit must not change the height of the diagram above all editor fields.
+  const singleLayout=['sealed','bass-reflex','passive-radiator'].includes(template.id);
+  const componentSlots=(template.params||[]).filter(p=>/^(Vc\d+|Vrc|Ap\d*|Apt)$/.test(p.key)).length;
+  figure.dataset.modelRows=String(Math.max(1,Math.min(3,(template.sections||[]).length||(singleLayout?1:Math.ceil(componentSlots/2)))));
   figure.append(model);
   if (readouts.length || mounts.length) {
     const caption = html('figcaption','hr-schematic-readouts');
@@ -909,10 +914,12 @@ export function renderSchematic(container, state, template, units = 'metric') {
       const panel = html('div','hr-schematic-readout');
       if (readouts.length>1) panel.append(html('p','hr-schematic-readout-path',group.label));
       const measures = html('dl','hr-schematic-measures');
+      measures.dataset.measureCount=String(group.measurements.length);
       if (readouts.length>1) measures.setAttribute('aria-label',group.label);
       for (const [label,value] of group.measurements) {
         const measure = html('div','hr-schematic-measure');
-        measure.append(html('dt','',label),html('dd','',value));
+        const number=html('dd','',value);number.title=value;
+        measure.append(html('dt','',label),number);
         measures.append(measure);
       }
       panel.append(measures);
