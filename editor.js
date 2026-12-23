@@ -1,4 +1,4 @@
-import { ampPowerEstimate } from "./amp-power.js";
+const { ampPowerEstimate } = await import(new URL("./amp-power.js"+new URL(import.meta.url).search,import.meta.url));
 /** Hornresp geometry editor and draft-only New Record wizard. */
 const { DRIVER_KEYS, renderDriverTable } = await import(new URL("./driver-table.js"+new URL(import.meta.url).search,import.meta.url));
 const diagramModule = (path) => new URL(path+new URL(import.meta.url).search,import.meta.url);
@@ -7,8 +7,8 @@ const [{ renderTopologyDiagram }, { getTopologyDiagram, hasThroatChamber, hasRea
   import(diagramModule("./topology-diagram.js")),import(diagramModule("./topology-diagram-data.js")),
   import(diagramModule("./cabinet-preview.js"))
 ]);
-import { arrangementAvailable, isIndependentTapModel, readArrangement,
-  writeArrangement, writeLeadTapPair, physicalDriverCount, canShareMountChambers } from "./driver-arrangement-ui.js";
+const { arrangementAvailable, isIndependentTapModel, readArrangement,
+  writeArrangement, writeLeadTapPair, physicalDriverCount, canShareMountChambers } = await import(new URL("./driver-arrangement-ui.js"+new URL(import.meta.url).search,import.meta.url));
 const isTS = (p) => groupFor(p) === "driver" && DRIVER_KEYS.includes(p.key);
 const connectionKeys = new Set(["stub_station","entry_station","front_entry_station","rear_entry_station"]);
 const isConnection = (p) => connectionKeys.has(p.key);
@@ -524,6 +524,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       slider.dataset.atLimit=limit<0?"min":limit>0?"max":"";
       slider.setAttribute("aria-valuetext",display(raw)+(unit?" "+unit:"")+(limit<0?" (minimum)":limit>0?" (maximum)":""));
     }
+    function restoreDragScroll(gesture){
+        if(!gesture)return;
+        for(const [node,top,left] of gesture.scroll){node.scrollTop=top;node.scrollLeft=left;}
+        const panel=gesture.scroll.find(([node])=>node.matches(".editor-pane,.editor-step"))?.[0];
+        if(panel&&slider.isConnected)panel.scrollTop+=slider.getBoundingClientRect().top-gesture.anchorTop;
+      }
     function setSliderValue(x) {
       if(!Number.isFinite(x))return;
       const raw=int?Math.round(x):x===options.min?min:x===options.max?max:x/factor;
@@ -534,7 +540,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       if(changed){
         const scroll=drag?.scroll;
         commit(raw);
-        if(scroll)for(const [node,top,left] of scroll){node.scrollTop=top;node.scrollLeft=left;}
+        if(scroll)restoreDragScroll(drag);
       }
     }
     if(useRange&&(min==null||max==null||max>min)) {
@@ -549,7 +555,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const fineStep=mode=>mode==="extra"?.01:.1;
       const track=()=>{
         const r=slider.getBoundingClientRect();
-        return {left:r.left+5,width:Math.max(1,r.width-10),centre:r.left+r.width/2};
+        // Native thumb and painted track are both 1rem wide/inset in style.css.
+        // Map the pointer to the actual thumb-center travel, not a 10px guess.
+        const inset=Math.min(r.width/2,parseFloat(getComputedStyle(document.documentElement).fontSize)/2||8);
+        return {left:r.left+inset,width:Math.max(1,r.width-2*inset),centre:r.left+r.width/2};
       };
       function showPosition(t) {slider.value=String(Math.round(Math.max(-1,Math.min(1,t))*100));}
       let edgeTimer=null;
@@ -610,7 +619,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         for(let node=slider.parentElement;node;node=node.parentElement){
           if(node.scrollHeight>node.clientHeight||node.scrollWidth>node.clientWidth)scroll.push([node,node.scrollTop,node.scrollLeft]);
         }
-        drag={id:e.pointerId,origin:mode==="normal"?restX:e.clientX,lastX:e.clientX,base:f(exact),mode,rest,position:0,scroll};
+        drag={id:e.pointerId,origin:mode==="normal"?restX:e.clientX,lastX:e.clientX,base:f(exact),mode,rest,position:0,scroll,anchorTop:slider.getBoundingClientRect().top};
         slider.focus({preventScroll:true});slider.setPointerCapture(e.pointerId);
         if(mode==="normal"){
           const {visual,relative:t}=sliderGesturePosition(rest,sliderPosition(e.clientX,left,width)-rest);
@@ -629,8 +638,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       function finish(e){
         if(drag?.id!==e.pointerId)return;
         if(e.type==="pointerup"&&Math.abs(e.clientX-drag.lastX)>=.5)move(e);
-        const scroll=drag.scroll;stopEdge();drag=null;alignSlider(exact);
-        for(const [node,top,left] of scroll){node.scrollTop=top;node.scrollLeft=left;}
+        const gesture=drag;stopEdge();drag=null;alignSlider(exact);restoreDragScroll(gesture);
         window.removeEventListener("keydown",stopEdgeOnModifier);
         window.removeEventListener("blur",cancelGesture);
       }
@@ -1431,10 +1439,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const model=T.get(id);
     if (!model) return;
     if(draft?.id!==id){
-      if(draft)wizardDrafts.set(draft.id,draft);
-      draft=wizardDrafts.get(id)||newEditorRecord(model,units);
+      if(draft)wizardDrafts.set(canonicalWizardId(draft.id),draft);
+      draft=wizardDrafts.get(canonicalWizardId(id))||newEditorRecord(model,units);
     }
-    const spaces=spacesFor(model);
+    const spaces=spacesFor(template(draft));
     if (spaces.length && spaces.some(s=>String(s.value)===String(location))) draft.values.space=location;
   }
   function driverIssues(state) {

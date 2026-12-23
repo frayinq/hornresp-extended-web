@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BUNDLED_DRIVERS } from '../bundled-drivers.js';
-import { combinedDriverEntries, parseDriverClipboard, applyDriverToRecord } from '../desktop-file-actions.js';
+import { combinedDriverEntries, removeLocalDriverEntries, parseDriverClipboard, applyDriverToRecord } from '../desktop-file-actions.js';
 import { parseHornrespDriver, hornrespDriverDownload } from '../hornresp-driver-file.js';
 test('all bundled presets validate and stock driver exports retain their values',()=>{
   assert.equal(BUNDLED_DRIVERS.length,95);
@@ -32,4 +32,20 @@ test('a bundled SLE preset can be pasted without replacing enclosure geometry',(
   assert.equal(r.values.S1,2);
   assert.deepEqual(r.sections,sections);
   assert.equal(r.hornrespDriver.extra.SemiInductance,1);
+});
+
+test('removing a local driver saves only local entries and reveals factory originals',()=>{
+  const bundled=[{name:'Factory',driver:{values:{Sd:600}}},{name:'Other',driver:{values:{Sd:400}}}];
+  const local=[{name:'factory',driver:{values:{Sd:800}}},{name:'Custom',driver:{values:{Sd:500}}}];
+  const selected=combinedDriverEntries(bundled,local).find(r=>r.name==='factory');
+  const remaining=removeLocalDriverEntries([...local,{...bundled[1],builtIn:true}],selected);
+  assert.deepEqual(remaining,local.slice(1));
+  const merged=combinedDriverEntries(bundled,remaining);
+  assert.equal(merged.find(r=>r.name==='Factory').builtIn,true);
+  assert.equal(merged.find(r=>r.name==='Other').builtIn,true);
+  assert.equal(merged.find(r=>r.name==='Custom').builtIn,false);
+});
+
+test('calculation-only imported records cannot silently accept a driver paste',()=>{
+  assert.throws(()=>applyDriverToRecord({id:'stock',values:{},sections:{},stockReadOnly:true},BUNDLED_DRIVERS[0].driver),/editable enclosure/);
 });

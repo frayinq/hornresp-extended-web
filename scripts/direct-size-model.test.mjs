@@ -24,7 +24,7 @@ const fixtures={
   abc:{Vc1:60,Lc1:40,Vc2:40,Lc2:30,Ap1:100,Lp1:20,Ap2:70,Lp2:30,Ap3:150,Lp3:40}
 };
 class Element{
-  constructor(tag){this.tag=tag;this.attrs={};this.children=[];this.classList={add(){}};}
+  constructor(tag){this.tag=tag;this.attrs={};this.dataset={};this.children=[];this.classList={add(){}};}
   setAttribute(k,v){this.attrs[k]=String(v);}
   append(...n){this.children.push(...n);}
   replaceChildren(...n){this.children=n;}

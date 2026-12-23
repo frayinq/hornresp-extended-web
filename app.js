@@ -1,10 +1,9 @@
-import { cleanDriverArrangement } from "./driver-arrangement.js";
-const { createThemeSettings } = await import(new URL("./web-theme.js"+new URL(import.meta.url).search,import.meta.url));
-import { createWebMenu } from "./web-menu.js";
-import { createDesktopFileActions } from './desktop-file-actions.js?v=0f262d1db28bbf17';
-const {cleanHornrespDriverData,parseHornrespDriver,driverXmax}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
+const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},{cleanHornrespDriverData,parseHornrespDriver,driverXmax}]=await Promise.all([
+  import(moduleUrl('driver-arrangement.js')),import(moduleUrl('web-theme.js')),
+  import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),import(moduleUrl('hornresp-driver-file.js'))
+]);
 const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));

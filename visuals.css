@@ -36,13 +36,21 @@
 .hr-trace-value{font-variant-numeric:tabular-nums;font-size:.8rem;white-space:nowrap;color:var(--hr-v-dim)}
 .hr-trace-value:empty{display:none}
 .hr-visual-empty{font-size:.92rem;color:var(--hr-v-dim,#4e616a);padding:.65rem;text-align:center;margin:0}
-.hr-schematic-svg{width:100%;height:auto;display:block;overflow:visible}
+.hr-schematic-svg{width:100%;height:clamp(8rem,32cqw,15rem);display:block;overflow:visible}
+.hr-schematic-figure{container-type:inline-size}
+.hr-schematic-figure[data-model-rows="2"] .hr-schematic-svg{height:clamp(12rem,58cqw,24rem)}
+.hr-schematic-figure[data-model-rows="3"] .hr-schematic-svg{height:clamp(16rem,78cqw,30rem)}
 .hr-schematic-figure{margin:0}
 /* Dimensions are real HTML text, separated from the station ticks in the drawing. */
 .hr-schematic-readouts{display:grid;gap:.35rem;margin-top:.6rem;padding:.42rem .15rem .08rem;border-top:1px solid var(--hr-v-line)}
 .hr-schematic-readout-path{margin:0 0 .14rem;color:var(--hr-v-dim);font-size:.75rem;font-weight:600}
-.hr-schematic-measures{display:flex;flex-wrap:wrap;gap:.2rem .8rem;margin:0;font-variant-numeric:tabular-nums;font-size:.8rem;line-height:1.45}
-.hr-schematic-measure{display:flex;align-items:baseline;gap:.3rem;white-space:nowrap}
+.hr-schematic-measures{display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem .8rem;margin:0;font-variant-numeric:tabular-nums;font-size:.8rem;line-height:1.45}
+.hr-schematic-measures[data-measure-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hr-schematic-measures[data-measure-count="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hr-schematic-measures[data-measure-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hr-schematic-measure{display:flex;align-items:baseline;gap:.3rem;white-space:nowrap;min-width:0}
+.hr-schematic-measure dd{overflow:hidden;text-overflow:ellipsis;min-width:0}
+@container (max-width:25rem){.hr-schematic-measure{display:grid;gap:.08rem;grid-template-columns:minmax(0,1fr)}}
 .hr-schematic-measure dt{color:var(--hr-v-dim)}
 .hr-schematic-measure dd{margin:0;color:var(--hr-v-ink);font-weight:600}
 .hr-schematic-text{font-weight:600;font-size:13px}

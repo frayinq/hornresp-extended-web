@@ -2,8 +2,8 @@
  * Desktop-only File menu logic. Native dialogs, clipboard and actual file I/O
  * belong to the Windows host. Small record/driver libraries stay in this profile.
  */
-import { BUNDLED_DRIVERS } from "./bundled-drivers.js";
-import { cleanHornrespDriverData, hornrespDriverDownload } from "./hornresp-driver-file.js";
+const { BUNDLED_DRIVERS } = await import(new URL("./bundled-drivers.js"+new URL(import.meta.url).search,import.meta.url));
+const { cleanHornrespDriverData, hornrespDriverDownload } = await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 
 const STORE = {
   records: "hornresp.desktop.saved-records.v1",
@@ -75,15 +75,22 @@ function readEntries(storage, key) {
   const loaded = storedObject(storage, key, []);
   return Array.isArray(loaded) ? loaded.filter(item => plain(item) && typeof item.name === "string") : [];
 }
+const driverNameKey=entry=>entry.name.normalize("NFC").toLocaleLowerCase("en-US");
+export function removeLocalDriverEntries(entries,selected){
+  return entries.filter(entry=>entry.builtIn!==true&&driverNameKey(entry)!==driverNameKey(selected));
+}
+function localDriverEntries(storage){
+  return readEntries(storage,STORE.drivers).filter(entry=>entry.builtIn!==true);
+}
 /** Local records take precedence without cloning the bundled catalog into browser storage. */
 export function combinedDriverEntries(builtIn, local) {
-  const key = entry => entry.name.normalize("NFC").toLocaleLowerCase("en-US");
+  const key = driverNameKey;
   const rows=new Map(builtIn.map(entry=>[key(entry),{...entry,builtIn:true}]));
   for(const entry of local) rows.set(key(entry),{...entry,builtIn:false});
   return [...rows.values()];
 }
 function availableDrivers(storage) {
-  return combinedDriverEntries(BUNDLED_DRIVERS,readEntries(storage,STORE.drivers))
+  return combinedDriverEntries(BUNDLED_DRIVERS,localDriverEntries(storage))
     .filter(entry=>plain(entry.driver));
 }
 function defaultStorage() {
@@ -128,7 +135,7 @@ export function parseDriverClipboard(text) {
 }
 
 export function applyDriverToRecord(state, clipboard) {
-  if (!isDesign(state)) throw new Error("Open or create an enclosure before pasting a driver.");
+  if (!isDesign(state)||state.stockReadOnly) throw new Error("Open or create an editable enclosure before pasting a driver.");
   const driver = checkedClipboard(clipboard), next = copy(state);
   for (const key of NATIVE) delete next.values[key];
   Object.assign(next.values, driver.values);
@@ -523,7 +530,7 @@ export function createDesktopFileActions({
     const save=()=>{
       const title=cleanName(name.value);
       if(!title){s.report("Enter a driver name.");name.focus();return;}
-      const entries=readEntries(storage,STORE.drivers);
+      const entries=localDriverEntries(storage);
       const ix=entries.findIndex(x=>compareText.compare(x.name,title)===0);
       if(ix>=0 && confirmReplace!==title){
         confirmReplace=title;s.report("A driver already has this name. Press Save driver again to replace it.");return;
@@ -572,7 +579,7 @@ export function createDesktopFileActions({
   }
   function driverDatabaseDialog(){
     ensureDialogAvailable();
-    if(!isDesign(getState())) throw new Error("Open or create an enclosure before pasting a driver.");
+    if(!isDesign(getState())||getState().stockReadOnly) throw new Error("Open or create an editable enclosure before pasting a driver.");
     const s=dialogShell("Paste driver from database","Select a bundled or saved driver to replace the current record's driver parameters.");
     const search=labeledInput(s.content,"Search driver names","search");
     const sorting=createPickerSort(s.content,{storage,purpose:"paste-driver-from-db",refresh,report:s.report});
@@ -600,8 +607,8 @@ export function createDesktopFileActions({
       const selected=shown[list.selectedIndex];
       if(!selected || selected.builtIn)return;
       if(pending!==selected){pending=selected;s.report("Press Remove local driver again to remove "+selected.name+".");return;}
-      const next=entries.filter(x=>x!==selected);
-      storeObject(storage,STORE.drivers,next);entries=next;pending=null;refresh();
+      const next=removeLocalDriverEntries(localDriverEntries(storage),selected);
+      storeObject(storage,STORE.drivers,next);entries=availableDrivers(storage);pending=null;refresh();
     });
     s.button("Cancel",()=>s.dismiss());
     pasteButton=s.button("Paste selected",paste);

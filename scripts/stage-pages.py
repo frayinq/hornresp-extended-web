@@ -36,6 +36,13 @@ def stage(branch, source, dest):
             if (vend / name).is_file():
                 copy_safe(vend / name, dest / "vendor" / name)
 
+    # A release and every preview should load assets with their actual commit
+    # revision. Keep the preview-only storage namespaces and banner separate.
+    old = json.loads((dest / "revision.json").read_text(encoding="utf-8"))["revision"]
+    index = dest / "index.html"
+    index.write_text(index.read_text(encoding="utf-8").replace(old, commit[:16]), encoding="utf-8")
+    (dest / "revision.json").write_text(json.dumps({"revision": commit[:16]}) + "\n", encoding="utf-8")
+
     if branch != "main":
         for name in sorted(names):
             if not (name.endswith(".js") or name == "index.html"):
@@ -44,8 +51,6 @@ def stage(branch, source, dest):
             text = p.read_text(encoding="utf-8")
             text = STORAGE.sub(lambda m: f"{m[1]}preview.{branch}.{m[2]}{m[1]}", text)
             if name == "index.html":
-                old = json.loads((dest / "revision.json").read_text(encoding="utf-8"))["revision"]
-                text = text.replace(old, commit[:16])
                 label = html.escape(branch)
                 text = text.replace("<title>Hornresp Preview</title>", f"<title>Hornresp Preview · {label}</title>", 1)
                 banner = (f'<div role="note" style="padding:.4em .8em;background:#583d14;color:#fff;'
@@ -54,8 +59,6 @@ def stage(branch, source, dest):
                 if count != 1:
                     raise ValueError("Missing page body for preview banner")
             p.write_text(text, encoding="utf-8")
-        (dest / "revision.json").write_text(json.dumps({"revision": commit[:16]}) + "\n", encoding="utf-8")
-
     (dest / "build-info.json").write_text(json.dumps({"branch": branch, "commit": commit}) + "\n", encoding="utf-8")
 
 
