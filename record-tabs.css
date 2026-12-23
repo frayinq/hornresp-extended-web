@@ -29,7 +29,17 @@
 .hr-record-tab-item[data-selected=true] .hr-record-tab{font-weight:680}
 .hr-record-tab-caption{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hr-record-tab-dirty{color:var(--accent,#165a9d);font-size:.56rem;flex:none}
-.hr-record-tab-close,.hr-record-tab-new{display:grid;place-items:center;align-self:center;flex:none;min-width:1.85rem;padding:.08rem .3rem;font-size:1.06rem;line-height:1}
+.hr-record-tab-close,.hr-record-tab-new{
+  position:relative;align-self:center;flex:none;box-sizing:border-box;width:1.85rem;height:1.8rem;
+  padding:0;font-size:0;line-height:0
+}
+/* Draw both icons about the exact centre of their hitboxes, independent of font metrics. */
+.hr-record-tab-close::before,.hr-record-tab-new::before{
+  content:"";position:absolute;inset:0;margin:auto;width:.75rem;height:.75rem;pointer-events:none;
+  background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,
+    linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat
+}
+.hr-record-tab-close::before{transform:rotate(45deg)}
 .hr-record-tab-close{margin-inline-end:.13rem}
 .hr-record-tab-new{margin-inline-start:.15rem}
 .hr-record-tabstrip[data-empty=true] .hr-record-tablist{flex:none}
