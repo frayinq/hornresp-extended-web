@@ -719,14 +719,8 @@ async function browserRun(action,payload={}) {
   }
   await handleSharedAction(action,payload);
 }
-function reloadVersion(next) {
-  checkpointTab();
-  if(!persistRecords()){
-    status('New preview version ready. Save your records before refreshing.',true);return;
-  }
-  const url=new URL(location.href);
-  url.searchParams.set('preview',next);url.searchParams.set('t',Date.now());location.replace(url);
-}
+// A deployment may briefly serve mismatched HTML and revision metadata. Never
+// refresh for the user: both setup dialogs and unsaved edits stay in place.
 async function checkForUpdate() {
   if(polling||document.hidden)return;
   polling=true;
@@ -734,15 +728,9 @@ async function checkForUpdate() {
     const response=await fetch('./revision.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(4000)});
     if(!response.ok)return;
     const next=(await response.json()).revision;
-    if(typeof next!=='string'|| !/^[0-9a-f]{16}$/.test(next)||next===rev)return;
-    if(document.querySelector('dialog[open]')||pickerAction||document.activeElement?.matches('input,select,textarea')){
-      if(refreshVersion!==next) {
-        refreshVersion=next;
-        status('New preview version ready. Close the open dialog or finish editing to refresh.');
-      }
-      return;
-    }
-    reloadVersion(next);
+    if(typeof next!=='string'|| !/^[0-9a-f]{16}$/.test(next)||next===rev||refreshVersion===next)return;
+    refreshVersion=next;
+    status('A new version is available. Refresh when you’re ready.');
   } catch{} finally {polling=false;}
 }
 for(const view of ['geometry','topology']){
@@ -770,7 +758,7 @@ $('clear-room-gain')?.addEventListener('click',()=>setProfile(null));
 $('wizard').addEventListener('close',()=>{newPending=false;});
 document.addEventListener('visibilitychange',checkForUpdate);
 addEventListener('pagehide',()=>{if(recordTabUI){checkpointTab();persistRecords();}});
-setInterval(checkForUpdate,5000);
+setInterval(checkForUpdate,30000);
 enableDesktopWheel();
 const themeSettings=createThemeSettings({getTheme:()=>document.documentElement.dataset.theme,setStatus:status});
 setTheme(getLocal(themeKey));
