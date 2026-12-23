@@ -6,6 +6,7 @@ import { cleanHornrespDriverData, parseHornrespDriver } from './hornresp-driver-
 const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
 const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
+const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
   import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
 ]);
@@ -790,10 +791,20 @@ setInterval(checkForUpdate,30000);
 enableDesktopWheel();
 const {createShortcutSettings}=await import(moduleUrl('web-shortcuts.js'));
 const shortcutSettings=createShortcutSettings(document);
+let sendingRew=false;
 createWebContextMenu({
   run:browserRun,setStatus:status,
   workspaceState:()=>({ready:!!recordTabUI,hasRecord:!!current,...fileActions?.availability?.()}),
   describeGraph:panel=>plots?.contextFor(panel.dataset.panel),
+  canSendToRew:(_panel,graph)=>rewCurves(graph).length>0,
+  sendToRew:async(_panel,graph)=>{
+    if(sendingRew)throw new Error('A REW import is already in progress.');
+    const tab=activeTab();
+    sendingRew=true;
+    status('Sending the calculated response to REW…');
+    try {await sendRewGraph(graph,{recordName:tab?visibleTabName(tab):'Hornresp simulation',status});}
+    finally {sendingRew=false;}
+  },
   editGraphAxes:(_panel,graph,returnFocus)=>{if(graph?.canEditAxes)showGraphAxes({
     getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel:graph.id,unit:graph.unit,returnFocus
   });},
