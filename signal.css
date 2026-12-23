@@ -9,3 +9,20 @@
 .hr-signal-mode{display:flex;gap:.4rem;align-items:center}
 .hr-signal-form .hr-signal-error{color:var(--ink)}
 .hr-signal-error:empty{display:none}
+
+#web-xmax{width:min(42rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:auto}
+.hr-xmax-form{display:grid;gap:.6rem}
+.hr-xmax-form>p,.hr-xmax-result p,.hr-highpass p{font-size:.85rem;color:var(--muted);margin:.2rem 0}
+.hr-highpass{width:100%;min-width:0;box-sizing:border-box}
+.hr-highpass-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin-top:.35rem}
+.hr-highpass-fields[hidden]{display:none}
+.hr-highpass-fields label{display:grid;gap:.15rem;min-width:0}
+.hr-highpass-fields input,.hr-highpass-fields select{min-width:0;width:100%;box-sizing:border-box}
+.hr-hp-label{font-size:.8rem}
+.hr-highpass-fields>p{grid-column:1/-1}
+.hr-xmax-result:not(:empty){padding:.6rem;border:1px solid var(--line);background:var(--panel)}
+.hr-xmax-result strong{font-size:1.05rem}
+.hr-xmax-result .hr-xmax-warning{color:var(--ink);font-weight:600}
+.editor-drive-limit-button{margin-top:.3rem}
+.hr-drive-limit-band{fill:var(--accent);fill-opacity:.10;stroke:none}
+@media(max-width:480px){.hr-highpass-fields{grid-template-columns:1fr}}

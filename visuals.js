@@ -498,6 +498,16 @@ export function createPlots(container,{editAxes}={}) {
         clipped.append(svg("text",{x:l+innerW-5,y:yy>t+15?yy-4:yy+13,"text-anchor":"end",class:"hr-chart-xmax-label","pointer-events":"none"},`Xmax ${pretty(xmax)} mm`));
       }
 
+      const limitBand=result?.driveLimit;
+      if(limitBand&&Number.isFinite(limitBand.min)&&Number.isFinite(limitBand.max)){
+        const a=Math.max(lo,limitBand.min),b=Math.min(hi,limitBand.max);
+        if(b>a){
+          const band=svg("rect",{x:chart.xScale(a),y:t,width:chart.xScale(b)-chart.xScale(a),height:innerH,
+            class:"hr-drive-limit-band","pointer-events":"none"});
+          band.append(svg("title",{},`User-selected Xmax band: ${pretty(limitBand.min)}–${pretty(limitBand.max)} Hz`));
+          clipped.append(band);
+        }
+      }
       chart.marks = [];
       for (const {trace,valueNode,color,dash,traceColor} of visible) {
         const path = [];

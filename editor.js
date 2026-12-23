@@ -239,7 +239,7 @@ function showParam(p, values) {
   return Object.entries(p.showWhen).every(([k,v]) => matches(v,values[k]));
 }
 
-export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {} }) {
+export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {} }) {
   const T = new Map((catalog?.templates || []).map((t) => [t.id,t]));
   if (!T.size) throw new Error("No Hornresp templates were supplied.");
   if (!container || !wizard) throw new Error("The record editor and wizard need a container.");
@@ -1176,7 +1176,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       for (const p of drive) field(section,p,state,edited,false);
       if (drive.some(p=>p.key==="Eg")) {
         updatePower=powerReadouts(section,state);
-        if(state===active)updateActivePower=updatePower;
+        if(state===active){
+          updateActivePower=updatePower;
+          const button=el("button","editor-drive-limit-button","Set drive level to Xmax…");
+          button.type="button";
+          button.addEventListener("click",openDriveLimit);section.append(button);
+        }
       }
     }
     return true;
@@ -1585,6 +1590,16 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     if(JSON.stringify(signal)===JSON.stringify(active.signal))return;
     const scroller=container.closest(".editor-pane"), top=scroller?.scrollTop;
     if(signal)active.signal=copy(signal);else delete active.signal;
+    renderEditor();
+    if(scroller)scroller.scrollTop=top;
+    notify();
+  },setDriveLimit(settings,voltage,signal){
+    const scroller=container.closest(".editor-pane"),top=scroller?.scrollTop;
+    if(settings)active.driveLimit=copy(settings);else delete active.driveLimit;
+    if(Number.isFinite(voltage)&&voltage>0){
+      active.values.Eg=voltage;
+      if(signal)active.signal=copy(signal);else delete active.signal;
+    }
     renderEditor();
     if(scroller)scroller.scrollTop=top;
     notify();
