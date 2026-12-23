@@ -5,6 +5,7 @@ import { createDesktopFileActions } from './desktop-file-actions.js';
 import { cleanHornrespDriverData, parseHornrespDriver } from './hornresp-driver-file.js';
 const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
+const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
   import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
 ]);
@@ -789,6 +790,23 @@ setInterval(checkForUpdate,30000);
 enableDesktopWheel();
 const {createShortcutSettings}=await import(moduleUrl('web-shortcuts.js'));
 const shortcutSettings=createShortcutSettings(document);
+createWebContextMenu({
+  run:browserRun,setStatus:status,
+  workspaceState:()=>({ready:!!recordTabUI,hasRecord:!!current,...fileActions?.availability?.()}),
+  describeGraph:panel=>plots?.contextFor(panel.dataset.panel),
+  editGraphAxes:(_panel,graph,returnFocus)=>{if(graph?.canEditAxes)showGraphAxes({
+    getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel:graph.id,unit:graph.unit,returnFocus
+  });},
+  resetGraphAxis:(_panel,graph)=>{
+    if(!graph?.hasManualAxis)return;
+    const next=normalizeAxes(graphAxes);
+    delete next.vertical[graph.id]?.[graph.unit];
+    applyGraphAxes(next);status('Vertical axis reset.');
+  },
+  hideGraph:panel=>{
+    if(panel.isConnected&&!panel.hidden)plots?.toggle(panel.dataset.panel);
+  }
+});
 const themeSettings=createThemeSettings({getTheme:()=>document.documentElement.dataset.theme,setStatus:status});
 setTheme(getLocal(themeKey));
 requestAnimationFrame(()=>themeSettings.resume());
