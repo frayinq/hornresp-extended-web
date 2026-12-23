@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {relativeSliderValue as value,fineSliderValue as fine,sliderPosition,sliderZeroStep} from '../relative-slider.js';
+import {relativeSliderValue as value,fineSliderValue as fine,sliderPosition,sliderZeroStep,heldEdgeValue} from '../relative-slider.js';
 test('spring-centred slider endpoints divide by three or triple the gesture baseline without rounding the endpoints',()=>{
   for(const start of [200,331,.125,7,-3,1234.56]){
     assert.equal(value(start,-1),Number((start/3).toPrecision(14)));
@@ -43,4 +43,16 @@ test('a zero geometry slider starts at 50 cm, 100 cm² or 50 L even in imperial 
   }
   assert.equal(value(0,1,{min:0,max:3,zeroStep:sliderZeroStep("cm")}),3);
   assert.equal(sliderZeroStep("",1,.01),.01);
+});
+
+test('hold either edge to continue scaling without another grab',()=>{
+  assert.equal(heldEdgeValue(240,1,240),240);
+  assert.equal(heldEdgeValue(240,1,1750),720);
+  assert.equal(heldEdgeValue(240,1,3250),2160);
+  assert.equal(heldEdgeValue(240,-1,1750),80);
+  assert.equal(heldEdgeValue(240,-1,3250),26.6666666667);
+  assert.equal(heldEdgeValue(240,1,3250,{max:500}),500);
+  assert.equal(heldEdgeValue(240,-1,3250,{min:50}),50);
+  assert.equal(heldEdgeValue(0,-1,3250,{min:0}),0);
+  assert.equal(heldEdgeValue(2,1,1750,{integer:true}),6);
 });

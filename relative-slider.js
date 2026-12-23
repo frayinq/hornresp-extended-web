@@ -37,3 +37,14 @@ export function sliderPosition(clientX,left,width){
   // Thumb centre reaches the physical track ends, not the element's padding.
   return clamp(2*(clientX-left)/Math.max(1,width)-1,-1,1);
 }
+
+// Continue a single drag at the track edge. The dwell avoids changing a quick
+// click at an endpoint; an elapsed-time baseline avoids rounding drift.
+export function heldEdgeValue(base,direction,elapsedMs,{min=-Infinity,max=Infinity,integer=false}={}){
+  const elapsed=Math.max(0,elapsedMs-250);
+  if(!Number.isFinite(base)||!Number.isFinite(elapsed)||!direction||elapsed===0)return base;
+  const next=base*3**(Math.sign(direction)*elapsed/1500);
+  if(!Number.isFinite(next))return Number.isFinite(max)&&next>0?max:Number.isFinite(min)&&next<0?min:base;
+  const value=integer?Math.round(next):Number(next.toPrecision(12));
+  return clamp(value,min,max);
+}
