@@ -2,6 +2,7 @@ import { ampPowerEstimate } from "./amp-power.js";
 /** Hornresp geometry editor and draft-only New Record wizard. */
 const { DRIVER_KEYS, renderDriverTable } = await import(new URL("./driver-table.js"+new URL(import.meta.url).search,import.meta.url));
 const diagramModule = (path) => new URL(path+new URL(import.meta.url).search,import.meta.url);
+const { relativeSliderValue, fineSliderValue, sliderPosition, sliderZeroStep } = await import(diagramModule("./relative-slider.js"));
 const [{ renderTopologyDiagram }, { getTopologyDiagram, hasThroatChamber, hasRearChamber }, { renderCabinetPreview }] = await Promise.all([
   import(diagramModule("./topology-diagram.js")),import(diagramModule("./topology-diagram-data.js")),
   import(diagramModule("./cabinet-preview.js"))
@@ -420,10 +421,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       min != null && ("Minimum " + fmt(f(min),6)),
       max != null && ("Maximum " + fmt(f(max),6))
     ].filter(Boolean).join("; ");
-    const tip = [p.tip || ("Adjust " + p.label + "."), unit && ("Display unit: " + unit + "."), bounds && (bounds + ".")].filter(Boolean).join(" ");
+    const tip = [p.tip || ("Adjust " + p.label + "."), unit && ("Display unit: " + unit + "."), bounds && (bounds + "."),useRange && "Relative slider: left divides by three, right triples; the thumb recentres on release. Hold Shift for fine adjustment."].filter(Boolean).join(" ");
     const box = tipControl(parent,p.label,tip);
-    if (p.table) box.row.firstElementChild.classList.add("editor-table-label");
-    const pair = el("div","editor-row");
+    box.row.classList.add("editor-numeric-field");
+    if (p.table) {box.row.classList.add("editor-numeric-table-field");box.row.firstElementChild.classList.add("editor-table-label");}
+    const pair = el("div","editor-row editor-numeric-row");
     const n = el("input","editor-number");
     box.assign(n);
     n.type = "number"; n.step = int ? "1" : "any";
@@ -448,92 +450,99 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     };
     n.value = textShown = display(exact);
     n.required = true;
-    const defaultSpan = Math.abs(exact) > 0 ? Math.max(Math.abs(exact)*3, Math.abs(exact)+1) : 100;
-    const low = Math.min(exact,p.rangeMin ?? min ?? (exact < 0 ? -defaultSpan : 0));
-    const high = Math.max(exact,p.rangeMax ?? max ?? defaultSpan);
-    // Slider ticks are whole numbers in the displayed unit, not fractional steps
-    // converted from centimetres. The exact entry remains independent of the tick.
-    let slider = null;
+    let slider=null,drag=null;
+    const options={min:min==null?-Infinity:f(min),max:max==null?Infinity:f(max),integer:int,
+      imperial:imperialDimension,zeroStep:sliderZeroStep(p.unit,factor,p.step)};
     function alignSlider(raw) {
-      if (!slider) return;
-      const x=Math.round(f(raw));
-      const lo=Math.max(Math.ceil(f(min ?? -Number.MAX_SAFE_INTEGER)), Math.min(Math.ceil(f(low)),x));
-      const hi=Math.min(Math.floor(f(max ?? Number.MAX_SAFE_INTEGER)), Math.max(Math.floor(f(high)),x));
-      slider.min=String(lo);
-      slider.max=String(hi);
-      slider.value=String(Math.max(lo,Math.min(x,hi)));
-      slider.setAttribute("aria-valuetext",slider.value+(unit ? " "+unit : ""));
+      if(!slider)return;
+      if(!drag)slider.value="0";
+      slider.setAttribute("aria-valuetext",display(raw)+(unit?" "+unit:""));
     }
-    if (useRange && Number.isFinite(low) && Number.isFinite(high) && Math.floor(f(high)) > Math.ceil(f(low))) {
-      slider = el("input","editor-range");
-      box.assign(slider,false);
-      slider.type = "range";
-      slider.step = "1";
+    function setSliderValue(x) {
+      if(!Number.isFinite(x))return;
+      const raw=int?Math.round(x):x===options.min?min:x===options.max?max:x/factor;
+      if(!Number.isFinite(raw))return;
+      const changed=!Object.is(exact,raw);
+      exact=raw;n.value=textShown=display(raw);n.setCustomValidity("");
+      alignSlider(raw);
+      if(changed)commit(raw);
+    }
+    if(useRange&&(min==null||max==null||max>min)) {
+      slider=el("input","editor-range editor-precise-range");
+      box.assign(slider,false);slider.type="range";
+      slider.min="-100";slider.max="100";slider.step="1";slider.value="0";
+      slider.dataset.relativeSlider="true";
+      slider.title="Left: ⅓× · Right: 3× · Release: recenter. Shift: fine adjustment.";
       alignSlider(exact);
-      slider.addEventListener("input", () => {
-        const x=Math.round(slider.valueAsNumber);
-        const raw=int ? x : x/factor;
-        if (!Number.isFinite(raw)) return;
-        exact=raw;
-        n.value=textShown=imperialDimension ? x.toFixed(1) : String(x);
-        n.setCustomValidity("");
-        slider.setAttribute("aria-valuetext",String(x)+(unit ? " "+unit : ""));
-        commit(raw);
-      });
-      if(!int){
-        let drag=null;
-        const fineStep=.1, pixelsPerTick=4;
-        function setPrecise(displayed){
-          const bounded=Math.max(min==null?-Infinity:f(min),Math.min(displayed,max==null?Infinity:f(max)));
-          n.value=String(Number(bounded.toPrecision(14)));
-          n.setCustomValidity("");
-          fromNumber();
+      const pixelsPerTick=4;
+      const fineMode=e=>e.shiftKey?(e.ctrlKey?"extra":"fine"):"normal";
+      const fineStep=mode=>mode==="extra"?.01:.1;
+      const track=()=>{
+        const r=slider.getBoundingClientRect();
+        return {left:r.left+5,width:Math.max(1,r.width-10),centre:r.left+r.width/2};
+      };
+      function showPosition(t) {slider.value=String(Math.round(Math.max(-1,Math.min(1,t))*100));}
+      function move(e) {
+        if(drag?.id!==e.pointerId)return;
+        const mode=fineMode(e);
+        if(drag.mode!==mode){
+          drag.mode=mode;drag.origin=drag.lastX;drag.base=f(exact);drag.position=0;
         }
-        function track(){
-          const rect=slider.getBoundingClientRect(), left=rect.left+5, width=Math.max(1,rect.width-10);
-          const lo=Number(slider.min), hi=Number(slider.max);
-          return {left,width,lo,hi,thumb:left+width*(hi>lo?(slider.valueAsNumber-lo)/(hi-lo):0)};
+        drag.lastX=e.clientX;
+        const d=drag;
+        if(mode==="normal"){
+          const {width}=track();
+          const t=Math.max(-1,Math.min(1,2*(e.clientX-d.origin)/width));
+          showPosition(t);
+          setSliderValue(relativeSliderValue(d.base,t,options));
+        }else{
+          const dx=e.clientX-d.origin,ticks=Math.trunc(dx/pixelsPerTick);
+          showPosition(2*dx/track().width);
+          setSliderValue(fineSliderValue(d.base,ticks,{...options,fineStep:fineStep(mode)}));
         }
-        slider.addEventListener("pointerdown",e=>{
-          if(e.button!==0||!e.isPrimary||drag)return;
-          e.preventDefault();
-          const {left,width,lo,hi,thumb}=track();
-          if(!e.shiftKey&&Math.abs(e.clientX-thumb)>5) {
-            const part=Math.max(0,Math.min(1,(e.clientX-left)/width));
-            setPrecise(Math.round(lo+part*(hi-lo)));
-          }
-          drag={id:e.pointerId,origin:e.clientX,x:e.clientX,lastX:e.clientX,from:f(exact),thumb,
-            fine:e.shiftKey,startedFine:e.shiftKey,moved:false,ticks:0};
-          slider.focus({preventScroll:true});
-          slider.setPointerCapture(e.pointerId);
-        });
-        slider.addEventListener("pointermove",e=>{
-          if(drag?.id!==e.pointerId)return;
-          if(drag.fine!==e.shiftKey){
-            drag.fine=e.shiftKey;drag.x=drag.lastX;drag.from=f(exact);drag.ticks=0;
-          }
-          drag.lastX=e.clientX;
-          if(Math.abs(e.clientX-drag.origin)>=1)drag.moved=true;
-          const {width,lo,hi}=track();
-          const offset=e.clientX-drag.x;
-          const ticks=drag.fine?Math.trunc(offset/pixelsPerTick):Math.round(offset*(hi-lo)/width);
-          if(ticks===drag.ticks)return;
-          drag.ticks=ticks;
-          setPrecise(drag.from+ticks*(drag.fine?fineStep:1));
-        });
-        slider.addEventListener("pointerup",e=>{
-          if(drag?.id!==e.pointerId)return;
-          const final=drag;drag=null;
-          if(final.moved||!final.startedFine)return;
-          const delta=e.clientX-final.thumb;
-          if(Math.abs(delta)>5)setPrecise(final.from+Math.sign(delta)*fineStep);
-        });
-        const stop=(e)=>{if(drag?.id===e.pointerId)drag=null;};
-        slider.addEventListener("pointercancel",stop);
-        slider.addEventListener("lostpointercapture",stop);
-        slider.classList.add("editor-precise-range");
-        slider.title=(slider.title?slider.title+" ":"")+"Hold Shift before or during a drag for fine adjustment.";
       }
+      slider.addEventListener("pointerdown",e=>{
+        if(e.button!==0||!e.isPrimary||drag)return;
+        e.preventDefault();
+        const {centre,left,width}=track(),mode=fineMode(e);
+        drag={id:e.pointerId,origin:mode==="normal"?centre:e.clientX,lastX:e.clientX,base:f(exact),mode,position:0};
+        slider.focus({preventScroll:true});slider.setPointerCapture(e.pointerId);
+        if(mode==="normal"){
+          const t=sliderPosition(e.clientX,left,width);
+          // Native input thumbs have a finite width: pressing the resting
+          // thumb must not change any value before dragging.
+          if(Math.abs(e.clientX-centre)>5){showPosition(t);setSliderValue(relativeSliderValue(drag.base,t,options));}
+        }else if(Math.abs(e.clientX-centre)>5){
+          setSliderValue(fineSliderValue(drag.base,Math.sign(e.clientX-centre),{...options,fineStep:fineStep(mode)}));
+          drag.base=f(exact);
+        }
+      });
+      slider.addEventListener("pointermove",move);
+      function finish(e){
+        if(drag?.id!==e.pointerId)return;
+        if(e.type==="pointerup"&&Math.abs(e.clientX-drag.lastX)>=.5)move(e);
+        drag=null;alignSlider(exact);
+      }
+      slider.addEventListener("pointerup",finish);
+      slider.addEventListener("pointercancel",finish);
+      slider.addEventListener("lostpointercapture",finish);
+      // Keyboard and assistive technology can adjust the same value without
+      // ever leaving the thumb off centre after their event.
+      slider.addEventListener("keydown",e=>{
+        if(!["ArrowLeft","ArrowDown","ArrowRight","ArrowUp","Home","End","PageUp","PageDown"].includes(e.key))return;
+        e.preventDefault();
+        const direction=["ArrowLeft","ArrowDown","Home","PageDown"].includes(e.key)?-1:1;
+        if(["Home","End","PageUp","PageDown"].includes(e.key)&&!e.shiftKey)
+          setSliderValue(relativeSliderValue(f(exact),direction*(["Home","End"].includes(e.key)?1:.1),options));
+        else setSliderValue(fineSliderValue(f(exact),direction,{...options,fineStep:e.shiftKey?fineStep(fineMode(e)):1}));
+        alignSlider(exact);
+      });
+      slider.addEventListener("input",()=>{
+        if(drag)return;
+        setSliderValue(relativeSliderValue(f(exact),slider.valueAsNumber/100,options));
+        alignSlider(exact);
+      });
+      pair.classList.add("editor-row-with-slider");
       pair.append(slider);
     }
     n.addEventListener("input",()=>n.setCustomValidity(""));
@@ -553,7 +562,9 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     n.addEventListener("change",fromNumber);
     n.addEventListener("keydown", (e)=>{ if (e.key === "Enter") { e.preventDefault(); fromNumber(); } });
     pair.append(n);
-    if(unit)pair.append(el("span","hr-input-unit",unit));
+    const unitSlot=el("span","hr-input-unit",unit);
+    if(!unit)unitSlot.setAttribute("aria-hidden","true");
+    pair.append(unitSlot);
     box.row.append(pair); box.end();
     return (raw) => {
       if (raw === exact) return;
@@ -582,7 +593,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       };
       input.addEventListener("change",enter);
       input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();enter();}});
-      const pair=el("span","hr-unit-entry");pair.append(input);box.row.append(pair);box.end();
+      box.row.classList.add("editor-numeric-field");
+      const pair=el("div","editor-row editor-numeric-row");
+      const unitSlot=el("span","hr-input-unit","");unitSlot.setAttribute("aria-hidden","true");
+      pair.append(input,unitSlot);box.row.append(pair);box.end();
       return;
     }
     if (p.choices) {

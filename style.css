@@ -450,3 +450,53 @@ html[data-theme] select.hr-desktop-library-list{appearance:none;background-image
 .editor-chamber-preview .editor-preview-views{flex:0 1 auto;margin-inline-start:auto;justify-content:flex-start}
 .editor-chamber-preview .editor-topology-diagram-pane{min-height:18rem}
 @media(max-width:680px){.editor-chamber-layout{grid-template-columns:1fr}.editor-chamber-preview{position:static}}
+
+/* Fixed numeric lanes: the same unused unit space is reserved for
+   dimensionless fields. A unit never steals length from a slider. */
+#editor,.editor-chamber-fields {container-type:inline-size;container-name:hr-controls}
+.editor-field.editor-numeric-field {
+  display:grid;
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+  gap:.25rem .4rem;
+  align-items:center;
+}
+.editor-numeric-field>.editor-label {min-width:0;overflow-wrap:anywhere}
+.editor-row.editor-numeric-row {
+  --hr-number-lane:clamp(3.4rem,32%,5.4rem);
+  --hr-unit-lane:3.7rem;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) var(--hr-number-lane) var(--hr-unit-lane);
+  align-items:center;
+  width:100%;
+  min-width:0;
+  gap:.3rem;
+}
+.editor-numeric-row>.editor-range {grid-column:1;grid-row:1}
+.editor-numeric-row>.editor-number {grid-column:2;grid-row:1}
+.editor-numeric-row>.hr-input-unit {grid-column:3;grid-row:1;justify-self:start;margin:0;min-width:0}
+#editor .editor-numeric-row>input.editor-range,
+#wizard .editor-numeric-row>input.editor-range,
+#editor .editor-numeric-row>input.editor-number,
+#wizard .editor-numeric-row>input.editor-number {
+  width:100%!important;min-width:0!important;max-width:100%;margin:0;
+  box-sizing:border-box;
+}
+.editor-field.editor-numeric-table-field {grid-template-columns:minmax(0,1fr)}
+.editor-numeric-table-field>.editor-numeric-row {grid-column:1;--hr-number-lane:clamp(2.8rem,38%,4.4rem);--hr-unit-lane:2.2rem}
+.editor-flare-parameter .editor-numeric-field {grid-template-columns:minmax(0,1fr)}
+.editor-flare-parameter .editor-numeric-row {--hr-number-lane:clamp(2.8rem,38%,4.4rem);--hr-unit-lane:2.2rem}
+/* Preserve useful slider travel in narrow tables by using the same
+   two-line layout for every S/L cell. Number and unit columns still align. */
+@container (max-width:30rem) {
+  .editor-geometry-grid .editor-numeric-row {grid-template-columns:minmax(0,1fr) 2.2rem;gap:.2rem}
+  .editor-geometry-grid .editor-numeric-row>.editor-range {grid-column:1/-1;grid-row:1}
+  .editor-geometry-grid .editor-numeric-row>.editor-number {grid-column:1;grid-row:1}
+  .editor-geometry-grid .editor-numeric-row>.hr-input-unit {grid-column:2;grid-row:1}
+  .editor-geometry-grid .editor-row-with-slider>.editor-number,
+  .editor-geometry-grid .editor-row-with-slider>.hr-input-unit {grid-row:2}
+}
+@container hr-controls (max-width:24rem) {
+  .editor-numeric-field:not(.editor-numeric-table-field) {grid-template-columns:minmax(0,1fr)}
+  .editor-numeric-field:not(.editor-numeric-table-field)>.editor-label {grid-column:1}
+  .editor-numeric-field:not(.editor-numeric-table-field)>.editor-row {grid-column:1}
+}
