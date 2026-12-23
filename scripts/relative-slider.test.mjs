@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {relativeSliderValue as value,fineSliderValue as fine,sliderPosition,sliderZeroStep,heldEdgeTick,heldEdgeIncrement,sliderLimitPosition,sliderGesturePosition} from '../relative-slider.js';
+import {relativeSliderValue as value,fineSliderValue as fine,sliderPosition,sliderZeroStep,heldEdgeTick,heldEdgeIncrement,sliderLimitPosition,sliderRestPosition,sliderGesturePosition} from '../relative-slider.js';
 test('spring-centred slider endpoints divide by three or triple the gesture baseline without rounding the endpoints',()=>{
   for(const start of [200,331,.125,7,-3,1234.56]){
     assert.equal(value(start,-1),Number((start/3).toPrecision(14)));
@@ -92,4 +92,23 @@ test('nearby physical bounds occupy the full half-track rather than clamping ear
   assert.equal(value(3,1,{integer:true,min:0,max:5}),5);
   assert.ok(value(5,-.99,{integer:true,min:3,max:10})>3);
   assert.equal(value(5,-1,{integer:true,min:3,max:10}),3);
+});
+
+test('resting thumb indicates remaining distance near either limit',()=>{
+  const opts={min:0,max:2000/28.316846592,imperial:true};
+  assert.equal(sliderRestPosition(20,opts),0);
+  const rest=sliderRestPosition(41.6,opts);
+  assert.ok(rest>.4&&rest<.6);
+  assert.ok(sliderRestPosition(65,opts)>rest);
+  assert.equal(sliderRestPosition(opts.max,opts),1);
+  assert.equal(sliderRestPosition(30,{min:10,max:1000}),0);
+  assert.ok(sliderRestPosition(11,{min:10,max:1000})<-.8);
+  assert.equal(sliderRestPosition(10,{min:10,max:1000}),-1);
+  assert.ok(sliderRestPosition(95,{min:90,max:100})>0);
+  assert.equal(sliderRestPosition(100,{min:90,max:100}),1);
+  assert.ok(sliderRestPosition(.001,{min:0,max:100,zeroStep:1})<-.8);
+  assert.equal(value(.001,-1,{min:0,max:100,zeroStep:1}),0);
+  const halfway=sliderGesturePosition(rest,(1-rest)*.5);
+  assert.ok(value(41.6,halfway.relative,opts)<opts.max);
+  assert.equal(value(41.6,sliderGesturePosition(rest,1-rest).relative,opts),opts.max);
 });

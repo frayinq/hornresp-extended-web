@@ -2,7 +2,7 @@ import { ampPowerEstimate } from "./amp-power.js";
 /** Hornresp geometry editor and draft-only New Record wizard. */
 const { DRIVER_KEYS, renderDriverTable } = await import(new URL("./driver-table.js"+new URL(import.meta.url).search,import.meta.url));
 const diagramModule = (path) => new URL(path+new URL(import.meta.url).search,import.meta.url);
-const { relativeSliderValue, fineSliderValue, sliderPosition, sliderZeroStep, heldEdgeTick, sliderLimitPosition, sliderGesturePosition } = await import(diagramModule("./relative-slider.js"));
+const { relativeSliderValue, fineSliderValue, sliderPosition, sliderZeroStep, heldEdgeTick, sliderLimitPosition, sliderRestPosition, sliderGesturePosition } = await import(diagramModule("./relative-slider.js"));
 const [{ renderTopologyDiagram }, { getTopologyDiagram, hasThroatChamber, hasRearChamber }, { renderCabinetPreview }] = await Promise.all([
   import(diagramModule("./topology-diagram.js")),import(diagramModule("./topology-diagram-data.js")),
   import(diagramModule("./cabinet-preview.js"))
@@ -486,7 +486,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       min != null && ("Minimum " + fmt(f(min),6)),
       max != null && ("Maximum " + fmt(f(max),6))
     ].filter(Boolean).join("; ");
-    const tip = [p.tip || ("Adjust " + p.label + "."), unit && ("Display unit: " + unit + "."), bounds && (bounds + "."),useRange && "Relative slider: left divides by three, right triples, limited by the actual field range. Hold at either edge to continue scaling without releasing. Hold Shift for fine adjustment."].filter(Boolean).join(" ");
+    const tip = [p.tip || ("Adjust " + p.label + "."), unit && ("Display unit: " + unit + "."), bounds && (bounds + "."),useRange && "Relative slider: left divides by three, right triples, limited by the actual field range. The thumb rests nearer a nearby physical limit. Hold at either edge to continue scaling without releasing. Hold Shift for fine adjustment."].filter(Boolean).join(" ");
     const box = tipControl(parent,p.label,tip);
     box.row.classList.add("editor-numeric-field");
     if (p.table) {box.row.classList.add("editor-numeric-table-field");box.row.firstElementChild.classList.add("editor-table-label");}
@@ -520,7 +520,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     function alignSlider(raw) {
       if(!slider)return;
       const limit=sliderLimitPosition(f(raw),options);
-      if(limit||!drag)slider.value=String(limit*100);
+      if(limit||!drag)slider.value=String(sliderRestPosition(f(raw),options)*100);
       slider.dataset.atLimit=limit<0?"min":limit>0?"max":"";
       slider.setAttribute("aria-valuetext",display(raw)+(unit?" "+unit:"")+(limit<0?" (minimum)":limit>0?" (maximum)":""));
     }
@@ -589,7 +589,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         if(drag?.id!==e.pointerId)return;
         const mode=fineMode(e);
         if(drag.mode!==mode){
-          stopEdge();drag.mode=mode;drag.origin=drag.lastX;drag.base=f(exact);drag.rest=sliderLimitPosition(f(exact),options);drag.position=0;
+          stopEdge();drag.mode=mode;drag.origin=drag.lastX;drag.base=f(exact);drag.rest=sliderRestPosition(f(exact),options);drag.position=0;
         }
         drag.lastX=e.clientX;
         const d=drag;
@@ -611,7 +611,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         if(e.button!==0||!e.isPrimary||drag)return;
         e.preventDefault();
         const {centre,left,width}=track(),mode=fineMode(e);
-        const rest=sliderLimitPosition(f(exact),options),restX=centre+rest*width/2;
+        const rest=sliderRestPosition(f(exact),options),restX=centre+rest*width/2;
         const scroll=[];
         for(let node=slider.parentElement;node;node=node.parentElement){
           if(node.scrollHeight>node.clientHeight||node.scrollWidth>node.clientWidth)scroll.push([node,node.scrollTop,node.scrollLeft]);
@@ -658,7 +658,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       });
       slider.addEventListener("input",()=>{
         if(drag)return;
-        const rest=sliderLimitPosition(f(exact),options);
+        const rest=sliderRestPosition(f(exact),options);
         const {relative}=sliderGesturePosition(rest,slider.valueAsNumber/100-rest);
         setSliderValue(relativeSliderValue(f(exact),relative,options));
         alignSlider(exact);

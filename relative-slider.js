@@ -18,7 +18,8 @@ export function relativeSliderValue(base,position,{min=-Infinity,max=Infinity,in
   // nearer than the normal one-third/triple endpoint. Clamping the old
   // curve instead makes the thumb snap to the end before the pointer arrives.
   const direction=Math.sign(t),fraction=Math.abs(t);
-  const end=clamp(base===0?direction*Math.abs(zeroStep||1):base*3**direction,min,max);
+  const zeroZone=Math.abs(zeroStep||1)*.01;
+  const end=clamp(base===0?direction*Math.abs(zeroStep||1):direction<0&&min===0&&base>0&&base<=zeroZone?0:base*3**direction,min,max);
   const continuous=base!==0&&end!==0&&Math.sign(base)===Math.sign(end)
     ? base*(end/base)**fraction : base+(end-base)*fraction;
   let value=fraction===1?end:continuous;
@@ -77,6 +78,24 @@ export function heldEdgeTick(value,direction,{min=-Infinity,max=Infinity,integer
 export function sliderLimitPosition(value,{min=-Infinity,max=Infinity}={}){
   if(Number.isFinite(min)&&value<=min+1e-12*Math.max(1,Math.abs(min)))return -1;
   if(Number.isFinite(max)&&value>=max-1e-12*Math.max(1,Math.abs(max)))return 1;
+  return 0;
+}
+/** Rest in the middle unless a bound lies within the normal scaling window.
+ * The logarithmic position indicates the actual remaining travel; a narrow
+ * range uses its entire track, so approaching either limit is continuous.
+ */
+export function sliderRestPosition(value,options={}){
+  const {min=-Infinity,max=Infinity,zeroStep=1}=options;
+  const limit=sliderLimitPosition(value,options);
+  if(limit||!Number.isFinite(value)||value<=0)return limit;
+  if(min>0&&Number.isFinite(max)&&max>min&&max/min<9)
+    return clamp(2*Math.log(value/min)/Math.log(max/min)-1,-1,1);
+  const zone=Math.abs(zeroStep||1)*.01;
+  if(min===0&&max>0&&max<=zone*3)
+    return clamp(2*value/max-1,-1,1);
+  if(min===0&&value<=zone)return clamp(value/zone-1,-1,0);
+  if(min>0&&value<min*3)return clamp(Math.log(value/min)/Math.log(3)-1,-1,0);
+  if(max>0&&Number.isFinite(max)&&value>max/3)return clamp(1-Math.log(max/value)/Math.log(3),0,1);
   return 0;
 }
 export function sliderGesturePosition(rest,displacement){
