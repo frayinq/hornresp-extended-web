@@ -431,7 +431,6 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     n.type = "number"; n.step = int ? "1" : "any";
     if (imperialDimension) {
       n.dataset.desktopWheelStep="0.1";
-      n.dataset.desktopWheelFineMinimum="0.1";
       if (min!=null) n.dataset.desktopWheelMin=String(f(min));
       if (max!=null) n.dataset.desktopWheelMax=String(f(max));
     } else if (Number(p.step)>0) n.dataset.desktopWheelStep=String(Number(p.step)*factor);
@@ -465,7 +464,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const changed=!Object.is(exact,raw);
       exact=raw;n.value=textShown=display(raw);n.setCustomValidity("");
       alignSlider(raw);
-      if(changed)commit(raw);
+      if(changed){
+        const scroll=drag?.scroll;
+        commit(raw);
+        if(scroll)for(const [node,top,left] of scroll){node.scrollTop=top;node.scrollLeft=left;}
+      }
     }
     if(useRange&&(min==null||max==null||max>min)) {
       slider=el("input","editor-range editor-precise-range");
@@ -531,7 +534,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         if(e.button!==0||!e.isPrimary||drag)return;
         e.preventDefault();
         const {centre,left,width}=track(),mode=fineMode(e);
-        drag={id:e.pointerId,origin:mode==="normal"?centre:e.clientX,lastX:e.clientX,base:f(exact),mode,position:0};
+        const scroll=[];
+        for(let node=slider.parentElement;node;node=node.parentElement){
+          if(node.scrollHeight>node.clientHeight||node.scrollWidth>node.clientWidth)scroll.push([node,node.scrollTop,node.scrollLeft]);
+        }
+        drag={id:e.pointerId,origin:mode==="normal"?centre:e.clientX,lastX:e.clientX,base:f(exact),mode,position:0,scroll};
         slider.focus({preventScroll:true});slider.setPointerCapture(e.pointerId);
         if(mode==="normal"){
           const t=sliderPosition(e.clientX,left,width);
@@ -547,7 +554,8 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       function finish(e){
         if(drag?.id!==e.pointerId)return;
         if(e.type==="pointerup"&&Math.abs(e.clientX-drag.lastX)>=.5)move(e);
-        stopEdge();drag=null;alignSlider(exact);
+        const scroll=drag.scroll;stopEdge();drag=null;alignSlider(exact);
+        for(const [node,top,left] of scroll){node.scrollTop=top;node.scrollLeft=left;}
         window.removeEventListener("keydown",stopEdgeOnModifier);
         window.removeEventListener("blur",cancelGesture);
       }
@@ -586,7 +594,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         n.setCustomValidity(bounds || "Enter a value in range.");
         n.reportValidity(); return;
       }
-      exact = raw; textShown = n.value = imperialDimension ? display(raw) : n.value;
+      exact = raw; textShown = n.value;
       alignSlider(raw);
       commit(raw);
     };
@@ -613,6 +621,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       input.value=String(val??p.value);
       input.placeholder=String(p.value);
       input.dataset.desktopWheelStep=p.portControl==="k"?".001":".1";
+      if(p.portControl==="k")input.dataset.desktopWheelNativeSentinel="-1";
       input.addEventListener("input",()=>input.setCustomValidity(""));
       const enter=()=>{
         if(!input.checkValidity()){input.reportValidity();return;}
