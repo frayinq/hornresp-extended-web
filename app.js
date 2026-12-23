@@ -89,7 +89,7 @@ function cleanState(state) {
   if(typeof state.values!=='object' || !state.values || typeof state.sections!=='object' || !state.sections)
     throw new Error('The record is missing its parameters or geometry.');
   for(const p of template.params || []) {
-    const v = Object.hasOwn(state.values,p.key) ? state.values[p.key] : p.value;
+    const v = Object.hasOwn(state.values,p.key) ? state.values[p.key] : (p.nativeValue??p.value);
     if(!["number","string","boolean"].includes(typeof v) || (typeof v==='number' && !Number.isFinite(v)))
       throw new Error('Invalid value for '+p.label+'.');
     if(p.choices && !p.choices.some(o => (typeof o==='object'?o.value:o)===v))
@@ -610,7 +610,8 @@ function projectPayload() {
   ensureCurrent();
   const tab=activeTab(),info=recordMeta(tab);
   const hasHP=current.signal?.system?.highpass||Object.values(current.signal?.mounts||{}).some(c=>c.highpass);
-  const version=current.driveLimit||hasHP?5:current.signal?4:current.drivers?.sharedChambers||current.drivers?.rows.some(r=>r.coilWiring)?3:current.drivers?2:1;
+  const hasPortOptions=chooseTemplate(current)?.params?.some(p=>p.portControl&&current.values[p.key]!==p.nativeValue);
+  const version=hasPortOptions?6:current.driveLimit||hasHP?5:current.signal?4:current.drivers?.sharedChambers||current.drivers?.rows.some(r=>r.coilWiring)?3:current.drivers?2:1;
   return {text:JSON.stringify({format:'hornresp-gui',version,record:current,
     ...(info.name||info.comments?{info}:{}),...(roomGain?{roomGain}:{})},null,2)+'\n',
     suggestedName:visibleTabName(tab).replace(/\.hrgui\.json$/i,'')+'.hrgui.json'};
@@ -623,7 +624,7 @@ async function handleSharedAction(action,payload={}) {
   if(action==='new-record')return startNewRecord();
   if(action==='open-project'){
     const data=JSON.parse(String(payload.text||'').replace(/^\uFEFF/,''));
-    if(data.format!=='hornresp-gui'||![1,2,3,4,5].includes(data.version))throw new Error('Choose a Hornresp Extended .hrgui.json project.');
+    if(data.format!=='hornresp-gui'||![1,2,3,4,5,6].includes(data.version))throw new Error('Choose a Hornresp Extended .hrgui.json project.');
     const defaultName=String(payload.name||'').replace(/\.hrgui\.json$/i,'').slice(0,120)||undefined;
     addRecordTab(data.record,{...recordMeta(data.info),defaultName,roomGain:validateProfile(data.roomGain)});
     rememberRecord();

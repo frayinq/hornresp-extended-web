@@ -222,8 +222,8 @@ function groupFor(p) {
 // The wizard only exposes pages supported by the selected solver template.
 export const wizardStages=["Placement","System type","Topology","Geometry","Throat chamber","Rear chamber","Horn treatment","Driver","Review"];
 export function chamberSide(p,model){
-  if(["Vtc","Atc","Ap1","Lp","throat_flare"].includes(p.key))return "throat";
-  if(["rear_kind","Vrc","Lrc","Fr","Tal","Ap","Lpt"].includes(p.key))return "rear";
+  if(["Vtc","Atc","Ap1","Lp","throat_flare","Qp1","Kp1"].includes(p.key))return "throat";
+  if(["rear_kind","Vrc","Lrc","Fr","Tal","Ap","Lpt","Qp","Kp"].includes(p.key))return "rear";
   return "other";
 }
 export function wizardRoute(model,family=model?.family){
@@ -541,6 +541,27 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   function field(parent,p,state,changedField,useRange) {
     const commit = (v) => { if (Object.is(state.values[p.key],v)) return; state.values[p.key]=v; changedField(p.key); };
     const val = state.values[p.key];
+    if (p.portControl) {
+      const box=tipControl(parent,p.label,p.tip);
+      const input=el("input","editor-number");
+      box.assign(input);input.type="number";input.step="any";input.min=p.portControl==="k"?"-1":"0";
+      input.value=String(val??p.value);
+      input.placeholder=String(p.value);
+      input.dataset.desktopWheelStep=p.portControl==="k"?".001":".1";
+      input.addEventListener("input",()=>input.setCustomValidity(""));
+      const enter=()=>{
+        if(!input.checkValidity()){input.reportValidity();return;}
+        const v=input.value.trim()===""?p.value:input.valueAsNumber;
+        if(!Number.isFinite(v))return;
+        if(p.portControl==="k"&&v>-1&&v<0){input.setCustomValidity("Enter 0 or more, or -1 for native correction.");input.reportValidity();return;}
+        commit(v);
+        input.value=String(v);
+      };
+      input.addEventListener("change",enter);
+      input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();enter();}});
+      const pair=el("span","hr-unit-entry");pair.append(input);box.row.append(pair);box.end();
+      return;
+    }
     if (p.choices) {
       const tip=p.tip || ("Choose " + p.label + ".");
       if(state===draft && p.choices.length>=2 && p.choices.length<=5)
@@ -852,7 +873,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     }
     function renderSettings() {
       dismissTooltip();content.replaceChildren();
-      const visible=pool.filter(p=>showParam(p,active.values));
+      const visible=pool.filter(p=>!p.portControl&&showParam(p,active.values));
       const visibleGroups=[...new Set(visible.map(groupFor))];
       if (!visibleGroups.length) return;
       const group=visibleGroups.includes(paramGroup)?paramGroup:visibleGroups[0];
@@ -872,6 +893,13 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       }),true);
       for(const [i,control] of [...value.querySelectorAll("input,select")].entries())
         control.dataset.settingFocus="value-"+i;
+      const ports=pool.filter(p=>p.portControl&&showParam(p,active.values));
+      if(ports.length){
+        const group=el("div","editor-direct-group");
+        group.append(el("h4","editor-direct-heading","Port options"));
+        content.append(group);
+        for(const p of ports)field(group,p,active,notify,false);
+      }
     }
     renderSettings();
   }
@@ -921,7 +949,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       function numberRow(k) {
         const p=params.get(k);
         if(!p) return;
-        const [label,tip]=tappedLabels[k];
+        const [label,tip]=tappedLabels[k]||[p.label,p.tip];
         const row=el("div");host.append(row);
         const required=["Vtc","Atc","Vrc","Lrc"].includes(k);
         // Zero chamber dimensions are set together by the connection control.
@@ -945,7 +973,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             v.Vtc=v.Atc=0;
           }
         }),"throat");
-      if(throat) ["Vtc","Atc","Ap1","Lp"].forEach(numberRow);
+      if(throat) ["Vtc","Atc","Ap1","Lp","Qp1","Kp1"].forEach(numberRow);
       chamberChoice("Rear chamber",rear,
         "Add a chamber between the rear of the driver and the second tap.",enabled=>changedChamber(()=>{
           v.rear_kind=enabled?"closed":"none";
@@ -954,7 +982,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             if(!(v.Lrc>0)) v.Lrc=seed("Lrc") || 15;
           }
         }),"rear");
-      if(rear) ["Vrc","Lrc","Ap","Lpt"].forEach(numberRow);
+      if(rear) ["Vrc","Lrc","Ap","Lpt","Qp","Kp"].forEach(numberRow);
     }
     render();
   }
@@ -982,7 +1010,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     pane.append(controls);wrapper.append(pane);
     const groups=[
       ["Chambers",p=>/^(?:Vrc|Lrc|rear_kind|Vc\d+|Lc\d+|Lo\d+)$/.test(p.key)],
-      ["Ports",p=>/^(?:Ap\d*|Lpt|Lp\d+)$/.test(p.key)],
+      ["Ports",p=>p.portControl||/^(?:Ap\d*|Lpt|Lp\d+)$/.test(p.key)],
       ["Passive radiator",p=>/^(?:Sp\d+|Cmp|Mmp|Rmp|Added Mass)$/.test(p.key)],
       ["Baffle and frame",p=>groupFor(p)==="geometry"],
     ];
@@ -1570,6 +1598,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const model=T.get(state?.id);
     if (!model) throw new Error("This Hornresp topology is not available in the editor.");
     const d=defaults(model);
+    for(const p of model.params||[])if(p.portControl)d.values[p.key]=p.nativeValue;
     active={...copy(state),id:model.id,values:{...d.values,...copy(state.values || {})},
       sections:{...d.sections,...copy(state.sections || {})}};
     if (state.taps || d.taps) active.taps=copy(state.taps || d.taps);
