@@ -5,6 +5,7 @@ const panels = [
   ['excursion', 'Excursion'],
   ['impedance', 'Impedance'],
   ['velocity', 'Particle velocity'],
+  ['apparent-driver-power', 'Apparent vs driver power'],
   ['driver-power', 'Input / output power'],
   ['phase', 'Acoustic phase']
 ];
@@ -148,7 +149,7 @@ export function createPlots(container,{editAxes}={}) {
   container.classList.add('hr-plot-dashboard');
   container.replaceChildren(toolbar, grid, emptyGrid);
   const charts = new Map();
-  const visibility = new Set(panels.map(([id]) => id));
+  const visibility = new Set(panels.map(([id]) => id).filter(id=>id!=='driver-power'));
   const muted = new Set();
   const seenTraces = new Set();
   const unitsByPanel = new Map();
@@ -190,6 +191,7 @@ export function createPlots(container,{editAxes}={}) {
     const heading = html('h3', 'hr-plot-heading', label);
     if (id==='phase') heading.title='Phase relative to amplifier input for the selected Hornresp acoustic output, without room correction.';
     if (id==='driver-power') heading.title='Electrical power into all wired drivers and acoustic power radiated';
+    if (id==='apparent-driver-power') heading.title='Apparent: watts into a resistive nominal load before frequency-dependent impedance, including Signal filters and Rg. Not apparent electrical power (VA). Driver power: real electrical watts delivered to all drivers, from complex voltage and current. Read-only records may lack the reference.';
     const readout = html('output', 'hr-plot-readout');
     readout.setAttribute('aria-live', 'off');
     const unitSelect = html('select', 'hr-plot-units');
@@ -267,7 +269,7 @@ export function createPlots(container,{editAxes}={}) {
     grid.hidden = count === 0;
     emptyGrid.hidden = count !== 0;
   }
-  grid.dataset.count=String(panels.length);
+  setVisibility('driver-power',false);
   container.addEventListener('focusout',event=>{
     for (const {menu} of charts.values()) if(menu.open && event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open=false;
   });
@@ -341,7 +343,7 @@ export function createPlots(container,{editAxes}={}) {
     chart.unitSelect.hidden = units.length < 2;
     chart.unitSelect.replaceChildren();
     const quantityNames = {
-      dB: 'Power response (dB)', W: 'Input / output power (W)',
+      dB: 'Power response (dB)', W: id==='apparent-driver-power'?'Apparent vs driver power (W)':'Input / output power (W)',
       '°': 'Wrapped (°)', 'deg': 'Unwrapped (°)', 'm/s': 'Peak velocity (m/s)',
       mm: 'Peak excursion (mm)', 'Ω': 'Impedance magnitude (Ω)'
     };

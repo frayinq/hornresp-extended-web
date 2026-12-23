@@ -8,6 +8,7 @@ const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
 const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
+const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
   import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
 ]);
@@ -38,7 +39,7 @@ function normalizeAxes(a) {
   const f=a?.frequency;
   if(Number.isFinite(f?.min)&&Number.isFinite(f?.max)&&f.min>=1&&f.max<=40000&&f.min<f.max)
     out.frequency={min:f.min,max:f.max};
-  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W'],phase:['°','deg']};
+  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W'],'apparent-driver-power':['W'],phase:['°','deg']};
   for(const [panel,units] of Object.entries(allowed))for(const unit of units){
     const r=a?.vertical?.[panel]?.[unit] ?? (panel==="driver-power" ? a?.vertical?.power?.W : null);
     if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(unit==='dB'||unit==='°'||unit==='deg'||r.min>=0))
@@ -273,6 +274,7 @@ async function solveRecord(tab,key,band){
     if(!Array.isArray(result?.freq)||!result.freq.length||!result.charts)
       throw new Error('No response was returned.');
     roomOverlay(result,gain??null);
+    updatePowerComparison(tab.record,result);
     const xmax=driverXmax(record);if(xmax!==undefined)result.xmaxMm=xmax;
     if(record.driveLimit&&record.driveLimit.rangeEnabled!==false)result.driveLimit={min:record.driveLimit.min,max:record.driveLimit.max};
     if(tabs.includes(tab)&&(tab.generation||0)===generation&&key===bandKey())rememberResult(tab,result,key);
@@ -453,7 +455,17 @@ function changed(state,{estimateOnly=false}={}) {
   if(estimateOnly){
     current=next;
     const tab=activeTab();
-    if(tab){tab.record=current;tab.dirty=true;}
+    if(tab){
+      tab.record=current;tab.dirty=true;
+      // A nominal load override only changes the reference. Use the existing
+      // response without running the Python solver again when it is available.
+      if(tab.cached?.key===bandKey()){
+        updatePowerComparison(current,tab.cached.result);
+        tab.generation=(tab.generation||0)+1;
+        showResult(tab.cached.result);
+        if(inlineGraphs())scheduleInlineComparison(100);
+      }
+    }
     fileActions?.noteState(current);
     renderRecordTabs();schedulePersist();
     return;

@@ -1,0 +1,55 @@
+/** A resistive nominal-load reference is NOT AC apparent power (VA).
+ * Both traces are watts delivered to the load, not watts lost in Rg.
+ * Real driver watts come directly from the complex solver, never V²/|Z|.
+ */
+const {ampPowerEstimate,estimateNominal,resistiveWatts}=await import(new URL("./amp-power.js"+new URL(import.meta.url).search,import.meta.url));
+const {highpassStages}=await import(new URL("./highpass.js"+new URL(import.meta.url).search,import.meta.url));
+export const POWER_PANEL="apparent-driver-power";
+const finite=Number.isFinite;
+const minimum=trace=>(trace?.values??[]).reduce((n,v)=>finite(v)&&v>0?Math.min(n,v):n,Infinity);
+export function channelPowerGain(channel,f){
+  // Same continuous-time constant-Q PEQ and high-pass transfer as
+  // hornresp_signal.py. Delays have unity power gain.
+  let gain=1;
+  for(const band of channel?.filters??[]){
+    if(band.enabled===false||band.db===0)continue;
+    const x=f/band.hz,a=10**(band.db/40),k=x/band.q,r=1-x*x;
+    gain*=(r*r+(k*a)**2)/(r*r+(k/a)**2);
+  }
+  if(channel?.highpass){
+    const hp=channel.highpass,{first,qs}=highpassStages(hp),x=f/hp.hz;
+    gain*=(x*x/(1+x*x))**first;
+    for(const q of qs)gain*=x**4/((1-x*x)**2+(x/q)**2);
+  }
+  return gain;
+}
+export function buildPowerComparison(record,result){
+  const freq=result?.freq??[],power=result?.charts?.power??[];
+  const actual=power.find(t=>t.id==="electrical-watts"&&t.unit==="W"&&t.values?.length===freq.length);
+  if(!actual)return [];
+  const driver={...actual,id:"driver-watts",label:"Driver power (real W)",defaultVisible:true};
+  const v=record?.values??{},signal=record?.signal;
+  // Read-only stock imports may include arbitrary native filter/drive modes
+  // or compound driver counts. Don't invent a nominal-load reference.
+  if(!finite(v.Eg)||!finite(v.Re)||record?.stockReadOnly)return [driver];
+  const impedances=result.charts.impedance??[];
+  let ref;
+  if(signal?.independent&&record.drivers?.rows?.length>1){
+    // The source voltage/Rg is per channel, so reference power is the sum
+    // for each channel, with series/parallel isobaric coil loads local to it.
+    const rows=record.drivers.rows.map((m,i)=>{
+      const nominal=estimateNominal(v.Re,minimum(impedances.find(t=>t.id==="driver-impedance-"+(i+1))));
+      const factor=m.mount==="isobaric"?((m.coilWiring??record.drivers.wiring)==="series"?2:.5):1;
+      return {watts:resistiveWatts(v.Eg,nominal*factor,v.Rg??0),channel:signal.mounts?.[i+1]};
+    });
+    if(rows.every(r=>finite(r.watts)))ref=freq.map(f=>channelPowerGain(signal.system,f)*rows.reduce((sum,r)=>sum+r.watts*channelPowerGain(r.channel,f),0));
+  }else{
+    const estimate=ampPowerEstimate(v,record.drivers,record.nominalLoadOhms,minimum(impedances.find(t=>t.id==="impedance")));
+    if(finite(estimate.nominalWatts))ref=freq.map(f=>estimate.nominalWatts*channelPowerGain(signal?.system,f)*channelPowerGain(signal?.mounts?.[1],f));
+  }
+  return ref?[{id:"nominal-watts",label:"Apparent (nominal load)",unit:"W",values:ref.map(x=>finite(x)?x:null),defaultVisible:true},driver]:[driver];
+}
+export function updatePowerComparison(record,result){
+  if(result?.charts)result.charts[POWER_PANEL]=buildPowerComparison(record,result);
+  return result;
+}

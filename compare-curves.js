@@ -50,8 +50,8 @@ export function buildComparisonResult(items) {
   for (const {id,name,grid,result,index} of records) {
     const sourceCharts={...result.charts};
     if (!sourceCharts['driver-power']?.length && Array.isArray(sourceCharts.power)) {
-      const watts=sourceCharts.power.find(t=>t?.id==='electrical-watts' && t.unit==='W');
-      if (watts) sourceCharts['driver-power']=[{...watts,label:'Electrical input (all drivers)',defaultVisible:true}];
+      const watts=sourceCharts.power.filter(t=>['electrical-watts','acoustic-watts'].includes(t?.id)&&t.unit==='W');
+      if(watts.length) sourceCharts['driver-power']=watts.map(t=>({...t,label:t.id==='electrical-watts'?'Electrical input (all drivers)':'Acoustic output',defaultVisible:true}));
     }
     for (const [panel,curves] of Object.entries(sourceCharts)) {
       if (!Array.isArray(curves)) continue;
