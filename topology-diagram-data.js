@@ -237,7 +237,7 @@ function withChambers(base,c) {
   if(chamberVariants.has(key))return chamberVariants.get(key);
   let nodes=base.nodes.map(n=>({...n})),edges=base.edges.map(e=>({...e}));
   const find=id=>nodes.find(n=>n.id===id);
-  const move=(id,x,y,align)=>Object.assign(find(id),{x,y,...(align?{align}:{})});
+  const move=(id,x,y,align)=>{const n=find(id);if(n)Object.assign(n,{x,y,...(align?{align}:{})});};
   const addInline=(driverId,target,id,label,x,y,{ductAfter=false,ductBefore=false,align="above"}={})=>{
     const index=edges.findIndex(e=>e.from===driverId&&e.to===target);
     if(index<0)return;
@@ -309,6 +309,40 @@ function withChambers(base,c) {
 // topology stays readable even when the horn has hundreds of segments.
 function draftHornReference(base,state){
   const n=state?.sections?.main?.length;
+  if(base.group==="compound"){
+    const f=state?.sections?.front?.length,r=state?.sections?.rear?.length;
+    const fe=state?.values?.front_entry_station??1,re=state?.values?.rear_entry_station??1;
+    if(!f||!r||![fe,re].every(Number.isInteger)||fe<1||fe>f||re<1||re>r)return base;
+    const nodes=[driver("d",49,58,"One driver")],edges=[];
+    for(const [side,count,entry,x,mouthX,closedX] of [["f",f,fe,70,91,53],["r",r,re,30,9,45]]){
+      const label=side==="f"?"Front":"Rear",align=side==="f"?"above":"below";
+      nodes.push((entry>1?joint:station)(side+"in",x,32,label+" S"+entry+(entry>1?" · entry":" · throat"),align));
+      nodes.push(mouth(side+"out",mouthX,32,"S"+(count+1)+" · mouth",align,side==="f"?"right":"left"));
+      edges.push(driverLink("d",side+"in",[[x,58]]));
+      if(entry>1){
+        nodes.push(close(side+"dead",closedX,32,"S1 · closed",align,side==="f"?"left":"right"));
+        edges.push(duct(side+"in",side+"dead",(entry-1)+" closed "+(entry===2?"segment":"segments"),[],{labelOffset:-14}));
+      }
+      const live=count-entry+1;
+      edges.push(duct(side+"in",side+"out",live+" "+(live===1?"segment":"segments"),[],{startWidth:8,endWidth:23,labelOffset:16}));
+    }
+    return {...base,previewKey:base.label+":"+f+":"+r+":"+fe+":"+re,nodes,edges,
+      description:"Front horn: "+f+" segments, entry S"+fe+". Rear horn: "+r+" segments, entry S"+re+". "+(fe>1||re>1?"Offset entries retain their closed upstream legs.":"Both faces feed their respective throats.")};
+  }
+  if(base.group==="loaded"&&n){
+    const isRear=base.label==="Rear-loaded horn",other=isRear?"outside":"back";
+    const nodes=base.nodes.filter(x=>[other,"d"].includes(x.id)).map(x=>({...x}));
+    nodes.push(station("throat",57,50,"S1 · throat"),mouth("mouth",91,50,"S"+(n+1)+" · mouth"));
+    const edges=[driverLink("d",other),driverLink("d","throat")];
+    if(n===1)edges.push(duct("throat","mouth","1 segment",[],{startWidth:5,endWidth:24}));
+    else{
+      const mid=Math.ceil(n/2)+1;
+      nodes.push(station("mid",73,50,"S"+mid));
+      edges.push(duct("throat","mid",(mid-1)+" segments",[],{startWidth:5,endWidth:13}),
+        duct("mid","mouth",(n-mid+1)+" "+(n-mid+1===1?"segment":"segments"),[],{startWidth:13,endWidth:24}));
+    }
+    return {...base,previewKey:base.label+":"+n,nodes,edges};
+  }
   if(!n||!["tapped","offset","stubbed"].includes(base.group))return base;
   const group=base.group;
   const taps=group==="tapped"?state.taps:group==="offset"?[state.values?.entry_station]:[state.values?.stub_station];
@@ -335,10 +369,11 @@ function draftHornReference(base,state){
     description="One driver face feeds S"+taps[0]+"; the upstream horn leg ends closed and the downstream leg radiates.";
   }else{
     nodes.push(driver("d",9,41,"Driver","below"),close("stub",x[taps[0]],74,"Closed stub","below","down"));
-    edges.push(driverLink("d","s1"),duct("s"+taps[0],"stub","Stub",[],{startWidth:8,endWidth:8}));
+    const count=state.sections.stub?.length;
+    edges.push(driverLink("d","s1"),duct("s"+taps[0],"stub",count?count+" stub "+(count===1?"segment":"segments"):"Stub",[],{startWidth:8,endWidth:8}));
     description="A closed side branch tees into the main horn at S"+taps[0]+(taps[0]===n+1?", at the mouth.":".");
   }
-  return {...base,previewKey:base.label+":"+n+":"+taps.join(","),nodes,edges,description};
+  return {...base,previewKey:base.label+":"+n+":"+taps.join(",")+":"+(state.sections.stub?.length??0),nodes,edges,description};
 }
 export function getTopologyDiagram(template,state) {
   const id=typeof template==="string"?template:template?.id;

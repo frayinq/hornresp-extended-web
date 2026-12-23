@@ -1436,10 +1436,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const model=T.get(id);
     if (!model) return;
     if(draft?.id!==id){
-      if(draft)wizardDrafts.set(draft.id,draft);
-      draft=wizardDrafts.get(id)||newEditorRecord(model,units);
+      if(draft)wizardDrafts.set(canonicalWizardId(draft.id),draft);
+      draft=wizardDrafts.get(canonicalWizardId(id))||newEditorRecord(model,units);
     }
-    const spaces=spacesFor(model);
+    const spaces=spacesFor(template(draft));
     if (spaces.length && spaces.some(s=>String(s.value)===String(location))) draft.values.space=location;
   }
   function driverIssues(state) {

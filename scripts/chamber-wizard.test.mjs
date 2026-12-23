@@ -66,3 +66,23 @@ test("chamber topology follows custom tap and stub stations instead of stock num
   assert.ok(stub.edges.some(e=>e.from==="s8"&&e.to==="stub"));
   assert.ok(stub.nodes.some(n=>n.label==="S8 · mouth"));
 });
+
+test("compound and loaded topology diagrams preserve actual draft segment counts and connections",()=>{
+  const segments=n=>Array.from({length:n},()=>({a:100,b:150,l:20,profile:"Con"}));
+  const compound={id:"ch2",values:{front_entry_station:4,rear_entry_station:1,Vtc:1000,Atc:100},sections:{front:segments(6),rear:segments(3)}};
+  const result=getTopologyDiagram({id:compound.id},compound);
+  assert.match(result.description,/Front horn: 6 segments, entry S4/);
+  assert.match(result.description,/Rear horn: 3 segments, entry S1/);
+  assert.ok(result.nodes.some(n=>n.id==="fin"&&n.label.includes("S4")));
+  assert.ok(result.edges.some(e=>e.from==="fin"&&e.to==="fdead"&&e.label==="3 closed segments"));
+  assert.ok(result.edges.some(e=>e.from==="throat-chamber"&&e.to==="fin"));
+  const moved=getTopologyDiagram({id:"ch2"},{...compound,values:{...compound.values,front_entry_station:2}});
+  assert.ok(moved.nodes.some(n=>n.id==="fin"&&n.label.includes("S2")));
+  for(const n of [1,2,7]){
+    const front=getTopologyDiagram({id:"front-loaded"},{values:{rear_kind:"none"},sections:{main:segments(n)}});
+    assert.ok(front.nodes.some(node=>node.id==="mouth"&&node.label.includes("S"+(n+1))));
+    assert.equal(front.edges.filter(e=>e.kind==="duct").length,n===1?1:2);
+  }
+  const stub=getTopologyDiagram({id:"sh1"},{values:{stub_station:2},sections:{main:segments(3),stub:segments(4)}});
+  assert.ok(stub.edges.some(e=>e.to==="stub"&&e.label==="4 stub segments"));
+});
