@@ -666,15 +666,6 @@ function download(result) {
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   return name;
 }
-function openHelp(kind) {
-  const box=$('web-help');
-  const title=box.querySelector('h2'), body=box.querySelector('p');
-  title.textContent=kind==='shortcuts'?'Keyboard and mouse':'About Hornresp Preview';
-  body.textContent=kind==='shortcuts'?
-    'Tab moves between controls. Arrow keys move through menus or change the focused slider. Press Escape to close a menu. Hover and scroll to change a dropdown, slider, or number field. Hold Shift for finer numeric steps.':
-    'The Python solver runs in this browser. Records, driver presets and appearance are local to this browser. Save As downloads an extended JSON record. Export supports compatible stock Hornresp records and legacy AkAbak 2.1 scripts, not AKABAK 3 projects.';
-  box.showModal();
-}
 async function browserRun(action,payload={}) {
   if(action==='signal'){
     ensureCurrent();
@@ -695,7 +686,8 @@ async function browserRun(action,payload={}) {
   if(action==='set-theme'||action==='toggle-theme'){
     return setTheme(payload.theme || (document.documentElement.dataset.theme==='dark'?'light':'dark'));
   }
-  if(action==='about'||action==='shortcuts'){openHelp(action);return;}
+  if(action==='shortcuts'){shortcutSettings.open();return;}
+  if(action==='about'){$('web-credits').showModal();return;}
   if(action==='new-record') return startNewRecord();
   if(importActions.has(action))return openImportPicker(action);
   if(action==='collect-project'||action==='save-project'){
@@ -795,6 +787,8 @@ document.addEventListener('visibilitychange',checkForUpdate);
 addEventListener('pagehide',()=>{if(recordTabUI){checkpointTab();persistRecords();}});
 setInterval(checkForUpdate,30000);
 enableDesktopWheel();
+const {createShortcutSettings}=await import(moduleUrl('web-shortcuts.js'));
+const shortcutSettings=createShortcutSettings(document);
 const themeSettings=createThemeSettings({getTheme:()=>document.documentElement.dataset.theme,setStatus:status});
 setTheme(getLocal(themeKey));
 requestAnimationFrame(()=>themeSettings.resume());
@@ -857,7 +851,7 @@ async function initialize() {
       downloadDriver:data=>status('Downloaded '+download(data)+'.'),
       setStatus:status,onAvailability:()=>syncMenu()
     });
-    webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status});
+    webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status,shortcuts:shortcutSettings});
     const initial=catalog.templates.find(t=>t.id===catalog.defaultId)
       || catalog.templates.find(t=>t.taps) || catalog.templates[0];
     const starter=cleanState(ui.newEditorRecord(initial));
