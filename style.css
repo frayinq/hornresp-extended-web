@@ -503,3 +503,28 @@ html[data-theme] select.hr-desktop-library-list{appearance:none;background-image
 
 /* Live graph/label changes must not move a control being edited. */
 .editor-pane,.editor-step,.editor-geometry-scroll{overflow-anchor:none}
+
+/* Fray compact topology wizard: structural choices and a smaller live preview. */
+.editor-compact-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:.85rem;align-items:start}
+.editor-compact-controls{display:grid;gap:.6rem;min-width:0}
+.editor-compact-layout>.editor-preview-section{position:sticky;top:0;margin-top:0;min-width:0}
+.editor-compact-structure,.editor-compact-advanced{min-width:0;border:1px solid var(--line);border-radius:.3rem;padding:.5rem;display:block}
+.editor-compact-structure>.editor-path{padding:.25rem .35rem;margin:.2rem 0}
+.editor-compact-structure .editor-choice-set{margin:.35rem 0;padding:.25rem}
+.editor-compact-structure .editor-choice-grid{display:flex;flex-wrap:wrap;gap:.3rem}
+.editor-compact-structure .editor-choice-card{flex:1 1 6rem;padding:.3rem}
+.editor-compact-profile-buttons{display:flex;gap:.25rem;flex-wrap:wrap;align-items:center;margin:.4rem 0}
+.editor-compact-profile-buttons strong{flex-basis:100%;font-size:.8rem}
+.editor-compact-profile-buttons button[aria-pressed=true]{background:var(--hr-theme-plot-button-on,var(--panel));border-color:var(--accent)}
+.editor-compact-per-segment{padding:.3rem 0}
+.editor-compact-layout .editor-topology-diagrams[data-count="2"]{grid-template-columns:1fr}
+.editor-compact-layout .editor-topology-diagram-pane{min-height:0}
+.editor-compact-layout .hr-cabinet-svg{max-height:11rem}
+.editor-compact-layout .hr-topology-svg{max-height:11rem}
+.editor-live-path-summary{display:grid;gap:.3rem;margin-top:.4rem;border-top:1px solid var(--line);padding-top:.4rem}
+.editor-live-path-row{display:grid;gap:.15rem;font-size:.75rem}
+.editor-live-profile-strip{display:flex;flex-wrap:wrap;gap:.15rem}
+.editor-live-profile{display:inline-flex;align-items:center;gap:.2rem;padding:.08rem .24rem;border:1px solid var(--line);background:var(--panel);border-radius:.15rem}
+@media(max-width:760px){.editor-compact-layout{grid-template-columns:1fr}.editor-compact-layout>.editor-preview-section{position:static;grid-row:1}}
+
+.editor-live-profile svg{width:1.8rem;height:1rem;flex:none;color:var(--muted)}
