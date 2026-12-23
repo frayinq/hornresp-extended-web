@@ -74,6 +74,47 @@ const standardSpace = [
   { value: 1, label: "Quarter space (π)" }, { value: 2, label: "Half space (2π)" },
   { value: 4, label: "Free field (4π)" }
 ];
+const placementDetails={
+  0:"An ideal horn continuing without a finite mouth.",
+  0.5:"Three boundaries meet, like a floor and two walls.",
+  1:"Two boundaries meet, like a floor and one wall.",
+  2:"One boundary, such as the floor.",
+  4:"No nearby room boundaries."
+};
+// Presentation order only. The available-template list still owns the current
+// draft, placement filtering and the existing first-supported fallback.
+const enclosureGroups={
+  horn:[
+    ["Front-loaded, rear-loaded and tapped horns",["front-loaded","rear-loaded","th","th1"]],
+    ["Offset-driver horns",["od","od1","od2"]],
+    ["Stubbed horns",["sh1","sh2","sh3","sh4"]],
+    ["Compound horns",["ch","ch1","ch2","ch3"]],
+    ["Paraflex horns",["ph1","ph2","ph3","ph4"]]
+  ],
+  direct:[
+    ["Sealed, ported and passive radiator boxes",["sealed","bass-reflex","passive-radiator"]],
+    ["4th-order bandpass",["bp4"]],
+    ["6th-order bandpass",["bp6s","bp6p"]],
+    ["8th-order bandpass",["bp8s","bp8p"]],
+    ["Other bandpass layouts",["bpa","bpb","bpc"]],
+    ["Multi-chamber vented boxes",["dbr","abc"]],
+    ["Open drivers, baffles and frames",["unbaffled","infinite_baffle","flat_baffle","h_frame","u_frame"]]
+  ]
+};
+export function wizardEnclosureOptions(templates,family){
+  const remaining=new Map(templates.map(t=>[t.id,t]));
+  const options=[];
+  for(const [group,ids] of (Object.hasOwn(enclosureGroups,family)?enclosureGroups[family]:[])){
+    for(const id of ids){
+      const t=remaining.get(id);
+      if(!t) continue;
+      options.push({value:id,label:t.label,group});
+      remaining.delete(id);
+    }
+  }
+  for(const t of remaining.values())options.push({value:t.id,label:t.label,group:"Other layouts"});
+  return options;
+}
 const profileNames = {
   Con: "Conical (Con)", Cyl: "Cylindrical (Cyl)", Exp: "Exponential (Exp)", Par: "Parabolic (Par)",
   Bes: "Bessel (Bes)", Hyp: "Hyperbolic (Hyp)", Lec: "Le Cléac’h (Lec)",
@@ -170,9 +211,19 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const s = el("select","editor-select");
     field.assign(s);
     const options = choices(items);
-    for (let i=0; i<options.length; i++) {
-      const o = el("option",null,options[i].label ?? String(options[i].value));
-      o.value = String(i); s.append(o);
+    const groups = new Map();
+    for (const [i,item] of options.entries()) {
+      const o = el("option",null,item.label ?? String(item.value));
+      o.value = String(i);
+      let destination=s;
+      if(item.group){
+        if(!groups.has(item.group)){
+          const group=el("optgroup");group.label=item.group;
+          s.append(group);groups.set(item.group,group);
+        }
+        destination=groups.get(item.group);
+      }
+      destination.append(o);
     }
     const currentIndex = options.findIndex((item)=>item.value === current || String(item.value) === String(current));
     if (currentIndex >= 0) s.value = String(currentIndex);
@@ -183,6 +234,44 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     if (!options.length) s.disabled = true;
     s.addEventListener("change",()=> { const x = options[Number(s.value)]; if (x) choose(x.value); });
     field.row.append(s); field.end(); return s;
+  }
+  function radioField(parent,label,items,current,tip,choose,{focusKey="",details={}}={}) {
+    const group=el("fieldset","editor-choice-set");
+    const name=prefix+"-choice-"+(++serial);
+    group.append(el("legend",null,label));
+    if(tip){
+      const hint=el("p","editor-choice-hint",tip);
+      hint.id=name+"-hint";
+      group.setAttribute("aria-describedby",hint.id);
+      group.append(hint);
+    }
+    const grid=el("div","editor-choice-grid");
+    group.append(grid);
+    for(const [i,item] of choices(items).entries()){
+      const card=el("label","editor-choice-card");
+      const input=el("input","editor-choice-radio");
+      input.type="radio";input.name=name;input.value=String(item.value);
+      input.checked=Object.is(item.value,current)||String(item.value)===String(current);
+      if(focusKey){
+        input.dataset.settingFocus=focusKey+"-"+i;
+        input.dataset.wizardFocus=focusKey+"-"+i;
+      }
+      input.addEventListener("change",()=>{if(input.checked)choose(item.value);});
+      const caption=el("span","editor-choice-caption");
+      const title=el("span","editor-choice-title",item.label??String(item.value));
+      title.id=name+"-title-"+i;
+      input.setAttribute("aria-labelledby",title.id);
+      caption.append(title);
+      if(Object.hasOwn(details,item.value)){
+        const detail=el("span","editor-choice-detail",details[item.value]);
+        detail.id=name+"-detail-"+i;
+        input.setAttribute("aria-describedby",detail.id);
+        caption.append(detail);
+      }
+      card.append(input,caption);grid.append(card);
+    }
+    parent.append(group);
+    return group;
   }
   function numeric(parent, p, value, commit, useRange) {
     const [factor, displayUnit] = editorUnits(p.unit,units);
@@ -328,7 +417,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const commit = (v) => { if (Object.is(state.values[p.key],v)) return; state.values[p.key]=v; changedField(p.key); };
     const val = state.values[p.key];
     if (p.choices) {
-      selectField(parent,p.label,p.choices,val,p.tip || ("Choose " + p.label + "."),commit); return;
+      const tip=p.tip || ("Choose " + p.label + ".");
+      if(state===draft && p.choices.length>=2 && p.choices.length<=5)
+        radioField(parent,p.label,p.choices,val,tip,commit,{focusKey:p.key});
+      else selectField(parent,p.label,p.choices,val,tip,commit);
+      return;
     }
     if (["boolean","bool","checkbox"].includes(p.type)) {
       const f = tipControl(parent,p.label,p.tip||("Enable or disable " + p.label + "."));
@@ -685,7 +778,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           input.dataset.settingFocus=k+"-"+i;
       }
       const choices=[{value:false,label:"None · direct to tap"},{value:true,label:"Use chamber"}];
-      selectField(host,"Throat chamber",choices,throat,
+      function chamberChoice(label,value,tip,change,key){
+        if(record===draft)radioField(host,label,choices,value,tip,change,{focusKey:key});
+        else selectField(host,label,choices,value,tip,change).dataset.settingFocus=key;
+      }
+      chamberChoice("Throat chamber",throat,
         "Add a chamber between the front of the driver and the first tap.",enabled=>changedChamber(()=>{
           if(enabled) {
             const saved=lastThroat.get(record);
@@ -695,16 +792,16 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             lastThroat.set(record,[v.Vtc,v.Atc]);
             v.Vtc=v.Atc=0;
           }
-        })).dataset.settingFocus="throat";
+        }),"throat");
       if(throat) ["Vtc","Atc","Ap1","Lp"].forEach(numberRow);
-      selectField(host,"Rear chamber",choices,rear,
+      chamberChoice("Rear chamber",rear,
         "Add a chamber between the rear of the driver and the second tap.",enabled=>changedChamber(()=>{
           v.rear_kind=enabled?"closed":"none";
           if(enabled) {
             if(!(v.Vrc>0)) v.Vrc=seed("Vrc") || 10;
             if(!(v.Lrc>0)) v.Lrc=seed("Lrc") || 15;
           }
-        })).dataset.settingFocus="rear";
+        }),"rear");
       if(rear) ["Vrc","Lrc","Ap","Lpt"].forEach(numberRow);
     }
     render();
@@ -782,8 +879,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const pairTip="Choose how the two drivers within an isobaric pair are wired. “Same as mount wiring” follows the wiring selected between mounts.";
     const stations=(lo,hi)=>Array.from({length:Math.max(0,hi-lo+1)},(_,i)=>({value:lo+i,label:"S"+(lo+i)}));
 
+    const shortChoice=state===draft ? radioField : selectField;
     function linkedControl(node,key,brief=false) {
-      node.dataset.editorArrangementFocus=key;
+      if(node.matches("fieldset")){
+        for(const [i,input] of [...node.querySelectorAll("input")].entries())input.dataset.editorArrangementFocus=key+"-"+i;
+      } else node.dataset.editorArrangementFocus=key;
       if(brief) node.parentElement.firstElementChild.classList.add("editor-table-label");
       return node;
     }
@@ -833,17 +933,17 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           }
           commit();
         },false);
-      const wiring=linkedControl(selectField(setup,"Wiring between mounts",wiringOptions,config.wiring,
+      const wiring=linkedControl(shortChoice(setup,"Wiring between mounts",wiringOptions,config.wiring,
         "Choose how separate mounts connect at the amplifier. Pairs set to “Same as mount wiring” also use this choice internally. This setting has no effect on a lone single driver or a lone pair with explicit pair wiring.",
         value=>{config.wiring=value;commit();}),"wiring");
       wiring.disabled=!!state.signal?.independent || rows.length===1 && (rows[0].mount==="single" || Boolean(rows[0].coilWiring));
       if(state.signal?.independent) setup.append(el("p","editor-muted","Signal is using one amplifier channel per mount. Shared wiring is bypassed."));
 
       if(!tapped) {
-        linkedControl(selectField(setup,"Mounting type",mounts,rows[0].mount,
+        linkedControl(shortChoice(setup,"Mounting type",mounts,rows[0].mount,
           "This topology places all mounts at the same location. Use single drivers throughout or ideal isobaric pairs throughout.",
           value=>{for(const row of rows) setMount(row,value);commit();}),"mount-common");
-        if(rows[0].mount==="isobaric") linkedControl(selectField(setup,"Pair wiring",pairOptions,rows[0].coilWiring||"",pairTip,
+        if(rows[0].mount==="isobaric") linkedControl(shortChoice(setup,"Pair wiring",pairOptions,rows[0].coilWiring||"",pairTip,
           value=>{for(const row of rows) setPairWiring(row,value);commit();}),"pair-common");
         controls.append(el("p","editor-muted","All mounts in this topology share the existing driver location."));
         return restore();
@@ -851,7 +951,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
 
       const canShare=canShareMountChambers(config);
       const chamberOptions=[{value:"separate",label:"Separate at each mount"},{value:"shared",label:"Chambers shared across mounts"}];
-      const chamberSelect=linkedControl(selectField(setup,"Mount chambers",chamberOptions,config.sharedChambers ? "shared" : "separate",
+      const chamberSelect=linkedControl(shortChoice(setup,"Mount chambers",chamberOptions,config.sharedChambers ? "shared" : "separate",
         "Share one set of chambers across mounts only when their tap stations, mounting types and effective pair wiring match. Otherwise each mount uses its own set.",
         value=>{
           if(value==="shared" && canShare) config.sharedChambers=true;
@@ -1033,6 +1133,8 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   }
   function renderWizard(focus=false) {
     const box=wizard, model=template(draft);
+    const lastFocus=!focus&&box.contains(document.activeElement) ? document.activeElement.dataset.wizardFocus : "";
+    const lastScroll=focus ? 0 : (box.querySelector(".editor-step")?.scrollTop ?? 0);
     const direct=family==="direct";
     // Direct radiator templates already have editable chamber/port defaults.
     const route=direct ? [0,1,2,5,6] : stages.map((_,i)=>i);
@@ -1051,13 +1153,16 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const map=new Map();
       for (const t of T.values()) for (const space of spacesFor(t)) map.set(Number(space.value),space);
       const real=map.size ? standardSpace.filter(x=>map.has(x.value)).map(x=>map.get(x.value)) : standardSpace;
-      selectField(content,"Radiation space (Ang)",real,location,
-        "Approximate the placement of the enclosure relative to room boundaries. Ang is expressed in multiples of π.",
-        (v)=>{location=v;});
+      radioField(content,"Radiation space (Ang)",real,location,
+        "Choose the placement of the enclosure relative to room boundaries. Ang is expressed in multiples of π.",
+        (v)=>{location=v;},{details:placementDetails});
     } else if (step===1) {
       const f = [...new Set([...T.values()].map(t=>t.family).filter(Boolean))];
-      selectField(content,"System type",f.map(v=>({value:v,label:v==="horn" ? "Horn" : v==="direct" ? "Direct radiator" : v})),family,
-        "A horn uses acoustic paths; a direct radiator may be on a baffle or use a box without a horn.",v=>{family=v;});
+      radioField(content,"System type",f.map(v=>({value:v,label:v==="horn" ? "Horn" : v==="direct" ? "Direct radiator" : v})),family,
+        "Choose how the driver couples to the air.",v=>{family=v;},{details:{
+          horn:"The driver feeds a horn or another flared acoustic path.",
+          direct:"The driver uses a box, baffle or open frame without a horn."
+        }});
     } else if (step===2) {
       const available=validTemplates();
       if (available.length && !available.some(t=>t.id===draft.id)) pickDraft(available[0].id);
@@ -1114,7 +1219,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             id=>{compareId=id;renderDiagrams();});
           renderDiagrams();
         }
-        selectField(content,"Enclosure topology",available.map(t=>({value:t.id,label:t.label})),draft.id,
+        selectField(content,"Enclosure topology",wizardEnclosureOptions(available,family),draft.id,
           "Select an enclosure. Use the cabinet preview for its physical layout or the system topology for its acoustic connections.",
           id=>{pickDraft(id);updateComparison();});
         content.append(comparison,previewArea,
@@ -1187,6 +1292,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     if (review && driverIssues(draft).length) advance.disabled=true;
     box.append(nav);
     if (focus) h.focus();
+    else {
+      content.scrollTop=lastScroll;
+      if(lastFocus)[...content.querySelectorAll("[data-wizard-focus]")]
+        .find(input=>input.dataset.wizardFocus===lastFocus)?.focus({preventScroll:true});
+    }
   }
   function closeWizard() {
     dismissTooltip();
