@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { wizardEnclosureOptions, compoundWizardRoute, wizardOutputId, wizardCommonProfiles, wizardCurrentProfile, wizardSetProfile, wizardSetAllProfiles, wizardSetChamber } from "../editor.js";
+import { wizardEnclosureOptions, compoundWizardRoute, wizardOutputId, wizardCommonProfiles, wizardCurrentProfile, wizardSetProfile, wizardSetAllProfiles, wizardSetChamber, wizardRearOptions } from "../editor.js";
 
 const model=id=>Object.freeze({id,label:id.toUpperCase()});
 const input=(...ids)=>Object.freeze(ids.map(model));
@@ -62,7 +62,7 @@ test("bulk horn profile selects every supported path without changing geometry o
  const model={sections:[{group:"front",profiles:["Con","Cyl","Exp","Hyp"],paramProfiles:{Hyp:{value:.5}}},{group:"rear",profiles:["Con","Cyl","Exp"]}]};
  const state={sections:{front:[{a:100,b:200,l:20,profile:"Con"},{a:200,b:300,l:30,profile:"Exp"}],rear:[{a:75,b:100,l:10,profile:"Con"}]},taps:[2,3],values:{rear_kind:"closed",Vrc:10}};
  const dimensions=JSON.stringify(Object.values(state.sections).map(rows=>rows.map(({a,b,l})=>[a,b,l])));
- assert.deepEqual(wizardCommonProfiles(model,state),["Con","Exp"]);
+ assert.deepEqual(wizardCommonProfiles(model,state),["Con","Cyl","Exp"]);
  assert.equal(wizardCurrentProfile(model,state),"mixed");
  assert.equal(wizardSetAllProfiles(model,state,"Hyp"),false);
  assert.equal(wizardSetAllProfiles(model,state,"Exp"),true);
@@ -92,4 +92,10 @@ test("compact chamber choices seed valid dimensions, preserve them when disabled
  assert.ok(wizardSetChamber(model,state,"rear","vented","metric",memory));
  assert.equal(state.values.rear_kind,"vented");assert.ok(state.values.Ap>0&&state.values.Lpt>0);
  assert.equal(wizardSetChamber({params:[{key:"rear_kind",choices:["none","closed"]}]},state,"rear","vented"),false);
+});
+
+test("front loaded creates a chamber-loaded rear face; rear loaded uses its separate model",()=>{
+ const options=["none","closed","lined","vented"];const params=[{key:"rear_kind",choices:options}];
+ assert.deepEqual(wizardRearOptions({id:"front-loaded",params}).map(o=>o.value),["closed","lined","vented"]);
+ assert.deepEqual(wizardRearOptions({id:"od",params}).map(o=>o.value),options);
 });

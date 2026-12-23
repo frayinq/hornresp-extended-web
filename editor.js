@@ -209,8 +209,14 @@ export function newEditorRecord(template, system="metric") {
         row[key]=roundStartingDimension(row[key],unit,system,.0001,1e7);
     }
   }
-  if (template.mode==="tapped")
-    Object.assign(record.values,{Vtc:0,Atc:0,rear_kind:"none",Vrc:0,Lrc:0,Ap1:0,Lp:0,Ap:0,Lpt:0});
+  // Fresh designs use a direct horn throat; a chamber can be added explicitly.
+  // Keep stock imports and previously saved records unchanged.
+  if(template.family==="horn"){
+    for(const key of ["Vtc","Atc","Ap1","Lp"])if(Object.hasOwn(record.values,key))record.values[key]=0;
+    if(["serial","offset","stubbed"].includes(template.mode)&&Object.hasOwn(record.values,"rear_kind"))record.values.rear_kind="closed";
+    if(["tapped","compound"].includes(template.mode)&&Object.hasOwn(record.values,"rear_kind"))record.values.rear_kind="none";
+  }
+  if(template.mode==="tapped")Object.assign(record.values,{Vtc:0,Atc:0,rear_kind:"none",Vrc:0,Lrc:0,Ap1:0,Lp:0,Ap:0,Lpt:0});
   return record;
 }
 function groupFor(p) {
@@ -228,6 +234,10 @@ export function chamberSide(p,model){
   return "other";
 }
 export function wizardRoute(){return [0,1,2,8];}
+export function wizardRearOptions(model){
+  const options=choices((model.params||[]).find(p=>p.key==="rear_kind")?.choices);
+  return model.id==="front-loaded"?options.filter(o=>o.value!=="none"):options;
+}
 export function wizardSetChamber(model,state,side,next,units="metric",memory={}){
   const v=state.values,params=model.params||[];
   const spec=key=>params.find(p=>p.key===key);
@@ -241,7 +251,7 @@ export function wizardSetChamber(model,state,side,next,units="metric",memory={})
     if(next)restore(["Vtc","Atc"]);else{remember(["Vtc","Atc"]);v.Vtc=v.Atc=0;}
     return true;
   }
-  if(side==="rear"&&choices(spec("rear_kind")?.choices).some(o=>o.value===next)){
+  if(side==="rear"&&wizardRearOptions(model).some(o=>o.value===next)){
     if(next==="none")remember(["Vrc","Lrc","Ap","Lpt"]);
     else{restore(["Vrc","Lrc"]);if(next==="vented")restore(["Ap","Lpt"]);}
     v.rear_kind=next;return true;
@@ -253,7 +263,7 @@ export function wizardSetChamber(model,state,side,next,units="metric",memory={})
 export function wizardCommonProfiles(model,state){
   const paths=(model.sections||[]).filter(p=>state.sections[p.group]?.length);
   if(!paths.length)return [];
-  return choices(paths[0].profiles).map(p=>p.value).filter(v=>v!=="Cyl"&&paths.every(p=>choices(p.profiles).some(c=>c.value===v)));
+  return choices(paths[0].profiles).map(p=>p.value).filter(v=>paths.every(p=>choices(p.profiles).some(c=>c.value===v)));
 }
 export function wizardCurrentProfile(model,state){
   const profiles=new Set((model.sections||[]).flatMap(p=>(state.sections[p.group]||[]).map(row=>row.profile)));
@@ -332,7 +342,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   const impedanceMinimums=new WeakMap();
   let updateActivePower=()=>{};
   const wizardDrafts=new Map();
-  let draft = null, family = "horn", location = 2, step = 0, opener = null, compareId = "", previewView = "cabinet";
+  let draft = null, family = "horn", location = 2, step = 0, opener = null, previewView = "cabinet";
   const stages = wizardStages;
 
   const template = (state) => T.get(state.id);
@@ -1433,6 +1443,9 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const params=model.params||[];
       if(model.sections?.length){
         const section=el("fieldset","editor-compact-structure");section.append(el("legend",null,"Horn paths and connections"));host.append(section);
+        if(model.mode==="offset")section.append(el("p","editor-muted","The driver enters an internal station; the upstream horn leg ends closed. A normal loaded horn feeds the throat instead."));
+        if(model.id==="front-loaded")section.append(el("p","editor-muted","The front diaphragm face feeds the horn; the rear face is chamber-loaded."));
+        if(model.id==="rear-loaded")section.append(el("p","editor-muted","The rear diaphragm face feeds the horn; the front face radiates directly into air."));
         geometry(section,draft,refreshPreview,redraw,{structuralOnly:true});
       }
       const chambers=el("fieldset","editor-compact-structure");chambers.append(el("legend",null,"Chambers"));
@@ -1443,35 +1456,29 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       }
       const rear=params.find(p=>p.key==="rear_kind");
       if(rear){
-        const options=choices(rear.choices);
-        radioField(chambers,"Rear chamber",options,v.rear_kind,"",next=>{
+        const options=wizardRearOptions(model);
+        radioField(chambers,"Rear chamber",options,v.rear_kind,model.id==="front-loaded"?"The rear face must be enclosed in this layout. Use Rear-loaded horn for direct radiation from the opposite face.":"",next=>{
           wizardSetChamber(model,draft,"rear",next,units,mem);redraw();
         },{focusKey:"rear"});
       }
       if(chambers.children.length>1)host.append(chambers);
       if(model.sections?.length){
-        const advanced=el("details","editor-compact-advanced");advanced.open=advancedOpen;
-        advanced.append(el("summary",null,"Advanced · flare profiles"));host.append(advanced);
-        advanced.addEventListener("toggle",()=>{advancedOpen=advanced.open;});
-        const common=wizardCommonProfiles(model,draft);
-        const current=wizardCurrentProfile(model,draft);
-        const whole=el("div","editor-compact-profile-buttons");advanced.append(whole);
-        whole.append(el("strong",null,"All horn segments"));
-        // Conical and exponential are immediate one-click bulk operations.
-        for(const value of common){
-          const btn=el("button",null,profileNames[value]||value);btn.type="button";
-          btn.setAttribute("aria-pressed",String(value===current));whole.append(btn);
-          btn.addEventListener("click",()=>{wizardSetAllProfiles(model,draft,value);advancedOpen=true;redraw();});
-        }
-        const detailed=el("details","editor-compact-per-segment");detailed.open=host.dataset.individualProfiles==="true";
-        detailed.append(el("summary",null,"Individual segment profiles"));advanced.append(detailed);
-        detailed.addEventListener("toggle",()=>{host.dataset.individualProfiles=String(detailed.open);});
+        const common=wizardCommonProfiles(model,draft),current=wizardCurrentProfile(model,draft);
+        const whole=el("fieldset","editor-compact-structure");whole.append(el("legend",null,"Horn flare"));host.append(whole);
+        const overall=[{value:"mixed",label:"Mixed / individual"},...common.map(value=>({value,label:profileNames[value]||value}))];
+        selectField(whole,"All segments",overall,common.includes(current)?current:"mixed","Applies the selected profile to every path. Cylindrical sections use equal start and end areas.",value=>{
+          if(value==="mixed"){advancedOpen=true;redraw();return;}
+          wizardSetAllProfiles(model,draft,value);redraw();
+        }).dataset.editorGeometryFocus="profile/all";
+        const detailed=el("details","editor-compact-advanced");detailed.open=advancedOpen;
+        detailed.append(el("summary",null,"Advanced · individual segment profiles"));whole.append(detailed);
+        detailed.addEventListener("toggle",()=>{advancedOpen=detailed.open;});
         for(const path of model.sections){
           const rows=draft.sections[path.group]||[];if(!rows.length)continue;
           const box=el("fieldset","editor-path");box.append(el("legend",null,path.label||path.group));detailed.append(box);
           const options=choices(path.profiles).map(p=>({...p,label:profileNames[p.value]||p.label}));
           for(const [i,row] of rows.entries())selectField(box,"Segment "+(i+1),options,row.profile,"",value=>{
-            wizardSetProfile(path,rows,i,value);advancedOpen=true;host.dataset.individualProfiles="true";redraw();
+            wizardSetProfile(path,rows,i,value);advancedOpen=true;redraw();
           }).dataset.editorGeometryFocus="profile/"+path.group+"/"+i;
         }
       }
@@ -1542,7 +1549,6 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const available=validTemplates();
       if (available.length && !available.some(t=>t.id===draft.id)) pickDraft(available[0].id);
       if (available.length) {
-        const comparison=el("div","editor-topology-compare-control");
         const previewArea=el("section","editor-preview-section");
         const previewHeader=el("header","editor-preview-header");
         const previewTitle=el("h3","editor-topology-diagram-title");
@@ -1565,36 +1571,13 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           previewTitle.textContent=wizardLabel(T.get(draft.id));
           for(const [view,button] of previewButtons)button.setAttribute("aria-pressed",String(previewView===view));
           diagrams.replaceChildren();
-          const ids=compareId ? [draft.id,compareId] : [draft.id];
-          diagrams.dataset.count=String(ids.length);
-          for (const [i,id] of ids.entries()) {
-            const selected=T.get(id);
-            const state=i===0?draft:newEditorRecord(selected,units);
-            const data=getTopologyDiagram(selected,state), label=wizardLabel(selected);
-            const pane=el("section","editor-topology-diagram-pane");
-            pane.setAttribute("aria-label",(i ? "Comparison: " : "Selected: ")+label);
-            if(i) pane.append(el("h4","editor-topology-diagram-title",label));
-            const visual=previewView==="cabinet" ? renderCabinetPreview({...selected,label},state) :
-              data ? renderTopologyDiagram(data) : null;
-            if(visual) pane.append(visual);
-            else pane.append(el("p","editor-topology-note",previewView==="cabinet" ?
-              "No cabinet illustration is available for this layout. System topology may still be available." :
-              topologyNotes[id]||"No reference diagram is available for this layout."));
-            appendWizardPathSummary(pane,selected,state);diagrams.append(pane);
-          }
-        }
-        function updateComparison() {
-          dismissTooltip();
-          comparison.replaceChildren();
-          const selected=T.get(draft.id);
-          const category=wizardFamilyFor(draft.id);
-          const related=available.filter(t=>t.id!==draft.id && !category?.ids.includes(t.id) && t.mode===selected.mode && getTopologyDiagram(t));
-          if(!related.some(t=>t.id===compareId)) compareId="";
-          if(related.length) selectField(comparison,"Compare with",
-            [{value:"",label:"No comparison"},...related.map(t=>({value:t.id,label:wizardLabel(t)}))],compareId,
-            "Show a related layout alongside the selected one. This does not change the record.",
-            id=>{compareId=id;renderDiagrams();});
-          renderDiagrams();
+          diagrams.dataset.count="1";
+          const selected=template(draft),data=getTopologyDiagram(selected,draft),label=wizardLabel(selected);
+          const pane=el("section","editor-topology-diagram-pane");
+          pane.setAttribute("aria-label","Selected: "+label);
+          const visual=previewView==="cabinet" ? renderCabinetPreview({...selected,label},draft) : data ? renderTopologyDiagram(data) : null;
+          if(visual)pane.append(visual);else pane.append(el("p","editor-topology-note",topologyNotes[selected.id]||"No preview is available for this layout."));
+          appendWizardPathSummary(pane,selected,draft);diagrams.append(pane);
         }
         const options=wizardEnclosureOptions(available,family);
         const choice=options.find(o=>o.value===draft.id||o.variants?.includes(draft.id));
@@ -1609,8 +1592,8 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           });
         const layout=el("div","editor-compact-layout");
         const structure=el("div","editor-compact-controls");
-        layout.append(structure,previewArea);content.append(comparison,layout);
-        updateComparison();renderWizardStructure(structure,renderDiagrams);
+        layout.append(structure,previewArea);content.append(layout);
+        renderWizardStructure(structure,renderDiagrams);
       }
       if (!available.length) content.append(el("p","editor-note","No supported topology matches that placement and system type. Go back to change a choice."));
     } else {
@@ -1686,7 +1669,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   function newRecord() {
     opener=document.activeElement;wizardDrafts.clear();
     draft=newEditorRecord(T.get(canonicalWizardId(active.id))||template(active),units); family=template(active).family;
-    location=active.values.space ?? 2; step=0; compareId=""; previewView="cabinet";
+    location=active.values.space ?? 2; step=0; previewView="cabinet";
     wizard.hidden=false;
     if (dialog?.showModal && !dialog.open) dialog.showModal();
     renderWizard(true);
