@@ -38,13 +38,23 @@ export function sliderPosition(clientX,left,width){
   return clamp(2*(clientX-left)/Math.max(1,width)-1,-1,1);
 }
 
-// Continue a single drag at the track edge. The dwell avoids changing a quick
-// click at an endpoint; an elapsed-time baseline avoids rounding drift.
-export function heldEdgeValue(base,direction,elapsedMs,{min=-Infinity,max=Infinity,integer=false}={}){
-  const elapsed=Math.max(0,elapsedMs-250);
-  if(!Number.isFinite(base)||!Number.isFinite(elapsed)||!direction||elapsed===0)return base;
-  const next=base*3**(Math.sign(direction)*elapsed/1500);
-  if(!Number.isFinite(next))return Number.isFinite(max)&&next>0?max:Number.isFinite(min)&&next<0?min:base;
-  const value=integer?Math.round(next):Number(next.toPrecision(12));
-  return clamp(value,min,max);
+// While held, add a clean delta without snapping the current value to a grid.
+// Use familiar 1/2/5 magnitude bands to keep the rate readable as it accelerates.
+export function heldEdgeIncrement(value,{integer=false,zeroStep=1}={}){
+  const magnitude=Math.abs(value)||Math.abs(zeroStep)||1;
+  const desired=Math.max(1e-12,magnitude*.05);
+  const power=10**Math.floor(Math.log10(desired)+1e-12);
+  const fraction=desired/power;
+  const delta=(fraction>=5?5:fraction>=2?2:1)*power;
+  return integer?Math.max(1,Math.round(delta)):delta;
+}
+export function heldEdgeTick(value,direction,{min=-Infinity,max=Infinity,integer=false,zeroStep=1}={}){
+  if(!Number.isFinite(value)||!direction||value===0)return value;
+  const delta=heldEdgeIncrement(value,{integer,zeroStep});
+  // The original relative gesture scales magnitude. Do not cross zero on a
+  // shrinking hold unless zero is the actual allowed limit.
+  const magnitude=Math.max(0,Math.abs(value)+Math.sign(direction)*delta);
+  const proposed=Math.sign(value)*magnitude;
+  if(!Number.isFinite(proposed))return value;
+  return clamp(Number((integer?Math.round(proposed):proposed).toPrecision(14)),min,max);
 }
