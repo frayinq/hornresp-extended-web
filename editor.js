@@ -486,7 +486,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       min != null && ("Minimum " + fmt(f(min),6)),
       max != null && ("Maximum " + fmt(f(max),6))
     ].filter(Boolean).join("; ");
-    const tip = [p.tip || ("Adjust " + p.label + "."), unit && ("Display unit: " + unit + "."), bounds && (bounds + "."),useRange && "Relative slider: left divides by three, right triples. Hold at either edge to continue scaling without releasing. Hold Shift for fine adjustment."].filter(Boolean).join(" ");
+    const tip = [p.tip || ("Adjust " + p.label + "."), unit && ("Display unit: " + unit + "."), bounds && (bounds + "."),useRange && "Relative slider: left divides by three, right triples, limited by the actual field range. Hold at either edge to continue scaling without releasing. Hold Shift for fine adjustment."].filter(Boolean).join(" ");
     const box = tipControl(parent,p.label,tip);
     box.row.classList.add("editor-numeric-field");
     if (p.table) {box.row.classList.add("editor-numeric-table-field");box.row.firstElementChild.classList.add("editor-table-label");}
@@ -542,7 +542,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       box.assign(slider,false);slider.type="range";
       slider.min="-100";slider.max="100";slider.step="1";slider.value="0";
       slider.dataset.relativeSlider="true";
-      slider.title="Left: ⅓× · Right: 3× · Hold edge: continue · Shift: fine.";
+      slider.title="Left: ⅓× · Right: 3× (within limits) · Hold edge: continue · Shift: fine.";
       alignSlider(exact);
       const pixelsPerTick=4;
       const fineMode=e=>e.shiftKey?(e.ctrlKey?"extra":"fine"):"normal";

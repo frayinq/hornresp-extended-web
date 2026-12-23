@@ -14,7 +14,14 @@ export function relativeSliderValue(base,position,{min=-Infinity,max=Infinity,in
   const t=clamp(position,-1,1);
   if(!Number.isFinite(base)||!Number.isFinite(t))return base;
   if(t===0)return base;
-  let value=base===0?t*Math.abs(zeroStep||1):base*3**t;
+  // Compress the affected half of the gesture when a physical bound is
+  // nearer than the normal one-third/triple endpoint. Clamping the old
+  // curve instead makes the thumb snap to the end before the pointer arrives.
+  const direction=Math.sign(t),fraction=Math.abs(t);
+  const end=clamp(base===0?direction*Math.abs(zeroStep||1):base*3**direction,min,max);
+  const continuous=base!==0&&end!==0&&Math.sign(base)===Math.sign(end)
+    ? base*(end/base)**fraction : base+(end-base)*fraction;
+  let value=fraction===1?end:continuous;
   // Keep exact one-third/triple at the ends. Intermediate ticks remain tidy, even
   // when a very small geometry would otherwise round to zero.
   if(integer)value=Math.round(value);
@@ -22,8 +29,15 @@ export function relativeSliderValue(base,position,{min=-Infinity,max=Infinity,in
     const magnitude=Math.abs(base)||Math.abs(zeroStep)||1;
     const places=Math.min(12,Math.max(imperial?1:0,magnitude<2?Math.ceil(-Math.log10(magnitude))+1:0));
     value=Number(value.toFixed(places));
-    if(base!==0&&value===0)value=Number((base*3**t).toPrecision(12));
+    if(base!==0&&value===0)value=Number(continuous.toPrecision(12));
   }
+  // Display rounding must not send the underlying value to a real bound
+  // while the pointer is still inside the track.
+  if(fraction<1 && end!==base){
+    if(end===max&&value>=max)value=integer?Math.max(base,Math.ceil(max)-1):continuous;
+    if(end===min&&value<=min)value=integer?Math.min(base,Math.floor(min)+1):continuous;
+  }
+  if(fraction===1&&(end===min||end===max))return end;
   if(!Number.isFinite(value))value=Math.sign(value)>0?max:min;
   return clamp(Number(value.toPrecision(14)),min,max);
 }
