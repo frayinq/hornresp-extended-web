@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { wizardEnclosureOptions, wizardGeometryPresets } from "../editor.js";
+import { wizardEnclosureOptions, compoundWizardRoute, wizardOutputId } from "../editor.js";
 
 const model=id=>Object.freeze({id,label:id.toUpperCase()});
 const input=(...ids)=>Object.freeze(ids.map(model));
@@ -21,23 +21,39 @@ test("wizard lists familiar examples first without mutating or losing the filter
 });
 
 
-test("only compatible chooser families collapse; each original ID stays selectable in Geometry",()=>{
+test("equivalent stock IDs never appear as separate choices; Paraflex routes stay distinct",()=>{
   const list=input("th","th1","front-loaded","rear-loaded","od","od1","od2","sh1","sh2","sh3","sh4",
     "ch","ch1","ch2","ch3","ph1","ph2","ph3","ph4");
   const choices=wizardEnclosureOptions(list,"horn");
   assert.equal(choices.length,10);
   assert.deepEqual(choices.map(x=>x.value),["front-loaded","rear-loaded","th","od","sh1","ch","ph1","ph2","ph3","ph4"]);
   assert.deepEqual(choices.flatMap(x=>x.variants||[x.value]).sort(),list.map(x=>x.id).sort());
-  assert.deepEqual(wizardGeometryPresets(list,"ch3").map(x=>x.value),["ch","ch1","ch2","ch3"]);
-  assert.match(wizardGeometryPresets(list,"ch3").at(-1).label,/Front and rear offset/);
-  assert.equal(wizardGeometryPresets(list,"ph1").length,0);
+  assert.deepEqual(choices.slice(-4).map(x=>x.label),
+    ["PH1 · Paraflex closed-side feed","PH2 · Paraflex mouth-side feed","PH3 · Paraflex lower main neck","PH4 · Paraflex upper main neck"]);
+  assert.ok(choices.every(x=>!/(?:TH|OD|SH|CH)[1-4]/.test(x.label)));
 });
 
-test("group defaults and presets only use available IDs after placement filtering",()=>{
-  const list=input("od2","sh4","ch2","ch3","ph4","in-the-future");
-  const options=wizardEnclosureOptions(list,"horn");
+test("group defaults only use available IDs after placement filtering",()=>{
+  const list=input("od2","sh4","ch2","ch3","ph4","in-the-future"), options=wizardEnclosureOptions(list,"horn");
   assert.deepEqual(options.map(x=>x.value),["od2","sh4","ch2","ph4","in-the-future"]);
   assert.deepEqual(options[2].variants,["ch2","ch3"]);
-  assert.deepEqual(wizardGeometryPresets(list,"ch").map(x=>x.value),["ch2","ch3"]);
-  assert.equal(wizardGeometryPresets(list,"th").length,0);
+});
+
+test("backing IDs follow the physical connections without changing dimensions",()=>{
+  const rows=n=>Array.from({length:n},()=>({l:10,a:200,b:220}));
+  const draft={id:"ch",values:{},sections:{front:rows(2),rear:rows(2)}};
+  const before=JSON.stringify(draft.sections);
+  assert.equal(compoundWizardRoute(draft,1,1),"ch");
+  assert.equal(compoundWizardRoute(draft,2,1),"ch2");
+  assert.equal(compoundWizardRoute({...draft,sections:{...draft.sections,rear:rows(1)}},2,1),"ch1");
+  assert.equal(compoundWizardRoute(draft,2,2),"ch3");
+  assert.equal(compoundWizardRoute(draft,1,2),null);
+  assert.equal(compoundWizardRoute(draft,3,2),null);
+  assert.equal(JSON.stringify(draft.sections),before);
+  assert.equal(wizardOutputId({id:"th",values:{},sections:{main:rows(4)},taps:[2,3]}),"th1");
+  assert.equal(wizardOutputId({id:"th",values:{},sections:{main:rows(4)},taps:[2,4]}),"th");
+  assert.equal(wizardOutputId({id:"od",values:{entry_station:4},sections:{main:rows(5)}}),"od2");
+  assert.equal(wizardOutputId({id:"od",values:{entry_station:5},sections:{main:rows(5)}}),"od");
+  assert.equal(wizardOutputId({id:"sh1",values:{stub_station:4},sections:{main:rows(3)}}),"sh4");
+  assert.equal(wizardOutputId({id:"ph4",values:{},sections:{}}),"ph4");
 });

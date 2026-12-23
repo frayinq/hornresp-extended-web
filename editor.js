@@ -97,24 +97,39 @@ const enclosureGroups={
     ["Open drivers, baffles and frames",["unbaffled","infinite_baffle","flat_baffle","h_frame","u_frame"]]
   ]
 };
-// A chooser family is a presentation alias, never a solver or exported ID.
-// Geometry presets retain exact templates, including stock notation and any
-// topology-specific constraints that the extended editor has not unified.
-const geometryPresets=[
-  {label:"Tapped horn",choices:[
-    ["th","TH · Tapped horn"],["th1","TH1 · Tapped horn"]]},
-  {label:"Offset-driver horn",choices:[
-    ["od","S2 · OD"],["od1","S3 · OD1"],["od2","S4 · OD2"]]},
-  {label:"Stubbed horn",choices:[
-    ["sh1","S1 · SH1"],["sh2","S2 · SH2"],["sh3","S3 · SH3"],["sh4","S4 · SH4"]]},
-  {label:"Compound horn",choices:[
-    ["ch","Both at the throat · CH"],["ch1","Front offset · CH1"],
-    ["ch2","Front offset · CH2 reference"],["ch3","Front and rear offset · CH3"]]},
+// Wizard aliases only. Existing imports, records and physical solver models
+// retain their exact IDs; new records select an appropriate backing ID from geometry.
+const wizardFamilies=[
+  {label:"Tapped horn",ids:["th","th1"]},
+  {label:"Offset-driver horn",ids:["od","od1","od2"]},
+  {label:"Stubbed horn",ids:["sh1","sh2","sh3","sh4"]},
+  {label:"Compound horn",ids:["ch","ch1","ch2","ch3"]},
 ];
-const presetFor=id=>geometryPresets.find(x=>x.choices.some(([modelId])=>modelId===id));
-export function wizardGeometryPresets(templates,id){
-  const supported=new Set(templates.map(t=>t.id));
-  return (presetFor(id)?.choices||[]).filter(([value])=>supported.has(value)).map(([value,label])=>({value,label}));
+const wizardFamilyFor=id=>wizardFamilies.find(x=>x.ids.includes(id));
+const paraflexWizardLabels={
+  ph1:"PH1 · Paraflex closed-side feed",ph2:"PH2 · Paraflex mouth-side feed",
+  ph3:"PH3 · Paraflex lower main neck",ph4:"PH4 · Paraflex upper main neck"
+};
+function wizardLabel(t){return wizardFamilyFor(t.id)?.label||paraflexWizardLabels[t.id]||t.label;}
+function canonicalWizardId(id){return wizardFamilyFor(id)?.ids[0]??id;}
+// 1 is the throat; 2…count are real internal stations. The current compound
+// solver has no rear-only path; never route one to a close-but-wrong model.
+export function compoundWizardRoute(state,front,rear){
+  const a=state.sections.front?.length||0,b=state.sections.rear?.length||0;
+  if(!Number.isInteger(front)||front<1||front>a||!Number.isInteger(rear)||rear<1||rear>b||
+      (front===1&&rear>1))return null;
+  return rear>1?"ch3":front===1?"ch":a===2&&b===2?"ch2":"ch1";
+}
+// Preserve native exports for stock-representable geometry, without exposing a
+// second topology selector. Outside stock limits the real extended fields still
+// drive the same extended solver, and Save As (Preview JSON) retains them.
+export function wizardOutputId(state){
+  const key=canonicalWizardId(state.id), n=state.sections.main?.length??0;
+  if(key==="th")return n===4&&state.taps?.[0]===2&&state.taps[1]===3?"th1":"th";
+  if(key==="od")return ({2:"od",3:"od1",4:"od2"})[state.values.entry_station]||"od";
+  if(key==="sh1")return [1,2,3,4].includes(state.values.stub_station)?"sh"+state.values.stub_station:"sh1";
+  if(key==="ch")return compoundWizardRoute(state,state.values.front_entry_station??1,state.values.rear_entry_station??1)??state.id;
+  return state.id;
 }
 export function wizardEnclosureOptions(templates,family){
   const remaining=new Map(templates.map(t=>[t.id,t]));
@@ -123,13 +138,13 @@ export function wizardEnclosureOptions(templates,family){
     for(const id of ids){
       const t=remaining.get(id);
       if(!t) continue;
-      const preset=family==="horn"?presetFor(id):null;
+      const preset=family==="horn"?wizardFamilyFor(id):null;
       if(preset){
-        const variants=wizardGeometryPresets(templates,id).map(x=>x.value);
+        const variants=preset.ids.filter(member=>templates.some(t=>t.id===member));
         options.push({value:variants[0],label:preset.label,group,variants});
         variants.forEach(variant=>remaining.delete(variant));
       }else{
-        options.push({value:id,label:t.label,group});
+        options.push({value:id,label:wizardLabel(t),group});
         remaining.delete(id);
       }
     }
@@ -689,6 +704,33 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       b.append(el("p","editor-muted","Set additional tap pairs under Driver arrangement."));
       if(tapWarnings.has(state)) b.append(el("p","editor-driver-adjustment","One or more taps moved to remain inside the shorter horn."));
     }
+    // The draft may move between behind-the-scenes compound models. Entry
+    // changes never replace section arrays, chamber values or driver inputs.
+    if(state===draft && model.mode==="compound"){
+      const front=state.values.front_entry_station??1;
+      const rear=state.values.rear_entry_station??1;
+      const stationChoices=(side,start)=>Array.from(
+        {length:Math.max(0,(state.sections[side]?.length||0)-start+1)},(_,i)=>{
+          const n=i+start;
+          return {value:n,label:n===1?"S1 · Throat":"S"+n+" · Between segments "+(n-1)+" and "+n};
+        });
+      const apply=(f,r)=>{
+        const id=compoundWizardRoute(state,f,r);
+        if(!id||!T.has(id))return;
+        state.id=id;
+        if(f>1)state.values.front_entry_station=f;else delete state.values.front_entry_station;
+        if(r>1)state.values.rear_entry_station=r;else delete state.values.rear_entry_station;
+        onEdit();redraw();
+      };
+      selectField(parent,"Front driver connection",stationChoices("front",rear>1?2:1),front,
+        rear>1?"Move the rear connection to its throat before choosing the front throat.":"Choose the throat or an existing internal junction.",
+        value=>apply(value,rear)).dataset.editorGeometryFocus="compound/front";
+      selectField(parent,"Rear driver connection",front>1?stationChoices("rear",1):[{value:1,label:"S1 · Throat"}],rear,
+        front>1?"Choose the throat or an existing internal junction.":"Rear offset requires a front offset.",
+        value=>apply(front,value)).dataset.editorGeometryFocus="compound/rear";
+      if(front===1)parent.append(el("p","editor-muted","Rear offset requires a front offset."));
+      return;
+    }
     for(const p of model.params || []) {
       if(!isConnection(p)) continue;
       const isStub=p.key==="stub_station";
@@ -1190,14 +1232,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const pathScroll=new Map([...content.querySelectorAll(".editor-geometry-scroll")].map(node=>
       [node.dataset.editorGeometryPath,node.scrollLeft]));
     dismissTooltip();content.replaceChildren();
-    const redraw=()=>renderWizardGeometry(content,model);
-    const presets=wizardGeometryPresets(validTemplates(),draft.id);
-    if(presets.length>1){
-      const input=selectField(content,"Layout preset",presets,draft.id,
-        "Choose the starting layout. Each preset keeps its own edits during this wizard.",
-        id=>{pickDraft(id);renderWizardGeometry(content,template(draft));});
-      input.dataset.editorGeometryFocus="layout-preset";
-    }
+    const redraw=()=>renderWizardGeometry(content,template(draft));
     geometry(content,draft,()=>{},redraw);
     for (const p of (model.params || []).filter(p=>groupFor(p)==="geometry" && !isConnection(p) && showParam(p,draft.values))) {
       field(content,p,draft,(key)=>{ if (dependsOn(model,key)) redraw(); },true);
@@ -1265,18 +1300,18 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         previewHeader.append(previewTitle,previewTabs);
         previewArea.append(previewHeader,diagrams);
         function renderDiagrams() {
-          previewTitle.textContent=T.get(draft.id).label;
+          previewTitle.textContent=wizardLabel(T.get(draft.id));
           for(const [view,button] of previewButtons)button.setAttribute("aria-pressed",String(previewView===view));
           diagrams.replaceChildren();
           const ids=compareId ? [draft.id,compareId] : [draft.id];
           diagrams.dataset.count=String(ids.length);
           for (const [i,id] of ids.entries()) {
             const selected=T.get(id);
-            const data=getTopologyDiagram(selected);
+            const data=getTopologyDiagram(selected), label=wizardLabel(selected);
             const pane=el("section","editor-topology-diagram-pane");
-            pane.setAttribute("aria-label",(i ? "Comparison: " : "Selected: ")+selected.label);
-            if(i) pane.append(el("h4","editor-topology-diagram-title",selected.label));
-            const visual=previewView==="cabinet" ? renderCabinetPreview(selected) :
+            pane.setAttribute("aria-label",(i ? "Comparison: " : "Selected: ")+label);
+            if(i) pane.append(el("h4","editor-topology-diagram-title",label));
+            const visual=previewView==="cabinet" ? renderCabinetPreview({...selected,label}) :
               data ? renderTopologyDiagram(data) : null;
             if(visual) pane.append(visual);
             else pane.append(el("p","editor-topology-note",previewView==="cabinet" ?
@@ -1289,10 +1324,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           dismissTooltip();
           comparison.replaceChildren();
           const selected=T.get(draft.id);
-          const related=available.filter(t=>t.id!==draft.id && t.mode===selected.mode && getTopologyDiagram(t));
+          const category=wizardFamilyFor(draft.id);
+          const related=available.filter(t=>t.id!==draft.id && !category?.ids.includes(t.id) && t.mode===selected.mode && getTopologyDiagram(t));
           if(!related.some(t=>t.id===compareId)) compareId="";
           if(related.length) selectField(comparison,"Compare with",
-            [{value:"",label:"No comparison"},...related.map(t=>({value:t.id,label:t.label}))],compareId,
+            [{value:"",label:"No comparison"},...related.map(t=>({value:t.id,label:wizardLabel(t)}))],compareId,
             "Show a related layout alongside the selected one. This does not change the record.",
             id=>{compareId=id;renderDiagrams();});
           renderDiagrams();
@@ -1301,7 +1337,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         const choice=options.find(o=>o.value===draft.id||o.variants?.includes(draft.id));
         selectField(content,"Enclosure topology",options,choice?.value??draft.id,
           direct ? "Select an enclosure and use the preview to inspect its layout." :
-            "Choose a layout. Horns with related starting layouts have a Layout preset setting in Geometry.",
+            "Choose a horn layout. Set segment counts, stations and driver connections in Geometry.",
           id=>{
             const option=options.find(o=>o.value===id);
             // Going back keeps the exact variant rather than substituting the family default.
@@ -1331,7 +1367,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     } else {
       const summary=el("dl","editor-review");
       const add=(label,v)=>{summary.append(el("dt",null,label),el("dd",null,v));};
-      add("Topology",model.label);
+      add("Topology",wizardLabel(model));
+      if(model.mode==="compound"){
+        const station=side=>{const n=draft.values[side+"_entry_station"]??1;return n===1?"S1 · Throat":"S"+n;};
+        add("Front driver connection",station("front"));add("Rear driver connection",station("rear"));
+      }
       add("Placement",spacesFor(model).find(s=>String(s.value)===String(draft.values.space))?.label ??
         standardSpace.find(s=>String(s.value)===String(location))?.label ?? String(location));
       for (const p of model.sections || []) {
@@ -1371,7 +1411,11 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const advance=mkButton(review ? "Create record" : "Next",()=>{
       for (const node of content.querySelectorAll("input,select")) if (!node.checkValidity()) {node.reportValidity();return;}
       if (step===2 && !validTemplates().length) return;
-      if (review) { const next=draft; closeWizard(); load(next); return; }
+      if (review) {
+        const id=wizardOutputId(draft);
+        const next=T.has(id)?{...draft,id}:draft;
+        closeWizard();load(next);return;
+      }
       step=route[position+1];renderWizard(true);
     });
     if (step===2 && !validTemplates().length) advance.disabled=true;
@@ -1393,7 +1437,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   }
   function newRecord() {
     opener=document.activeElement;wizardDrafts.clear();
-    draft=newEditorRecord(template(active)); family=template(active).family;
+    draft=newEditorRecord(T.get(canonicalWizardId(active.id))||template(active)); family=template(active).family;
     location=active.values.space ?? 2; step=0; compareId=""; previewView="cabinet";
     wizard.hidden=false;
     if (dialog?.showModal && !dialog.open) dialog.showModal();
