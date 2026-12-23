@@ -1,0 +1,79 @@
+/* Desktop-style menus for the web preview; the native host still owns its menu. */
+.hr-web-menubar {
+  --hr-menu-text:var(--ink,#1e2938);
+  --hr-menu-paper:var(--paper,#fff);
+  --hr-menu-line:var(--line,#b9c6d4);
+  --hr-menu-focus:color-mix(in srgb,var(--accent,#1b5797) 16%,var(--hr-menu-paper));
+  display:flex;
+  align-items:center;
+  width:max-content;
+  max-width:100%;
+  flex:0 0 auto;
+  color:var(--hr-menu-text);
+}
+.hr-web-menubar [hidden] {display:none !important;}
+.hr-web-menu-root {position:relative;flex:none;}
+.hr-web-menubar .hr-web-menu-title,.hr-web-menubar .hr-web-menu-item {
+  margin:0;
+  min-height:auto;
+  background:none;
+  border:1px solid transparent;
+  border-radius:.18rem;
+  color:inherit;
+  font:inherit;
+  font-size:.87rem;
+  font-weight:400;
+  cursor:default;
+}
+.hr-web-menubar .hr-web-menu-title {padding:.22rem .59rem;}
+.hr-web-menubar .hr-web-menu-title:hover,
+.hr-web-menubar .hr-web-menu-title[aria-expanded=true],
+.hr-web-menubar .hr-web-menu-item:hover:not(:disabled),
+.hr-web-menubar .hr-web-menu-item:focus-visible,
+.hr-web-menubar .hr-web-menu-item[aria-expanded=true] {
+  background:var(--hr-menu-focus);
+  border-color:var(--hr-menu-line);
+}
+.hr-web-menubar .hr-web-menu-title:focus-visible,.hr-web-menubar .hr-web-menu-item:focus-visible {
+  outline:2px solid var(--accent,#1b5797);
+  outline-offset:-2px;
+}
+.hr-web-menu-popup {
+  position:absolute;
+  z-index:30;
+  top:100%;
+  left:0;
+  width:max-content;
+  min-width:13rem;
+  max-width:calc(100vw - 1.3rem);
+  padding:.17rem;
+  background:var(--hr-menu-paper);
+  border:1px solid var(--hr-menu-line);
+  border-radius:.2rem;
+  box-shadow:0 .3rem .75rem rgba(0,0,0,.25);
+}
+.hr-web-menu-branch {position:relative;}
+.hr-web-menu-submenu {top:0;left:100%;z-index:31;}
+.hr-web-menubar .hr-web-menu-item {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+  width:100%;
+  padding:.22rem .46rem;
+  text-align:left;
+}
+.hr-web-menubar .hr-web-menu-item:disabled {opacity:.52;}
+.hr-web-menu-accessory {font-size:.77rem;opacity:.77;white-space:nowrap;}
+.hr-web-menu-accessory:empty {display:none;}
+.hr-web-menu-check {width:.8rem;opacity:1;}
+.hr-web-menubar [role=menuitemcheckbox] {justify-content:flex-start;gap:.4rem;}
+.hr-web-menubar [role=menuitemcheckbox]:not([aria-checked=true]) .hr-web-menu-label {padding-left:1.2rem;}
+.hr-web-menu-divider {height:1px;margin:.14rem .28rem;background:var(--hr-menu-line);}
+@media (max-width:32rem) {
+  .hr-web-menu-submenu {
+    position:relative;left:0;top:0;min-width:0;width:auto;
+    margin:.15rem 0 .15rem .7rem;box-shadow:none;
+  }
+}
+

@@ -1,0 +1,519 @@
+/**
+ * Desktop-only File menu logic. Native dialogs, clipboard and actual file I/O
+ * belong to the Windows host. Small record/driver libraries stay in this profile.
+ */
+import { BUNDLED_DRIVERS } from "./bundled-drivers.js";
+import { cleanHornrespDriverData, hornrespDriverDownload } from "./hornresp-driver-file.js";
+
+const STORE = {
+  records: "hornresp.desktop.saved-records.v1",
+  drivers: "hornresp.desktop.driver-database.v1",
+  sort: "hornresp.desktop.record-order.v1"
+};
+const NATIVE = ["Sd", "Re", "Le", "Mmd", "Cms", "Bl", "Rms"];
+const MEASURED = [...NATIVE, "Fs", "Qes", "Qms", "Qts", "Vas", "Mms"];
+const CLIP_FORMAT = "hornresp-driver";
+const HISTORY_LIMIT = 60;
+const has = (x, k) => x != null && Object.hasOwn(x, k);
+const plain = x => x != null && typeof x === "object" && !Array.isArray(x);
+const copy = x => x == null ? x : JSON.parse(JSON.stringify(x));
+const cleanName = x => typeof x === "string" ? x.trim().slice(0,160) : "";
+const compareText = new Intl.Collator(undefined, { sensitivity:"base", numeric:true });
+const labelFor = state => cleanName(state?.name) || cleanName(state?.label)
+  || cleanName(state?.stock?.comment) || cleanName(state?.id) || "Untitled record";
+const isDesign = x => plain(x) && typeof x.id === "string" && x.id.length > 0
+  && plain(x.values) && plain(x.sections);
+const finiteMap = (src, allowed) => Object.fromEntries(allowed
+  .filter(k => has(src,k) && typeof src[k] === "number" && Number.isFinite(src[k]))
+  .map(k => [k,src[k]]));
+const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+
+function storedObject(storage, key, fallback) {
+  try {
+    const raw = storage?.getItem(key);
+    return raw == null ? fallback : JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+function storeObject(storage, key, value) {
+  try {
+    if (!storage) throw new Error("Storage unavailable");
+    storage.setItem(key, JSON.stringify(value));
+  } catch {
+    throw new Error("The local record or driver library could not be saved. It may be full or disabled.");
+  }
+}
+function readEntries(storage, key) {
+  const loaded = storedObject(storage, key, []);
+  return Array.isArray(loaded) ? loaded.filter(item => plain(item) && typeof item.name === "string") : [];
+}
+/** Local records take precedence without cloning the bundled catalog into browser storage. */
+export function combinedDriverEntries(builtIn, local) {
+  const key = entry => entry.name.normalize("NFC").toLocaleLowerCase("en-US");
+  const rows=new Map(builtIn.map(entry=>[key(entry),{...entry,builtIn:true}]));
+  for(const entry of local) rows.set(key(entry),{...entry,builtIn:false});
+  return [...rows.values()];
+}
+function availableDrivers(storage) {
+  return combinedDriverEntries(BUNDLED_DRIVERS,readEntries(storage,STORE.drivers))
+    .filter(entry=>plain(entry.driver));
+}
+function defaultStorage() {
+  try { return globalThis.localStorage; } catch { return null; }
+}
+
+export function driverClipboardRecord(state) {
+  if (!isDesign(state)) throw new Error("Open or create an enclosure before copying a driver.");
+  const values = finiteMap(state.values, NATIVE);
+  const provided = plain(state.driverInputs?.provided)
+    ? finiteMap(state.driverInputs.provided, MEASURED) : null;
+  if (!Object.keys(provided ?? values).length) throw new Error("Enter driver measurements before copying.");
+  const hornrespDriver=cleanHornrespDriverData(state.hornrespDriver);
+  const leFrequencyHz=state.driverInputs?.leFrequencyHz;
+  return {format:CLIP_FORMAT,version:1,values,...(provided==null ? {} : {provided}),...(hornrespDriver?{hornrespDriver}:{}),...([1000,10000].includes(leFrequencyHz)?{leFrequencyHz}:{})};
+}
+
+function checkedClipboard(record) {
+  if (!plain(record) || record.format !== CLIP_FORMAT || record.version !== 1
+    || !plain(record.values) || (has(record,"provided") && !plain(record.provided))) {
+    throw new Error("The clipboard does not contain a Hornresp Preview driver.");
+  }
+  const values = finiteMap(record.values, NATIVE);
+  const provided = has(record,"provided") ? finiteMap(record.provided, MEASURED) : null;
+  const sane = (map) => Object.entries(map).every(([k,v]) => k === "Le" || k === "Rms" ? v >= 0 : v > 0);
+  if (!Object.keys(provided ?? values).length
+    || !sane(values) || (provided && !sane(provided))
+    || Object.keys(values).length !== Object.keys(record.values).length
+    || (provided && Object.keys(provided).length !== Object.keys(record.provided).length)) {
+    throw new Error("The copied driver contains invalid or missing measurements.");
+  }
+  const hornrespDriver=cleanHornrespDriverData(record.hornrespDriver);
+  const leFrequencyHz=record.leFrequencyHz;
+  return {format:CLIP_FORMAT,version:1,values,...(provided==null ? {} : {provided}),...(hornrespDriver?{hornrespDriver}:{}),...([1000,10000].includes(leFrequencyHz)?{leFrequencyHz}:{})};
+}
+
+export function parseDriverClipboard(text) {
+  if (typeof text !== "string" || text.length > 32000) throw new Error("Copy a driver first.");
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { throw new Error("The clipboard does not contain a Hornresp Preview driver."); }
+  return checkedClipboard(parsed);
+}
+
+export function applyDriverToRecord(state, clipboard) {
+  if (!isDesign(state)) throw new Error("Open or create an enclosure before pasting a driver.");
+  const driver = checkedClipboard(clipboard), next = copy(state);
+  for (const key of NATIVE) delete next.values[key];
+  Object.assign(next.values, driver.values);
+  if(driver.hornrespDriver)next.hornrespDriver=driver.hornrespDriver;
+  else delete next.hornrespDriver;
+  if (driver.provided) {
+    // The editor recalculates inferred/missing values for this enclosure. Retain
+    // only actual input measurements; geometry and generator settings stay put.
+    next.driverInputs = { provided: driver.provided, inferred:{}, missing:[], errors:[] };
+  } else {
+    const missing = NATIVE.filter(k => !has(driver.values,k));
+    if (missing.length) {
+      next.driverInputs = { provided: {...driver.values}, inferred:{}, missing, errors:[] };
+    } else delete next.driverInputs;
+  }
+  if(driver.leFrequencyHz)next.driverInputs={...(next.driverInputs??{provided:{...driver.values}}),leFrequencyHz:driver.leFrequencyHz};
+  return next;
+}
+
+function editGroup(before, after) {
+  if (!before || before.id !== after.id) return "";
+  const touched=[];
+  const scan=(a,b,base)=>{
+    const keys=new Set([...Object.keys(a||{}),...Object.keys(b||{})]);
+    for(const k of keys) if (!same(a?.[k],b?.[k])) touched.push(base+k);
+  };
+  scan(before.values, after.values, "value:");
+  scan(before.driverInputs?.provided, after.driverInputs?.provided, "driver:");
+  if(before.driverInputs?.leFrequencyHz!==after.driverInputs?.leFrequencyHz)touched.push("driver:LeFrequencyHz");
+  scan(before.sections, after.sections, "path:");
+  if (!same(before.taps,after.taps)) touched.push("taps");
+  if (!same(before.signal,after.signal)) touched.push("signal");
+  if (before.nominalLoadOhms!==after.nominalLoadOhms) touched.push("nominal-load");
+  if (before.drivers?.wiring!==after.drivers?.wiring) touched.push("wiring");
+  scan(before.drivers?.rows,after.drivers?.rows,"mount:");
+  return touched.sort().join(",");
+}
+
+function dialogShell(title,description) {
+  const modal=document.createElement("dialog");
+  modal.className="hr-desktop-library-dialog";
+  modal.style.cssText="width:min(38rem, calc(100vw - 1.5rem)); max-height:calc(100dvh - 1.5rem); color:inherit; background:var(--paper,Canvas); padding:1.1rem; border:1px solid var(--line-strong,GrayText);";
+  const invoker=document.activeElement;
+  const titleNode=document.createElement("h2");
+  titleNode.textContent=title;
+  titleNode.style.margin="0 0 .4rem";
+  modal.setAttribute("aria-label",title);
+  modal.append(titleNode);
+  if(description) {
+    const p=document.createElement("p");
+    p.textContent=description;
+    p.style.margin="0 0 .9rem";
+    modal.append(p);
+  }
+  const content=document.createElement("div");
+  modal.append(content);
+  const status=document.createElement("p");
+  status.setAttribute("role","status");
+  status.hidden=true;
+  modal.append(status);
+  const controls=document.createElement("div");
+  controls.style.cssText="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem;margin-top:1rem";
+  modal.append(controls);
+  const dismiss = ()=>modal.close();
+  modal.addEventListener("close",()=>{
+    modal.remove();
+    if(invoker?.isConnected) invoker.focus({preventScroll:true});
+  },{once:true});
+  function button(text, fn, props={}) {
+    const b=document.createElement("button");
+    b.type="button"; b.textContent=text;
+    b.addEventListener("click",()=>Promise.resolve().then(()=>fn()).catch(error=>report(error.message)));
+    if(props.disabled) b.disabled=true;
+    controls.append(b);
+    return b;
+  }
+  function report(message) { status.textContent=message; status.hidden=!message; }
+  function show(focus) {
+    document.body.append(modal);
+    modal.showModal();
+    focus?.focus();
+  }
+  return { modal,content,report,button,show,dismiss };
+}
+function labeledInput(container, text, type="text") {
+  const label=document.createElement("label");
+  label.style.cssText="display:grid;gap:.35rem;margin-bottom:.8rem";
+  label.append(document.createTextNode(text));
+  const input=document.createElement("input");
+  input.type=type; input.maxLength=160;
+  input.style.cssText="min-width:0;width:100%;box-sizing:border-box";
+  label.append(input); container.append(label);
+  return input;
+}
+function selectList(container,label) {
+  const wrap=document.createElement("label");
+  wrap.style.cssText="display:grid;gap:.35rem";
+  wrap.append(document.createTextNode(label));
+  const list=document.createElement("select");
+  list.size=7;
+  list.style.cssText="width:100%;min-width:0;box-sizing:border-box";
+  wrap.append(list); container.append(wrap);
+  return list;
+}
+
+export function createDesktopFileActions({
+  getState, loadState, showEditor=()=>{}, setStatus=()=>{},
+  storage=defaultStorage(), now=Date.now, onAvailability=()=>{}, getRecordMeta=()=>({}), downloadDriver=()=>{}
+}) {
+  if (typeof getState !== "function" || typeof loadState !== "function")
+    throw new TypeError("The desktop File menu requires a record editor.");
+  let past=[], future=[], present=null, applying=false, observed=null;
+  let lastGroup="", lastTime=0;
+  let activeRecordName="";
+  const replayWindow=425;
+  const push=(stack, state)=>{
+    stack.push(copy(state));
+    if(stack.length>HISTORY_LIMIT) stack.shift();
+  };
+  const availability=()=>({
+    canUndo:past.length>0, canRedo:future.length>0,
+    hasRecord:isDesign(getState()),
+    hasDriver: (()=>{try {driverClipboardRecord(getState());return true;}catch{return false;}})()
+  });
+  const publishAvailability=()=>onAvailability(availability());
+  function resetHistory(state=null) {
+    past=[]; future=[]; present=isDesign(state)?copy(state):null;
+    lastGroup=""; lastTime=0; publishAvailability();
+  }
+  function captureHistory(){
+    return {past,future,present,activeRecordName};
+  }
+  function restoreHistory(history){
+    if(!history){resetHistory(getState());activeRecordName="";return;}
+    ({past,future,present,activeRecordName}=history);
+    lastGroup="";lastTime=0;publishAvailability();
+  }
+  function noteState(state) {
+    if (!isDesign(state)) {
+      if (!applying) resetHistory();
+      return;
+    }
+    const next=copy(state);
+    if(applying) {observed=next;return;}
+    if(!present) {present=next;publishAvailability();return;}
+    if(same(next,present)) return;
+    if(next.id!==present.id) {resetHistory(next);return;}
+    const group=editGroup(present,next), time=now();
+    if(!group || group!==lastGroup || time-lastTime>replayWindow || future.length){
+      push(past,present);
+    }
+    present=next; future=[];
+    lastGroup=group; lastTime=time;
+    publishAvailability();
+  }
+  async function replay(direction){
+    const from=direction==="undo"?past:future, onto=direction==="undo"?future:past;
+    if(!from.length) throw new Error(direction==="undo"?"Nothing to undo.":"Nothing to redo.");
+    const previous=present, target=from.at(-1);
+    applying=true; observed=null;
+    try {
+      await loadState(copy(target));
+      from.pop();
+      if(previous) push(onto,previous);
+      present=observed || copy(target);
+      lastGroup="";lastTime=0;
+    } finally {
+      applying=false; observed=null;publishAvailability();
+    }
+    setStatus(direction==="undo"?"Undid the last record edit.":"Redid the record edit.");
+    return {handled:true};
+  }
+  async function replaceDriver(driver) {
+    const before=getState();
+    await loadState(applyDriverToRecord(before,driver));
+    // Most editor loads callback synchronously; dedupe if that already happened.
+    noteState(getState());
+    setStatus("Pasted driver parameters. The enclosure geometry is unchanged.");
+  }
+  function remember(state,name, meta=getRecordMeta()) {
+    if (!isDesign(state)) return null;
+    const items=readEntries(storage,STORE.records).filter(entry=>isDesign(entry.state));
+    const title=cleanName(name)||labelFor(state);
+    const existing=items.findIndex(item=>item.topology===state.id && compareText.compare(item.name,title)===0);
+    const entry={name:title,topology:state.id,updated:now(),state:copy(state),...(meta?{meta:copy(meta)}:{})};
+    if(existing<0) {
+      items.push(entry);
+    } else items[existing]=entry;
+    storeObject(storage,STORE.records,items);
+    activeRecordName=title;
+    return copy(entry);
+  }
+  function sortedRecords(items, sort=storedObject(storage,STORE.sort,"name")) {
+    return [...items].sort((a,b)=>{
+      if(sort==="recent") return (b.updated||0)-(a.updated||0)||compareText.compare(a.name,b.name);
+      if(sort==="topology") return compareText.compare(a.topology,b.topology)||compareText.compare(a.name,b.name);
+      return compareText.compare(a.name,b.name);
+    });
+  }
+  function ensureDialogAvailable(){
+    if(typeof document==="undefined") throw new Error("The desktop WebView is not ready.");
+    if(document.querySelector("dialog[open]")) throw new Error("Finish or close the open dialog first.");
+  }
+  function recordDialog(mode) {
+    ensureDialogAvailable();
+    const sortMode=mode==="sort-records";
+    const searching=mode==="find-record";
+    const s=dialogShell(sortMode?"Sort local records":searching?"Find a record":"Record editor",
+      "This library stores local copies of records you opened, saved, or added in this app.");
+    let entries=readEntries(storage,STORE.records).filter(entry=>isDesign(entry.state));
+    const search=labeledInput(s.content,"Search by record name or topology","search");
+    const ordering=document.createElement("select");
+    const sortLabel=document.createElement("label");
+    sortLabel.style.cssText="display:flex;gap:.4rem;align-items:center;margin-bottom:.8rem";
+    sortLabel.append(document.createTextNode("Order"));
+    for(const [key,label] of [["name","Name"],["topology","Topology then name"],["recent","Most recently added or saved"]]){
+      const option=document.createElement("option");
+      option.value=key;option.textContent=label;ordering.append(option);
+    }
+    ordering.value=storedObject(storage,STORE.sort,"name");
+    if(!ordering.value) ordering.value="name";
+    sortLabel.append(ordering);s.content.append(sortLabel);
+    const list=selectList(s.content,"Local records");
+    let currentRows=[];
+    let openButton,removeButton;
+    function refresh(){
+      const needle=search.value.trim().toLocaleLowerCase();
+      currentRows=sortedRecords(entries,ordering.value).filter(x=>
+        (x.name+" "+x.topology).toLocaleLowerCase().includes(needle));
+      list.replaceChildren();
+      currentRows.forEach((item,i)=>{
+        const option=document.createElement("option");
+        option.value=String(i);option.textContent=item.name+" · "+item.topology;list.append(option);
+      });
+      list.selectedIndex=currentRows.length?0:-1;
+      if(openButton) openButton.disabled=!currentRows.length;
+      if(removeButton) removeButton.disabled=!currentRows.length;
+      s.report(currentRows.length?"":entries.length?"No matching records.":"No records in the local library yet.");
+    }
+    const open=async()=>{
+      const selected=currentRows[list.selectedIndex];
+      if(!selected)return;
+      await loadState(copy(selected.state),{kind:"open-library",name:selected.name,meta:selected.meta});
+      activeRecordName=selected.name;resetHistory(getState());
+      s.dismiss();showEditor();setStatus("Opened "+selected.name+" from the local library.");
+    };
+    if(!searching&&!sortMode){
+      s.button("Show current inputs",()=>{
+        if(!isDesign(getState())) throw new Error("Open or create a record first.");
+        s.dismiss();showEditor();
+      },{disabled:!isDesign(getState())});
+      s.button("Add current to library",()=>{
+        const current=getState();
+        if(!isDesign(current)) throw new Error("Open or create a record first.");
+        s.dismiss();
+        // Opening this after close avoids two focus-trapping dialogs.
+        setTimeout(()=>{
+          try {recordNameDialog(current);}
+          catch(error) {setStatus(error.message,true);}
+        },0);
+      },{disabled:!isDesign(getState())});
+      let pending=null;
+      removeButton=s.button("Remove library entry",()=>{
+        const selected=currentRows[list.selectedIndex];
+        if(!selected)return;
+        if(pending!==selected){pending=selected;s.report("Remove the local library copy of "+selected.name+"? Press Remove library entry again. The saved file is not affected.");return;}
+        const next=entries.filter(item=>item!==selected);
+        storeObject(storage,STORE.records,next);entries=next;pending=null;refresh();
+      });
+    }
+    s.button("Close",()=>s.dismiss());
+    openButton=s.button("Open selected",open);
+    list.addEventListener("dblclick",()=>open().catch(error=>s.report(error.message)));
+    list.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();open().catch(error=>s.report(error.message));}});
+    search.addEventListener("input",refresh);
+    ordering.addEventListener("change",()=>{
+      try {storeObject(storage,STORE.sort,ordering.value);refresh();}
+      catch(error){s.report(error.message);}
+    });
+    refresh();s.show(sortMode?ordering:search);
+  }
+  function recordNameDialog(state) {
+    ensureDialogAvailable();
+    const s=dialogShell("Add current record","Save a copy in this app's local record library.");
+    const name=labeledInput(s.content,"Record name");
+    name.value=activeRecordName||labelFor(state);
+    s.button("Cancel",()=>s.dismiss());
+    const save=()=>{
+      const title=cleanName(name.value);
+      if(!title){s.report("Enter a record name.");name.focus();return;}
+      remember(state,title);s.dismiss();setStatus("Added "+title+" to the local record library.");
+    };
+    s.button("Add record",save);
+    name.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();try{save();}catch(error){s.report(error.message);}}});
+    s.show(name);name.select();
+  }
+  function storeDriverDialog(imported=null){
+    ensureDialogAvailable();
+    const driver=imported||driverClipboardRecord(getState());
+    const s=dialogShell(imported?"Import Hornresp driver":"Copy driver to database",imported
+      ?"Save this driver to your browser’s database. Power/excursion limits and advanced inductance and damping settings are kept for export but are not used by the simulator."
+      :"Save these driver parameters in this app. The enclosure is not included.");
+    const name=labeledInput(s.content,"Driver name");
+    name.value=driver.hornrespDriver?.name||"";
+    s.button("Cancel",()=>s.dismiss());
+    let confirmReplace="";
+    const save=()=>{
+      const title=cleanName(name.value);
+      if(!title){s.report("Enter a driver name.");name.focus();return;}
+      const entries=readEntries(storage,STORE.drivers);
+      const ix=entries.findIndex(x=>compareText.compare(x.name,title)===0);
+      if(ix>=0 && confirmReplace!==title){
+        confirmReplace=title;s.report("A driver already has this name. Press Save driver again to replace it.");return;
+      }
+      const row={name:title,driver,updated:now()};
+      if(ix<0)entries.push(row);else entries[ix]=row;
+      storeObject(storage,STORE.drivers,entries);s.dismiss();setStatus("Saved "+title+" in the local driver database.");
+    };
+    s.button("Save driver",save);
+    name.addEventListener("input",()=>{confirmReplace="";s.report("");});
+    name.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();try{save();}catch(error){s.report(error.message);}}});
+    s.show(name);
+  }
+  function exportDriverDialog(){
+    ensureDialogAvailable();
+    const entries=availableDrivers(storage)
+      .sort((a,b)=>compareText.compare(a.name,b.name));
+    try {
+      const driver=driverClipboardRecord(getState());
+      const title=driver.hornrespDriver?.name||labelFor(getState());
+      hornrespDriverDownload(driver,title); // Only list a complete current driver.
+      entries.unshift({name:title,driver,current:true});
+    } catch {}
+    if(!entries.length)throw new Error("Complete the current driver measurements or import a driver first.");
+    const s=dialogShell("Export Hornresp driver","Download one driver as a stock Hornresp text file. Enclosure settings, wiring and the Le measurement frequency are not included.");
+    const list=selectList(s.content,"Driver to export");
+    entries.forEach((entry,i)=>{
+      const option=document.createElement("option");
+      option.value=String(i);
+      option.textContent=entry.current?"Current record: "+entry.name:entry.name;
+      list.append(option);
+    });
+    list.selectedIndex=0;
+    const save=()=>{
+      const selected=entries[list.selectedIndex];
+      if(!selected)return;
+      downloadDriver(hornrespDriverDownload(checkedClipboard(selected.driver),selected.name));
+      s.dismiss();
+    };
+    s.button("Cancel",()=>s.dismiss());
+    s.button("Download .txt",save);
+    list.addEventListener("dblclick",()=>{try{save();}catch(error){s.report(error.message);}});
+    s.show(list);
+  }
+  function driverDatabaseDialog(){
+    ensureDialogAvailable();
+    if(!isDesign(getState())) throw new Error("Open or create an enclosure before pasting a driver.");
+    const s=dialogShell("Paste driver from database","Select a bundled or saved driver to replace the current record's driver parameters.");
+    const search=labeledInput(s.content,"Search driver names","search");
+    const list=selectList(s.content,"Stored drivers");
+    let entries=availableDrivers(storage);
+    let shown=[],pending=null,pasteButton,removeButton;
+    function refresh(){
+      const needle=search.value.trim().toLocaleLowerCase();
+      shown=[...entries].sort((a,b)=>compareText.compare(a.name,b.name))
+        .filter(x=>x.name.toLocaleLowerCase().includes(needle));
+      list.replaceChildren();
+      shown.forEach((x,i)=>{
+        const option=document.createElement("option");
+        option.value=String(i);option.textContent=x.name;list.append(option);
+      });
+      list.selectedIndex=shown.length?0:-1;
+      if(pasteButton) pasteButton.disabled=!shown.length;
+      if(removeButton) removeButton.disabled=!shown.length || shown[list.selectedIndex]?.builtIn!==false;
+      s.report(shown.length?"":entries.length?"No matching drivers.":"No drivers in the local database yet.");
+    }
+    const paste=async()=>{
+      const selected=shown[list.selectedIndex];
+      if(!selected)return;
+      await replaceDriver(selected.driver);
+      // Pasting edits the current record in place; it isn't navigation.
+      s.dismiss();
+    };
+    removeButton=s.button("Remove local driver",()=>{
+      const selected=shown[list.selectedIndex];
+      if(!selected || selected.builtIn)return;
+      if(pending!==selected){pending=selected;s.report("Press Remove local driver again to remove "+selected.name+".");return;}
+      const next=entries.filter(x=>x!==selected);
+      storeObject(storage,STORE.drivers,next);entries=next;pending=null;refresh();
+    });
+    s.button("Cancel",()=>s.dismiss());
+    pasteButton=s.button("Paste selected",paste);
+    list.addEventListener("change",()=>{ pending=null; removeButton.disabled=shown[list.selectedIndex]?.builtIn!==false; });
+    list.addEventListener("dblclick",()=>paste().catch(error=>s.report(error.message)));
+    list.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();paste().catch(error=>s.report(error.message));}});
+    search.addEventListener("input",()=>{pending=null;refresh();});
+    refresh();s.show(search);
+  }
+  async function handle(action,payload={}) {
+    switch(action){
+      case "undo": case "redo": return replay(action);
+      case "copy-driver": return {text:JSON.stringify(driverClipboardRecord(getState()),null,2)};
+      case "paste-driver": await replaceDriver(parseDriverClipboard(payload?.text));break;
+      case "record-editor": case "find-record": case "sort-records": recordDialog(action);break;
+      case "copy-driver-to-db": storeDriverDialog();break;
+      case "import-hr-driver": storeDriverDialog(checkedClipboard(payload.driver));break;
+      case "export-hr-driver": exportDriverDialog();break;
+      case "paste-driver-from-db": driverDatabaseDialog();break;
+      default: return null;
+    }
+    return {handled:true};
+  }
+  return {handle,noteState,remember,availability,resetHistory,captureHistory,restoreHistory};
+}
+

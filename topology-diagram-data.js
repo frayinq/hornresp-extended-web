@@ -1,0 +1,357 @@
+/**
+ * Connectivity-only reference drawings for the New Record topology chooser.
+ * These are deliberately not scaled cabinet layouts and do not alter the draft.
+ *
+ * Verified against stock Hornresp's recovered loudspeaker dispatch in
+ * hornresp_topologies.py (TH/CH/PH and OD/SH) and hornresp_enclosures.py.
+ * Paraflex port/driver routing was also checked against McBean's 2021 FIG
+ * reference diagrams: diyAudio Hornresp post 6582658, attachments 934650–934653.
+ */
+const CH_SOURCE = "https://www.diyaudio.com/community/threads/hornresp.119854/page-671";
+const PH_SOURCE = "https://www.diyaudio.com/community/threads/hornresp.119854/page-593";
+const referenceDefault = "Connectivity only. Lengths, areas and folding are not shown to scale.";
+
+const node = (id, x, y, kind, label, align="above", direction, extra={}) =>
+  ({id,x,y,kind,label,align,...(direction?{direction}:{}),...extra});
+const edge = (from,to,kind="duct",label="",via=[],extra={}) =>
+  ({from,to,kind,...(label?{label}:{}),...(via.length?{via:via.map(([x,y])=>({x,y}))}:{}),...extra});
+const duct = (a,b,label="",via=[],extra={}) => edge(a,b,"duct",label,via,extra);
+const driver = (id,x,y,label="Driver",align="below",direction="right") => node(id,x,y,"driver",label,align,direction);
+const driverLink = (a,b,via=[]) => edge(a,b,"driver","",via);
+const diaphragmLink = (a,b) => edge(a,b,"diaphragm");
+const joinLink = (a,b) => edge(a,b,"connection");
+const close = (id,x,y,label="Closed",align="above",direction="left") => node(id,x,y,"closed",label,align,direction);
+const mouth = (id,x,y,label="Mouth",align="above",direction="right") => node(id,x,y,"mouth",label,align,direction);
+const station = (id,x,y,label="",align="above") => node(id,x,y,"station",label,align);
+const joint = (id,x,y,label="",align="above") => node(id,x,y,"junction",label,align);
+const chamber = (id,x,y,label,align="above",w=48,h=27) =>
+  node(id,x,y,"chamber",label,align,undefined,{width:w,height:h});
+const air = (id,x,y,align="above",direction="right") => node(id,x,y,"air","Open air",align,direction);
+const pr = (id,x,y,label="Passive radiator",align="above") => node(id,x,y,"passive",label,align);
+const port = (id,x,y,label,align="above",direction) => node(id,x,y,"port",label,align,direction);
+const portEdges = (a,p,b,ap=[],pb=[]) => [edge(a,p,"port","",ap),edge(p,b,"port","",pb)];
+const model = (label,group,description,nodes,edges, note=referenceDefault, reference) =>
+  ({label,group,description,note,nodes,edges,...(reference ? {reference}:{})});
+
+function tapped(second) {
+  const th1=second===3, a=second===4?"s4":"s3", x=second===4?68:49;
+  const label=th1?"TH1 · Tapped horn":"TH · Tapped horn";
+  const nodes=[close("s1",9,37,"S1 · closed"),joint("s2",30,37,"S2 · tap 1"),
+    (th1?joint:station)("s3",49,37,th1?"S3 · tap 2":"S3"),
+    (th1?station:joint)("s4",68,37,th1?"S4":"S4 · tap 2"),mouth("s5",91,37,"S5 · mouth"),
+    driver("drive",second===4?49:39.5,71,"One driver")];
+  const key=["s1","s2","s3","s4","s5"];
+  const lengths=["L12","L23","L34","L45"];
+  const ducts=key.slice(1).map((b,i)=>duct(key[i],b,lengths[i],[],
+    {startWidth:6+i*2,endWidth:8+i*2,labelOffset:14}));
+  return model(label,"tapped",th1
+    ? "In stock TH1 the two faces of the driver feed S2 and S3, leaving two segments from the second tap to the mouth."
+    : "In stock four-segment TH the two faces of the driver feed S2 and S4, leaving one segment from the second tap to the mouth.",
+    nodes,[...ducts,driverLink("drive","s2",[[30,71]]),driverLink("drive",a,[[x,71]])],
+    "Stock four-segment reference. "+(th1?"Stock TH1 requires four segments. ":"Stock three-segment TH uses S2 and S3 instead. ")
+      +"Our extended wizard lets you move both taps. Optional chambers and necks are omitted.");
+}
+
+function loaded(rear) {
+  const label=rear?"Rear-loaded horn":"Front-loaded horn";
+  const back=rear?air("outside",10,50,"above","left")
+    :chamber("back",21,50,"Rear chamber");
+  return model(label,"loaded",rear
+    ? "One face of the driver feeds the horn. The exposed diaphragm on the other side also radiates."
+    : "One driver face feeds the horn. The other is usually enclosed by a rear chamber.",
+    [back,driver("d",38,50),station("throat",50,50,"Throat"),station("mid",67,50,"Segment break"),
+    mouth("mouth",89,50)],[
+      driverLink("d",rear?"outside":"back"),driverLink("d","throat"),duct("throat","mid","",[],{startWidth:5,endWidth:13}),
+      duct("mid","mouth","",[],{startWidth:13,endWidth:24})],
+    "Reference layout, not to scale. Throat chamber or adapter omitted. "+(!rear?"If configured, the rear chamber may have a vent.":"Both sources can be combined in the power graph."));
+}
+
+function offset(idx) {
+  const mode=["OD","OD1","OD2"][idx-2], name=mode+" · Offset driver";
+  const xs=[9,30,49,68,91], ids=["s1","s2","s3","s4","s5"];
+  return model(name,"offset",
+    "One driver face feeds the horn at S"+idx+". One branch runs back to the closed end; the other leads to the mouth.",
+    [close("s1",xs[0],40,"S1 · closed"),...[2,3,4].map(n=>(n===idx?joint:station)("s"+n,xs[n-1],40,"S"+n+(n===idx?" · entry":""))),
+      mouth("s5",xs[4],40,"S5 · mouth"),driver("d",xs[idx-1],72,"Driver","below","up")],
+    [...ids.slice(1).map((v,i)=>duct(ids[i],v,"L"+(i+1)+(i+2),[],{startWidth:7+i*2,endWidth:9+i*2,labelOffset:14})),
+      driverLink("d","s"+idx)],
+    "Four-segment stock reference. The upstream branch ends closed. The extended design lets you move the driver entry to another internal station.");
+}
+
+function stubbed(idx) {
+  const xs=[25,45,64,83], ids=["s1","s2","s3","s4"],x=xs[idx-1];
+  const nodes=[driver("d",9,41,"Driver","below"),...ids.map((id,j)=>{
+    if(j===3) return mouth(id,xs[j],41,"S4 · mouth");
+    return (j===idx-1?joint:station)(id,xs[j],41,"S"+(j+1)+(j===idx-1?" · tee":""));
+  }),close("stub",x,74,"Closed stub","below","down")];
+  return model("SH"+idx+" · Stubbed horn","stubbed",
+    "A closed side branch tees into the main horn at S"+idx+(idx===4?", the mouth in this three-segment stock example.":"."),
+    nodes,[driverLink("d","s1"),...ids.slice(1).map((v,i)=>duct(ids[i],v,"L"+(i+1)+(i+2),[],{startWidth:7+i*2,endWidth:9+i*2,labelOffset:14})),
+      duct("s"+idx,"stub","Stub",[],{startWidth:8,endWidth:8})],
+    "Three main segments shown. The main mouth still radiates with the stub attached, even when the two share a station. The side branch is closed. Its junction and length are editable in the extended model.");
+}
+
+function compound(n) {
+  const m=n===0?"CH":"CH"+n, hasFrontStub=n>0, hasRearStub=n===3, rearPieces=n>=2?2:1;
+  const nodes=[driver("d",49,58,"One driver"),mouth("fout",89,32,hasFrontStub&&n>=2?"S3 · mouth 1":"Mouth 1"),
+    mouth("rout",11,32,"S6 · mouth 2","above","left")];
+  const edges=[];
+  if(!hasFrontStub) {
+    nodes.push(station("fin",61,32,"S1 · throat"));
+    edges.push(driverLink("d","fin",[[61,58]]),duct("fin","fout","1–3 front segments",[],{startWidth:7,endWidth:24,labelOffset:16}));
+  } else {
+    nodes.push(joint("fin",70,32,"S2 · front entry"),close("fdead",53,32,"S1","above","left"));
+    edges.push(driverLink("d","fin",[[70,58]]),duct("fin","fdead","Closed leg",[],{labelOffset:-14}),
+        duct("fin","fout",n===1?"1–2 sections":"L23",[],{startWidth:9,endWidth:23,labelOffset:16}));
+  }
+  if (hasRearStub) {
+    nodes.push(joint("rin",30,32,"S4/S5 · rear entry"),close("rdead",45,32,"S3","above","right"));
+    edges.push(driverLink("d","rin",[[30,58]]),duct("rin","rdead","Closed leg",[],{labelOffset:-14}),
+        duct("rin","rout","L56",[],{startWidth:9,endWidth:23,labelOffset:-16}));
+  } else if (rearPieces===2) {
+    nodes.push(station("rin",40,32,"S3 · rear throat"),station("rstep",26,32,"S4/S5"));
+    edges.push(driverLink("d","rin",[[40,58]]),duct("rin","rstep","L34",[],{startWidth:7,endWidth:13,labelOffset:-16}),
+        duct("rstep","rout","L56",[],{startWidth:13,endWidth:23,labelOffset:-16}));
+  } else {
+    nodes.push(station("rin",36,32,"S5 · rear throat"));
+    edges.push(driverLink("d","rin",[[36,58]]),duct("rin","rout","L56",[],{startWidth:7,endWidth:23,labelOffset:-16}));
+  }
+  const descriptions=[
+    "Both diaphragm faces feed separate horns at their throats. Stock CH has one to three front sections and one rear section.",
+    "The front face enters its horn at S2, with a short closed leg back to S1. The rear face feeds a single-section horn at its throat.",
+    "The front horn has a closed leg and offset entry at S2, as in CH1. The rear horn is throat-fed and has two serial sections rather than one.",
+    "Both sides have offset entries: each faces a horn mouth in one direction and a closed leg in the other.",
+  ];
+  return model(m+" · Compound horn","compound",descriptions[n],nodes,edges,
+    "Stock connectivity reference. Optional throat/rear chambers and adapter are omitted. The extended wizard varies the path section counts and the position of any offset entries; the two horn paths stay independent.",CH_SOURCE);
+}
+
+// H1–H4 retain the same routing and left-to-right orientation in all four
+// original diagrams. H5 is the closed loop tail and H6/H7 are reconnected.
+function paraflex(n) {
+  const coords={s1:[10,67],s2:[31,67],s3:[48,67],s4:[66,67],s5:[89,67]};
+  const nodes=[close("s1",...coords.s1,"S1 · closed","below"),joint("s2",...coords.s2,"S2","below"),
+    station("s3",...coords.s3,"S3","below"),joint("s4",...coords.s4,"S4","below"),mouth("s5",...coords.s5,"S5 · mouth","below")];
+  const edges=[
+    duct("s1","s2","H1",[],{labelOffset:-13,startWidth:6,endWidth:8}),
+    duct("s2","s3","H2",[],{labelOffset:-13,startWidth:8,endWidth:10}),
+    duct("s3","s4","H3",[],{labelOffset:-13,startWidth:10,endWidth:12}),
+    duct("s4","s5","H4",[],{labelOffset:-13,startWidth:12,endWidth:22}),
+  ];
+  const onLeft=n===1||n===3, x=onLeft?31:66, xClosed=onLeft?9:88, next=onLeft?"s4":"s2", nextX=onLeft?66:31, tap=onLeft?"s2":"s4";
+  const ph12=n<3, y=ph12?25:17;
+  nodes.push(close("s6",xClosed,y,"S6 · closed","above",onLeft?"left":"right"),joint("s7",x,y,"S7","above"));
+  edges.push(duct("s6","s7","H5",[],{labelOffset:14}));
+  if(ph12) {
+    const s8X=(x+nextX)/2;
+    nodes.push(station("s8",s8X,y,"S8","above"),driver("d",x,45,"Driver",onLeft?"left":"right","up"));
+    edges.push(duct("s7","s8","H6",[],{labelOffset:onLeft?14:-14}),duct("s8",next,"H7",[[nextX,y]],
+        {labelAt:{x:(s8X+nextX)/2,y:y+13},startWidth:9,endWidth:13}),
+      driverLink("d","s7"),driverLink("d",tap));
+    nodes.find(o=>o.id===next).label=(onLeft?"S4":"S2")+"/S9";
+  } else {
+    const s8Y=onLeft?46:42, dY=onLeft?32:54;
+    nodes.push(station("s8-return",nextX,y,"S8","above"),
+      station("s8-driver",x,s8Y,"S8",onLeft?"left":"right"),
+      driver("d",x,dY,"Driver",onLeft?"left":"right","up"));
+    edges.push(duct("s7","s8-return","H6",[],{labelOffset:onLeft?14:-14,startWidth:8,endWidth:10}),
+        duct("s8-return",next,"",[],{startWidth:10,endWidth:10}));
+    if(n===3) edges.push(driverLink("d","s7"),driverLink("d","s8-driver"),
+      duct("s8-driver","s2","H7",[],{labelAt:{x:36,y:55},startWidth:9,endWidth:11}));
+    else edges.push(duct("s7","s8-driver","H7",[],{labelAt:{x:71,y:32},startWidth:11,endWidth:9}),
+      driverLink("d","s8-driver"),driverLink("d","s4"));
+    nodes.find(o=>o.id===tap).label=(onLeft?"S2":"S4")+"/S9";
+    // In PH4 H7 reaches the S7-area junction, with S9 at that junction, not at main S4.
+    if(n===4) {
+      nodes.find(o=>o.id==="s4").label="S4";
+      nodes.find(o=>o.id==="s7").label="S7/S9";
+    }
+  }
+  const descriptions=[
+    "The driver connects the loop at S7 to the main horn at S2. The H6–H7 return joins the mouth-side junction at S4.",
+    "The driver connects the loop at S7 to the main horn at S4. The H6–H7 return joins the closed-end-side junction at S2.",
+    "H7 is on the driver-to-main S2 leg. The H6 return joins the mouth-side S4 junction separately.",
+    "H7 is on the driver leg into the loop. The driver couples to main S4; the separate H6 return joins main S2.",
+  ];
+  return model("PH"+n+" · Paraflex","paraflex",descriptions[n-1],nodes,edges,
+    "Stock reference. H1–H4 are the main horn; H5–H7 are the loop. S1 and S6 are closed. "
+    +(ph12?"The loop meets the main horn at S9.":"S8 is an entered area used at two separate points, not an extra connection."),
+    PH_SOURCE);
+}
+
+const drawings = {
+  th:tapped(4),th1:tapped(3),
+  "front-loaded":loaded(false),"rear-loaded":loaded(true)
+};
+for(let i=2;i<=4;i++) drawings[["od","od1","od2"][i-2]]=offset(i);
+for(let i=1;i<=4;i++) drawings["sh"+i]=stubbed(i);
+for(let i=0;i<=3;i++) drawings[i===0?"ch":"ch"+i]=compound(i);
+for(let i=1;i<=4;i++) drawings["ph"+i]=paraflex(i);
+
+export const topologyDiagrams=drawings;
+export function getTopologyDiagram(template, _state) {
+  const id=typeof template==="string"?template:template?.id;
+  return topologyDiagrams[String(id||"").toLowerCase()] ||
+      topologyDiagrams[String(template?.topology||"").toLowerCase()] || null;
+}
+
+
+// These are reduced chamber networks. A chamber may be distributed, and its
+// driver position, sealed sub-volumes, losses and optional passive swaps are
+// not intended to be visible in a topology-selection thumbnail.
+const boxNote = "Connections only; chamber and port dimensions are not shown.";
+const c = (i,x,y) => chamber("c"+i,x,y,"Chamber "+i,"above",52,24);
+const p = (i,x,y,align="above") => port("p"+i,x,y,"Port "+i,align);
+const out = (i,x,y,align="above") => air("out"+i,x,y,align);
+const d = (x,y) => driver("d",x,y);
+
+function basicBP(id) {
+  const config={
+    bp4:["BP4 · 4th-order bandpass","One chamber vents through Port 1. The other driver face sees a sealed chamber."],
+    bp6s:["BP6S · 6th-order series bandpass","Port 2 couples the two chambers internally. Only Port 1 vents to outside air."],
+    bp6p:["BP6P · 6th-order parallel bandpass","Each driver face feeds its own chamber and exterior port. The two ports do not join inside."],
+  }[id];
+  const nodes=[d(49,40),c(2,29,40),c(1,68,40),p(1,81,40),out(1,95,40)];
+  const edges=[driverLink("d","c1"),driverLink("d","c2"),...portEdges("c1","p1","out1")];
+  if(id==="bp6p") {
+    nodes.push(p(2,16,40),air("out2",5,40,"above","left"));
+    edges.push(...portEdges("c2","p2","out2"));
+  } else if(id==="bp6s") {
+    nodes.push(p(2,49,72,"below"));
+    edges.push(...portEdges("c2","p2","c1",[[29,72]],[[68,72]]));
+  }
+  return model(config[0],"bandpass-six",config[1],nodes,edges,boxNote);
+}
+
+function bp8parallel() {
+  const nodes=[d(15,50),c(1,36,30),p(1,52,30),c(3,68,50),p(3,82,50),out(3,95,50),
+    c(2,36,73),p(2,52,73,"below")];
+  const edges=[driverLink("d","c1",[[15,30]]),driverLink("d","c2",[[15,73]]),
+    ...portEdges("c1","p1","c3",[],[[68,30]]),...portEdges("c2","p2","c3",[],[[68,73]]),
+    ...portEdges("c3","p3","out3")];
+  return model("BP8P · 8th-order parallel bandpass","bandpass-eight",
+    "Each driver chamber feeds the same third chamber, one through Port 1 and one through Port 2. Port 3 is the single outlet.",
+    nodes,edges,boxNote);
+}
+function bp8series() {
+  const nodes=[d(14,48),joint("join",26,30,"Drive-side junction","below"),
+    c(1,42,30),p(1,55,30),c(3,68,30),p(3,81,30),out(3,95,30),c(2,32,73),p(2,52,73,"below")];
+  const edges=[driverLink("d","join",[[14,30]]),driverLink("d","c2",[[14,73]]),joinLink("join","c1"),
+    ...portEdges("c1","p1","c3"),...portEdges("c3","p3","out3"),
+    ...portEdges("c2","p2","join",[],[[52,53],[26,53]])];
+  return model("BP8S · 8th-order series bandpass","bandpass-eight",
+    "Chamber 2 returns through Port 2 to the driver-side junction upstream of Chamber 1. Chamber 1 feeds Chamber 3 through Port 1; Port 3 vents outside.",
+    nodes,edges,boxNote);
+}
+function bpa() {
+  const nodes=[d(14,48),joint("a",25,29,"", "above"),c(1,39,29),p(1,60,29),out(1,85,29),
+    c(2,39,72),joint("b",68,72,""),p(2,81,72,"below"),out(2,95,72),p(3,51,50)];
+  const edges=[driverLink("d","a",[[14,29]]),joinLink("a","c1"),driverLink("d","c2",[[14,72]]),
+    ...portEdges("c1","p1","out1"),joinLink("c2","b"),...portEdges("b","p2","out2"),
+    ...portEdges("a","p3","b",[[25,50]],[[68,50]])];
+  return model("BPA · Bandpass A","bandpass-abc",
+    "Two external vents, Ports 1 and 2. Internal Port 3 links the first drive-side junction to the junction between Chamber 2 and Port 2.",
+    nodes,edges,boxNote);
+}
+function bpbc(isC) {
+  const nodes=[d(13,47),c(1,35,29),p(1,49,29),c(3,63,29),p(3,79,29),out(3,94,29),c(2,35,72)];
+  const edges=[driverLink("d","c1",[[13,29]]),driverLink("d","c2",[[13,72]]),
+    ...portEdges("c1","p1","c3"),...portEdges("c3","p3","out3")];
+  if(isC) {
+    nodes.push(p(2,60,72,"below"),out(2,82,72));
+    edges.push(...portEdges("c2","p2","out2"));
+  }
+  return model(isC?"BPC · Bandpass C":"BPB · Bandpass B","bandpass-abc",isC
+    ? "Chamber 1 feeds Chamber 3 through Port 1, then vents through Port 3. Chamber 2 separately vents through Port 2."
+    : "Chamber 1 feeds Chamber 3 through Port 1, then vents through Port 3. The opposite Chamber 2 is sealed; there is no Port 2.",
+    nodes,edges,boxNote);
+}
+function dbr() {
+  const nodes=[air("front",7,26,"above","left"),d(25,44),c(1,42,70),p(1,55,70,"below"),
+    c(2,69,70),p(2,83,70,"below"),out(2,96,70)];
+  const edges=[driverLink("d","front",[[25,26]]),driverLink("d","c1",[[25,70]]),
+    ...portEdges("c1","p1","c2"),...portEdges("c2","p2","out2")];
+  return model("DBR · Double bass reflex","reflex",
+    "The front diaphragm radiates directly. Behind it, Chamber 1 feeds Chamber 2 via internal Port 1; Port 2 vents to outside air.",
+    nodes,edges,boxNote);
+}
+function abc() {
+  const nodes=[air("front",6,23,"above","left"),d(19,43),c(1,36,63),joint("tee",49,63,"", "below"),
+    p(1,66,41),out(1,91,41),p(3,61,79,"below"),c(2,72,79),p(2,83,79,"below"),out(2,96,79)];
+  const edges=[driverLink("d","front",[[19,23]]),driverLink("d","c1",[[19,63]]),joinLink("c1","tee"),
+    ...portEdges("tee","p1","out1",[[49,41]]),...portEdges("tee","p3","c2",[[49,79]]),...portEdges("c2","p2","out2")];
+  return model("ABC · Two chambers, three ports","reflex",
+    "Front diaphragm radiation plus two outside vents. Chamber 1 feeds Port 1 and also feeds Chamber 2 through internal Port 3. Chamber 2 vents through Port 2.",
+    nodes,edges,boxNote);
+}
+function ordinaryBox(mode) {
+  const pR=mode==="passive-radiator", vent=mode==="bass-reflex";
+  const enclosed=!pR&&!vent;
+  const nodes=[air("front",enclosed?22:10,43,"above","left"),driver("d",enclosed?50:33,43),
+    chamber("ch",enclosed?78:56,43,"Rear chamber")];
+  const edges=[driverLink("d","front"),driverLink("d","ch")];
+  let description,label;
+  if(pR) {
+    nodes.push(pr("passive",76,43),air("out",94,43)); 
+    edges.push(diaphragmLink("ch","passive"),diaphragmLink("passive","out"));
+    description="The driver radiates directly from the front. Its rear chamber moves an unpowered diaphragm instead of a port.";
+    label="Passive radiator box";
+  } else if(vent) {
+    nodes.push(port("rear-port",76,43,"Port"),air("out",94,43));
+    edges.push(...portEdges("ch","rear-port","out"));
+    description="The front diaphragm radiates directly; the rear chamber couples to air through an open vent.";
+    label="Bass reflex · Vented box";
+  } else {
+    description="The front diaphragm radiates directly. The rear chamber has no port or passive diaphragm.";
+    label="Sealed box";
+  }
+  return model(label,"reflex",description,nodes,edges,boxNote);
+}
+function direct(mode) {
+  let label,description,note=referenceDefault;
+  const front=air("front",90,48),rear=air("rear",10,48,"above","left");
+  const nodes=[driver("d",50,48),front],edges=[];
+  if(mode==="infinite_baffle") {
+    edges.push(driverLink("d","front"));
+    nodes.push(close("baffle",17,48,"Rear isolated","above","left"));
+    label="Infinite baffle"; description="Only the front is radiated in this reference. The baffle isolates the rear side from the modeled field.";
+    note="The rear isolation marker is not a sealed box or a modeled rear chamber.";
+  } else if(mode==="unbaffled" || mode==="flat_baffle") {
+    edges.push(driverLink("d","front"),driverLink("d","rear"));nodes.push(rear);
+    label=mode==="unbaffled"?"Unbaffled driver":"Finite flat baffle";
+    description=mode==="unbaffled"
+      ?"Both diaphragm faces radiate without an enclosure or baffle extension."
+      :"Both faces radiate from a finite baffle. The plate separates the openings without enclosing either side.";
+    if(mode==="flat_baffle") {
+      const b=station("plate",50,18,"Baffle");
+      nodes.push(b);
+      edges.push(edge("plate","d","wire"));
+      note="The line to the baffle label is an annotation, not a duct. Baffle edge diffraction is represented by the selected solver model, not shown as a cabinet path.";
+    }
+  } else {
+    label=mode==="h_frame"?"H-frame":"U-frame";
+    description=mode==="h_frame"
+      ?"A baffle holds the driver between front and rear ducts. Both ends are open."
+      :"The rear face of the driver radiates through a duct; the front face opens directly to air.";
+    nodes.push(mouth("r-mouth",21,48,"Rear mouth","below","left"),station("r-throat",37,48,"Rear throat","above"));
+    edges.push(driverLink("d","r-throat"),duct("r-throat","r-mouth","Rear duct",[],{startWidth:17,endWidth:17,labelOffset:-14}));
+    if(mode==="h_frame") {
+      nodes.pop(); // redraw throats farther from the symbol in this two-duct model.
+      nodes.push(station("r-throat",34,48,"Rear throat"),station("f-throat",66,48,"Front throat"),mouth("f-mouth",82,48,"Front mouth","below"));
+      nodes.splice(nodes.findIndex(x=>x.id==="front"),1);
+      edges.push(driverLink("d","f-throat"),duct("f-throat","f-mouth","Front duct",[],{startWidth:17,endWidth:17,labelOffset:14}));
+    } else edges.push(driverLink("d","front"));
+    note="Both faces radiate into air. "+(mode==="u_frame"?"This wizard preset puts the duct on the rear. ":"")+"Duct depths are editable; the reference is not to scale.";
+  }
+  return model(label,"direct-baffle",description,nodes,edges,note);
+}
+
+Object.assign(drawings,{
+  bp4:basicBP("bp4"),bp6s:basicBP("bp6s"),bp6p:basicBP("bp6p"),
+  bp8s:bp8series(),bp8p:bp8parallel(),bpa:bpa(),bpb:bpbc(false),bpc:bpbc(true),
+  dbr:dbr(),abc:abc(),
+  "bass-reflex":ordinaryBox("bass-reflex"),"passive-radiator":ordinaryBox("passive-radiator"),sealed:ordinaryBox("sealed"),
+  infinite_baffle:direct("infinite_baffle"),unbaffled:direct("unbaffled"),flat_baffle:direct("flat_baffle"),
+  h_frame:direct("h_frame"),u_frame:direct("u_frame"),
+});
+

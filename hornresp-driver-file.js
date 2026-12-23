@@ -1,0 +1,64 @@
+/** Stock Hornresp driver text, distinct from a stock enclosure record. */
+const BASIC = ["Sd","Bl","Cms","Rms","Mmd","Le","Re"];
+// The later Le and Rms are not the basic inductance and suspension damping.
+const EXTRA = [
+  ["Pmax","Pmax"],["Xmax","Xmax"],["Re'","rePrime"],["Leb","Leb"],["Le","semiLe"],["Ke","Ke"],
+  ["Rss","Rss"],["Rms","dampingRms"],["Ams","Ams"],["LossyLe","LossyLe"],
+  ["SemiInductance","SemiInductance"],["Damping","Damping"]
+];
+const FLAG = new Set(["LossyLe","SemiInductance","Damping"]);
+const nonnegative = new Set(["Le","Rms"]);
+const number = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i;
+const basicLabels = new Map(BASIC.map(key=>[key.toLowerCase(),key]));
+const extraLabels = new Map(EXTRA.map(([label,key])=>[label.toLowerCase(),key]));
+const nameText = name => typeof name==="string" ? name.replace(/[\x00-\x1f]/g," ").trim().slice(0,160) : "";
+
+export function cleanHornrespDriverData(data) {
+  if(!data || typeof data!=="object" || Array.isArray(data))return undefined;
+  const extra={};
+  for(const [,key] of EXTRA){
+    const value=data.extra?.[key];
+    if(Number.isFinite(value)&&value>=0&&(!FLAG.has(key)||value===0||value===1))extra[key]=value;
+  }
+  const name=nameText(data.name);
+  return name||Object.keys(extra).length ? {name,extra} : undefined;
+}
+
+export function parseHornrespDriver(text) {
+  if(typeof text!=="string") throw new Error("Choose a Hornresp driver text file.");
+  const lines=text.replace(/^\uFEFF/,"").split(/\r\n|\n|\r/).map(s=>s.trim()).filter(Boolean);
+  const name=nameText(lines.shift());
+  const values={}, extra={};
+  if(!name||name.includes("\0"))throw new Error("This Hornresp driver file has no name.");
+  for(const row of lines){
+    const field=row.match(/^([a-z][a-z0-9]*['’]?)\s*=\s*(.*?)$/i);
+    if(!field)throw new Error("Choose a Hornresp driver text file, not an enclosure record.");
+    const label=field[1].replace("’","'").toLowerCase(), raw=field[2];
+    const basic=basicLabels.get(label);
+    const isBasic=basic && !Object.hasOwn(values,basic);
+    const key=isBasic?basic:extraLabels.get(label);
+    const dest=isBasic?values:extra;
+    if(!key || Object.hasOwn(dest,key))throw new Error("Unexpected or repeated Hornresp driver field: "+field[1]+".");
+    const value=number.test(raw)?Number(raw.replace(",",".")):NaN;
+    if(!Number.isFinite(value)||value<0||(isBasic&&!nonnegative.has(key)&&value===0)||
+      (FLAG.has(key)&&value!==0&&value!==1))throw new Error("Invalid value for "+field[1]+".");
+    dest[key]=value;
+  }
+  const missing=BASIC.filter(key=>!Object.hasOwn(values,key));
+  if(missing.length)throw new Error("This Hornresp driver file is missing "+missing.join(", ")+".");
+  return {format:"hornresp-driver",version:1,values,hornrespDriver:{name,extra}};
+}
+
+export function hornrespDriverDownload(record, fallbackName) {
+  const data=cleanHornrespDriverData(record?.hornrespDriver);
+  const name=nameText(fallbackName)||data?.name||"Hornresp driver";
+  const values=record?.values||{};
+  if(BASIC.some(key=>!Number.isFinite(values[key])||values[key]<0||(!nonnegative.has(key)&&values[key]===0)))
+    throw new Error("Complete the seven basic driver measurements before exporting.");
+  const format=n=>String(n).replace("e","E");
+  const lines=[name,"",...BASIC.map(key=>key+" = "+format(values[key]))];
+  for(const [label,key] of EXTRA){
+    lines.push(label+" = "+format(data?.extra[key]??(key==="rePrime"?values.Re:0)));
+  }
+  return {text:lines.join("\r\n")+"\r\n",suggestedName:name+".txt",encoding:"windows-1252"};
+}

@@ -1,0 +1,305 @@
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:100%;color:#172333;background:#ecf0f4;color-scheme:light;--paper:#fff;--line:#b8c4d2;--muted:#4d5d71;--ink:#172333;--accent:#165a9d;--surface:#e8eef6;--panel:#fff;--line-strong:#899cb1}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh}
+:focus-visible{outline:2px solid #145a95;outline-offset:2px}
+button,select,input{font:inherit;color:inherit}
+button,select,input[type="number"],input[type="text"]{border:1px solid var(--line-strong);border-radius:3px;background:#fff;min-height:1.9rem;padding:.17rem .45rem;font-size:.875rem}
+button{background:#edf3fa;cursor:pointer;font-weight:550}
+button:hover:not(:disabled){background:#dbe9f8}
+button:disabled{opacity:.53;cursor:default}
+select{appearance:none;padding-right:1.4rem;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%234d5d71' stroke-width='1.5'/%3E%3C/svg%3E") right .42rem center/10px no-repeat}
+/* Paint a smaller circle inside the normal-size native slider control. */
+input[type="range"]{
+  appearance:none;-webkit-appearance:none;min-width:0;min-block-size:1.5rem;
+  --slider-fill:var(--accent);--slider-track:var(--line-strong);
+  background:linear-gradient(var(--slider-track),var(--slider-track)) center/calc(100% - 1rem) 3px no-repeat
+}
+input[type="range"]::-webkit-slider-runnable-track{height:1rem;background:transparent}
+input[type="range"]::-webkit-slider-thumb{
+  appearance:none;-webkit-appearance:none;box-sizing:border-box;
+  width:1rem;height:1rem;border:3px solid transparent;border-radius:50%;
+  background:var(--slider-fill) padding-box
+}
+input[type="range"]::-moz-range-track{height:1rem;background:transparent}
+input[type="range"]::-moz-range-progress{background:transparent}
+input[type="range"]::-moz-range-thumb{
+  box-sizing:border-box;width:1rem;height:1rem;border:3px solid transparent;border-radius:50%;
+  background:var(--slider-fill) padding-box
+}
+@media(forced-colors:active){
+  input[type="range"]{forced-color-adjust:none;--slider-fill:ButtonText;--slider-track:GrayText}
+}
+h1,h2,h3,p{margin:0}
+h1{font-size:1.05rem}
+h2,h3{font-size:.925rem}
+.app-bar{display:flex;justify-content:space-between;align-items:center;gap:.65rem 1.25rem;flex-wrap:wrap;background:#f8fafc;border-bottom:1px solid var(--line);padding:.58rem .85rem}
+.identity{display:flex;align-items:baseline;gap:.7rem;flex-wrap:wrap}
+.identity span,.section-bar span{font-size:.82rem;color:var(--muted)}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}
+#calculation-indicator{visibility:hidden;white-space:nowrap;color:var(--ink);font-size:.82rem;padding-inline:.3rem}
+#calculation-indicator[data-active=true]{visibility:visible}
+.unit-field{font-size:.875rem;margin-left:.35rem}
+.workspace{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,5fr);gap:.55rem;padding:.55rem;min-height:calc(100vh - 5rem);align-items:stretch}
+.editor-pane{display:flex;flex-direction:column;gap:.55rem;min-width:0}
+.pane{border:1px solid var(--line);background:var(--paper);min-width:0}
+.section-bar{display:flex;align-items:center;justify-content:space-between;gap:.4rem;min-height:2rem;padding:.25rem .55rem;background:#e6edf6;border-bottom:1px solid var(--line)}
+#schematic,#schematic-topology,#editor{padding:.5rem;min-width:0}
+#schematic-topology>.hr-topology-diagram{max-width:47rem;margin:0}
+.system-model-bar{flex-wrap:wrap}
+#model-views{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.2rem}
+html #model-views button{padding:.23rem .48rem;min-height:1.65rem;font-size:.78rem}
+html #model-views button[aria-pressed=true]{
+  background:var(--hr-theme-plot-button-on,var(--desk-hover,#dcecf4));
+  color:var(--hr-theme-plot-button-ink,var(--ink,#172333));
+  border-color:var(--hr-theme-plot-button-line,var(--accent,#165a9d));
+}
+.charts-pane{display:flex;flex-direction:column;min-height:33rem}
+#plots{flex:1;min-width:0;display:flex;flex-direction:column;padding:.4rem}
+#welcome,#warnings{margin:.55rem;padding:.45rem .55rem;background:#f1f6fc;font-size:.875rem}
+#warnings{background:#fff4e1;border-left:3px solid #a5611a}
+#status{position:sticky;bottom:0;z-index:2;font-size:.875rem;color:var(--muted);padding:.26rem .75rem;border-top:1px solid var(--line);background:#f8fafc;min-height:1.9rem}
+[data-error="true"]{color:#9b2525!important}
+dialog{width:min(43rem,calc(100vw - 1rem));max-height:calc(100vh - 2rem);overflow:auto;padding:.85rem;border:1px solid var(--line-strong);border-radius:4px;color:var(--ink);background:white;box-shadow:0 12px 50px #15203140}
+dialog::backdrop{background:#12243a55}
+fieldset{margin:.55rem 0;padding:.4rem;min-inline-size:0;border:1px solid var(--line)}
+legend{font-size:.88rem;font-weight:650;padding:0 .25rem}
+.editor-form,.editor-step,.editor-section,.editor-group{display:grid;gap:.4rem;min-width:0}
+.editor-field,.editor-row,.editor-nav,.editor-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.28rem .4rem;min-width:0}
+.editor-field{position:relative}
+.editor-field label,.editor-range,.editor-row label{font-size:.875rem}
+.editor-field input[type="number"]{width:7.25rem}
+.editor-field input[type="range"]{flex:1 0 8rem}
+.editor-tip{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.editor-floating-tip{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:max-content;max-width:min(22rem,calc(100vw - 1rem));padding:.35rem .5rem;border:1px solid #576a7c;border-radius:3px;background:#f5f8fc;color:#172333;box-shadow:0 2px 8px #12243a33;font-size:.85rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere;pointer-events:none}
+.editor-topology-note{font-size:.875rem;color:var(--muted);margin:.25rem 0}
+.editor-muted{font-size:.85rem;color:var(--muted)}
+.editor-nav,.editor-actions{justify-content:flex-end;padding-top:.4rem}
+#editor :is(button,select,input){max-width:100%}
+#editor table{width:100%;border-collapse:collapse;font-size:.875rem}
+#editor th,#editor td{padding:.15rem .14rem;text-align:left}
+#editor table input{width:100%;min-width:3.5rem}
+#editor table select{width:100%}
+[hidden]{display:none!important}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}.editor-pane{order:1}.charts-pane{min-height:32rem}.identity span{display:none}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .12s}}
+.fine-print{font-size:.8rem;color:var(--muted);padding:.25rem .55rem .5rem}
+.fine-print summary{cursor:pointer;width:fit-content}
+.editor-review{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.3rem .8rem;font-size:.9rem}
+.editor-review dt{font-weight:600}
+.editor-review dd{margin:0}
+.editor-wizard-heading{font-size:1.05rem;margin-bottom:.2rem}
+.editor-geometry summary{cursor:pointer;font-size:.875rem;font-weight:600}
+.editor-step{padding-top:.35rem}
+.editor-label{font-weight:550}
+/* The workspace starts genuinely empty. With a record open, the two sides scroll
+   independently so editing a long horn doesn't extend the response dashboard. */
+@media(min-width:1001px) and (min-height:650px){
+  body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+  .app-bar,#status{flex:none}
+  .workspace{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+  .editor-pane{overflow:auto;scrollbar-gutter:stable;min-height:0}
+  .charts-pane{min-height:0;overflow:auto}
+  #plots{min-height:0;padding:.2rem .3rem}
+}
+#editor .editor-grid{font-size:.81rem;margin-bottom:.35rem}
+#editor .editor-grid th,#editor .editor-grid td{padding:.08rem .15rem}
+#editor .editor-grid tr:nth-child(even){background:#f2f6fa}
+.editor-grid .editor-table-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.editor-grid .editor-row{width:100%;flex-wrap:nowrap}
+.editor-grid .editor-number{max-width:7rem}
+.editor-grid input.editor-range{width:auto!important;min-width:2rem!important;flex:1 1 4rem}
+.editor-grid :is(input,select){min-height:1.55rem;font-size:.8rem;padding-block:.1rem}
+
+@media(min-width:1001px) and (min-height:650px){#status{margin-top:auto}}
+
+/* The chooser shows the stock layout as a reference, not a simulated cabinet drawing. */
+.editor-topology-diagrams{display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem;margin-block:.35rem;min-width:0}
+.editor-topology-diagrams[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.editor-topology-diagrams[data-count="1"] .editor-topology-diagram-pane{max-width:60rem;width:100%;justify-self:center}
+.editor-topology-compare-control:empty{display:none}
+.editor-topology-diagram-pane{min-width:0;border:1px solid var(--line);border-radius:3px;background:#f9fbfd;padding:.45rem}
+.editor-topology-diagram-pane figure{margin:0;min-width:0}
+@media(max-width:1099px){.editor-topology-diagrams[data-count="2"]{grid-template-columns:minmax(0,1fr)} .editor-topology-diagram-pane{max-width:48rem;width:100%;justify-self:center}}
+.editor-topology-diagram-title{font-size:.875rem;margin:.05rem .2rem .15rem}
+
+/* One 4:3 window. It does not grow on ultrawide displays or resize between steps. */
+#wizard[open]{
+  --wizard-width:min(56rem,calc(100dvw - 1.25rem),calc((100dvh - 1.25rem) * 4 / 3));
+  position:fixed;
+  inset:50% auto auto 50%;
+  transform:translate(-50%,-50%);
+  margin:0;
+  width:var(--wizard-width);
+  height:calc(var(--wizard-width) * .75);
+  min-width:0;
+  min-height:0;
+  max-width:none;
+  max-height:none;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+  overflow:hidden;
+}
+#wizard>.editor-step{
+  display:block;
+  min-width:0;
+  min-height:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  padding:.45rem .45rem .35rem .1rem;
+}
+#wizard>.editor-step>.editor-field{margin:.35rem 0}
+#wizard>.editor-nav{
+  block-size:2.75rem;
+  min-block-size:2.75rem;
+  max-block-size:2.75rem;
+  border-top:1px solid var(--line);
+  margin-top:.3rem;
+  padding:.25rem 0 0;
+  flex-wrap:nowrap;
+  align-items:center;
+}
+.editor-path{max-inline-size:100%;min-inline-size:0;padding:.45rem .6rem .55rem}
+.editor-geometry-scroll{container-type:inline-size;min-width:0;max-width:100%;overflow:auto;overscroll-behavior-inline:contain;padding:.1rem}
+.editor-geometry-grid{width:100%;border-collapse:collapse;font-size:.875rem;table-layout:fixed}
+.editor-geometry-col-station,.editor-geometry-col-segment{width:8%}
+.editor-geometry-col-area,.editor-geometry-col-length{width:29%}
+.editor-geometry-col-flare{width:26%}
+.editor-geometry-grid :is(th,td){padding:.18rem .33rem;text-align:left;vertical-align:middle;overflow-wrap:anywhere}
+.editor-geometry-grid thead th{font-weight:650;border-bottom:1px solid var(--line)}
+.editor-geometry-grid td>.editor-field{margin:0}
+.editor-geometry-grid .editor-row{width:100%;min-width:0;gap:.3rem}
+.editor-geometry-grid .editor-number,#editor .editor-geometry-grid .editor-number{width:5.6rem;max-width:100%;min-width:3.1rem;flex:0 1 5.6rem}
+.editor-geometry-grid .editor-table-label{width:1px;height:1px}
+.editor-geometry-grid :is(input,select){min-height:1.65rem}
+.editor-geometry-grid .editor-row>.editor-range{width:auto;flex:1 1 4rem;min-width:2rem}
+.editor-geometry-flare :is(.editor-field,select){min-width:0;max-width:100%}
+
+/* On narrow windows, keep S and L side-by-side but give the flare its own line. */
+@container(max-width:39rem){
+  .editor-geometry-grid,.editor-geometry-grid tbody,.editor-geometry-grid thead{display:block;max-width:100%}
+  .editor-geometry-grid colgroup{display:none}
+  .editor-geometry-grid tr{
+    display:grid;
+    grid-template-columns:clamp(2rem,11cqw,3.4rem) minmax(0,1fr) clamp(2.2rem,11cqw,3.4rem) minmax(0,1fr);
+    align-items:center;
+    width:100%;
+  }
+  .editor-geometry-grid :is(th,td){min-width:0;width:auto!important;padding:.15rem .18rem}
+  .editor-geometry-grid thead th:nth-child(5),.editor-geometry-empty{display:none}
+  .editor-geometry-grid .editor-geometry-flare{
+    grid-column:2/-1;
+    padding-bottom:.4rem;
+    align-self:start;
+  }
+  .editor-geometry-flare>.editor-field>.editor-table-label{
+    position:static;clip-path:none;width:auto;height:auto;font-size:.76rem;font-weight:500;
+  }
+  .editor-geometry-grid .editor-number,#editor .editor-geometry-grid .editor-number{
+    flex:0 1 4.4rem;min-width:2.8rem;width:4.4rem;
+  }
+  .editor-geometry-grid .editor-row{gap:.2rem}
+  .editor-geometry-grid .editor-row>.editor-range,#editor .editor-geometry-grid .editor-row>.editor-range{
+    flex:1 1 3rem;min-width:1.25rem!important;
+  }
+  .editor-geometry-grid .editor-geometry-pair{border-bottom:1px solid #dce4ec}
+}
+
+
+/* Measurement fields should stay close to their labels even in a wide sidebar. */
+#wizard .editor-driver,#wizard .editor-drive{max-inline-size:36rem}
+.hr-driver-panel .hr-driver-grid{inline-size:100%;max-inline-size:31rem}
+#wizard .hr-driver-grid input.editor-number,#editor .hr-driver-grid input.editor-number{
+  inline-size:14ch;
+  max-inline-size:100%;
+}
+#schematic>.hr-system-schematic,#schematic.hr-system-schematic>.hr-schematic-figure{
+  max-inline-size:47rem;
+}
+
+/* Web version of the desktop commands, without duplicating the toolbar. */
+#web-app-menu{flex:0 0 auto;position:relative}
+.app-bar .identity{margin-inline-end:auto}
+.workspace.web-readonly{grid-template-columns:minmax(0,1fr)}
+#web-help p{margin:.45rem 0;line-height:1.5}
+
+/* Driver arrangements use one T/S measurement set for all physical cones. */
+.editor-driver-arrangement{min-width:0;max-width:100%}
+.editor-driver-arrangement-controls{display:grid;gap:.4rem;min-width:0}
+.editor-driver-arrangement-summary{font-size:.88rem;font-weight:650}
+.editor-driver-adjustment{font-size:.84rem;line-height:1.35;color:var(--muted);margin-block:.2rem}
+.editor-arrangement-setup{display:flex;align-items:end;gap:.4rem .75rem;flex-wrap:wrap}
+.editor-arrangement-setup>.editor-field{min-width:0;display:flex;align-items:center;gap:.25rem .36rem}
+.editor-arrangement-setup input[type=number]{width:4rem}
+.editor-arrangement-table{border-collapse:collapse;width:100%;table-layout:fixed;margin-block:.14rem;font-size:.84rem}
+.editor-arrangement-table caption{text-align:left;font-weight:650;margin-block:.12rem}
+.editor-arrangement-table :is(th,td){text-align:left;padding:.16rem .22rem;min-width:0;overflow-wrap:anywhere;vertical-align:middle}
+.editor-arrangement-table thead th{border-bottom:1px solid var(--line)}
+.editor-arrangement-table .editor-geometry-col-mount-number{width:17%}
+.editor-arrangement-table .editor-geometry-col-mount-type{width:43%}
+.editor-arrangement-table .editor-geometry-col-tap-start,.editor-arrangement-table .editor-geometry-col-tap-end{width:20%}
+.editor-arrangement-table .editor-field{display:block}
+.editor-arrangement-table select{width:100%;max-width:100%;min-width:0;font-size:.83rem;min-height:1.8rem}
+
+/* Full-time geometry inputs, in the same position as the horn editor. */
+.editor-model-settings,.editor-direct-controls,.editor-direct-group{display:grid;gap:.35rem;min-width:0}
+.editor-direct-group+.editor-direct-group{border-top:1px solid var(--line);padding-top:.35rem}
+.editor-direct-heading{font-size:.81rem;margin:0;font-weight:650}
+.editor-direct-setting>.editor-field{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:.25rem .4rem}
+.editor-direct-setting .editor-label{overflow-wrap:anywhere}
+#editor .editor-direct-setting .editor-row{flex-wrap:nowrap;width:100%}
+#editor .editor-direct-setting input[type=range]{flex:1 1 2rem;min-width:2rem}
+#editor .editor-direct-setting input[type=number]{flex:0 1 5.4rem;min-width:3.65rem;width:5.4rem}
+#editor .editor-direct-setting select{width:100%;min-width:0}
+
+/* Separate the number at the end of each S control from the next L label. */
+#editor .editor-geometry-grid .editor-geometry-segment,
+#editor .editor-geometry-grid thead th:nth-child(3),
+#wizard .editor-geometry-grid .editor-geometry-segment,
+#wizard .editor-geometry-grid thead th:nth-child(3){padding-inline-start:.65rem}
+.editor-amp-power{display:grid;gap:.35rem;margin-top:.45rem;padding-top:.45rem;border-top:1px solid var(--line);min-width:0}
+.editor-power-readouts{display:grid;gap:.2rem;margin:0;font-size:.84rem}
+.editor-power-readout{display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .65rem;justify-content:space-between}
+.editor-power-readout dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+
+/* Use the active palette for slim, rounded scrollbars across the web app. */
+:root{--hr-scroll-thumb:var(--line-strong);--hr-scroll-width:6px}
+*,*::before,*::after{scrollbar-width:thin;scrollbar-color:var(--hr-scroll-thumb) transparent}
+@media(any-pointer:coarse){:root{--hr-scroll-width:9px}}
+@media(forced-colors:none){
+  @supports selector(::-webkit-scrollbar){
+    *,*::before,*::after{scrollbar-width:auto;scrollbar-color:auto}
+    ::-webkit-scrollbar{width:var(--hr-scroll-width);height:var(--hr-scroll-width)}
+    ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+    ::-webkit-scrollbar-thumb{background:var(--hr-scroll-thumb);border-radius:999px}
+    ::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+    ::-webkit-scrollbar-button{display:none}
+  }
+}
+.editor-arrangement-pair{margin-top:.2rem}
+.editor-arrangement-pair .editor-label{display:block;font-size:.77rem;margin-bottom:.1rem}
+.editor-arrangement-table:has(.editor-arrangement-pair) .editor-geometry-col-mount-number{width:15%}
+.editor-arrangement-table:has(.editor-arrangement-pair) .editor-geometry-col-mount-type{width:49%}
+.editor-arrangement-table:has(.editor-arrangement-pair) :is(.editor-geometry-col-tap-start,.editor-geometry-col-tap-end){width:18%}
+
+/* Show the unit immediately after the number, without changing the input value. */
+.hr-input-unit{flex:none;color:var(--muted);font-size:.76rem;line-height:1.2;white-space:nowrap}
+.hr-unit-entry{display:inline-flex;align-items:center;gap:.35rem;min-width:0;max-width:100%;vertical-align:middle}
+.hr-unit-entry>input{flex:0 1 auto;min-width:0}
+.editor-grid .editor-row>.hr-input-unit{margin-inline-start:.04rem}
+.editor-geometry-grid .editor-row>.hr-input-unit{font-size:.72rem}
+@container(max-width:30rem){
+  .editor-geometry-grid .editor-row{flex-wrap:wrap}
+  .editor-geometry-grid .editor-row>.editor-range,#editor .editor-geometry-grid .editor-row>.editor-range{flex-basis:100%}
+}
+.hr-driver-entry{display:flex;width:100%}
+#wizard .hr-driver-grid .hr-driver-entry>input.editor-number,
+#editor .hr-driver-grid .hr-driver-entry>input.editor-number{width:8rem;max-width:100%;min-width:2.25rem;flex:0 1 8rem}
+#wizard .hr-driver-grid .hr-driver-unit-select,#editor .hr-driver-grid .hr-driver-unit-select{
+  width:auto;max-width:7.2rem;min-width:4rem;flex:none;padding-inline-start:.35rem;font-size:.78rem;
+}
+.hr-axis-field{display:flex;align-items:center;gap:.3rem}
+.hr-axis-field .hr-axis-bound{flex:1 1 0}
+.hr-signal-delay{display:flex;align-items:center;gap:.45rem}
+.hr-signal-table .hr-unit-entry{display:flex}

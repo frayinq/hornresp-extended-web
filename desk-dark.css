@@ -1,0 +1,143 @@
+/* Desktop-only override. Load after the released preview stylesheets. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --desk-back: #131b22;
+  --desk-input: #16212a;
+  --desk-raised: #2b3b48;
+  --desk-hover: #334b5e;
+  --desk-focus: #90cff8;
+  --paper: #1c2832;
+  --panel: #24333f;
+  --surface: #253540;
+  --line: #495e6d;
+  --line-strong: #688091;
+  --border: var(--line);
+  --ink: #e7eff5;
+  --muted: #b1c4d2;
+  --accent: #82c8f5;
+  --error: #ff9ba1;
+  --desk-warning: #f3d896;
+  --desk-trace-1: #66ccea;
+  --desk-trace-2: #ffa66f;
+  --desk-trace-3: #c2a6fc;
+  --desk-trace-4: #6dd7a0;
+  --desk-trace-5: #f18ebb;
+  --desk-trace-6: #e9cf69;
+  --desk-trace-7: #92aef9;
+  --desk-trace-8: #ff777f;
+  background-color: var(--desk-back);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] :is(.app-bar, .section-bar, #status) { background: var(--surface); }
+html[data-theme="dark"] :is(.pane, dialog) { background: var(--paper); }
+html[data-theme="dark"] dialog { box-shadow: 0 12px 50px #080c10b0; }
+html[data-theme="dark"] dialog::backdrop { background: #080d14b5; }
+html[data-theme="dark"] :is(select, input[type="number"], input[type="text"], input[type="search"], textarea) {
+  background-color: var(--desk-input);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+html[data-theme="dark"] :is(input,textarea)::placeholder { color: var(--muted); }
+html[data-theme="dark"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23b1c4d2' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+html[data-theme="dark"] option { color: var(--ink); background-color: var(--desk-input); }
+html[data-theme="dark"] button {
+  color: var(--ink);
+  background-color: var(--desk-raised);
+  border-color: var(--line-strong);
+}
+html[data-theme="dark"] button:hover:not(:disabled) { background-color: var(--desk-hover); }
+html[data-theme="dark"] a { color: #9bd4fc; }
+html[data-theme="dark"] a:visited { color: #d1bbfb; }
+html[data-theme="dark"] :focus-visible { outline-color: var(--desk-focus); }
+
+html[data-theme="dark"] #welcome { background: var(--panel); }
+html[data-theme="dark"] #warnings { background: #372e1b; color: var(--desk-warning); border-left-color: #ddb159; }
+html[data-theme="dark"] [data-error="true"] { color: var(--error) !important; }
+html[data-theme="dark"] .editor-floating-tip {
+  background: #263746;
+  color: var(--ink);
+  border-color: var(--line-strong);
+  box-shadow: 0 2px 8px #0b151b90;
+}
+html[data-theme="dark"] #editor .editor-grid tr:nth-child(even) { background: #22313c; }
+html[data-theme="dark"] .editor-geometry-grid .editor-geometry-pair { border-bottom-color: var(--line); }
+html[data-theme="dark"] .editor-topology-diagram-pane { background: #202e38; }
+
+/* Chart shape, glyphs and dash patterns are unchanged, only the palette differs. */
+html[data-theme="dark"] .hr-plot-toggle[aria-pressed="true"] { background: #2c5070; color: #ecf7ff; border-color: #77add1; }
+html[data-theme="dark"] .hr-plot-toggle[aria-pressed="true"]:hover { background: #355e7f; }
+html[data-theme="dark"] .hr-plot-toggle[aria-pressed="false"] { color: var(--muted); opacity: 1; }
+html[data-theme="dark"] .hr-trace-toggle { background: transparent; border-color: transparent; }
+html[data-theme="dark"] .hr-trace-toggle[aria-pressed="false"] { color: var(--muted); opacity: 1; }
+html[data-theme="dark"] .hr-trace-toggle[aria-pressed="false"] .hr-trace-swatch { opacity: .65; }
+html[data-theme="dark"] .hr-chart-gridline { stroke: #354a58; }
+html[data-theme="dark"] .hr-chart-major { stroke: #546d7a; }
+html[data-theme="dark"] .hr-chart-box { stroke: #7892a3; }
+html[data-theme="dark"] .hr-chart-cursor { stroke: #b1c9d9; }
+html[data-theme="dark"] :is(.hr-plot-toggle, .hr-trace-toggle, .hr-chart-svg):focus-visible { outline-color: var(--desk-focus); }
+
+html[data-theme="dark"] .hr-chart-svg path[stroke="#00729b"] { stroke: var(--desk-trace-1); }
+html[data-theme="dark"] .hr-chart-svg path[stroke="#aa4b19"] { stroke: var(--desk-trace-2); }
+html[data-theme="dark"] .hr-chart-svg path[stroke="#6b4f9a"] { stroke: var(--desk-trace-3); }
+html[data-theme="dark"] .hr-chart-svg path[stroke="#237449"] { stroke: var(--desk-trace-4); }
+html[data-theme="dark"] .hr-chart-svg path[stroke="#9a3659"] { stroke: var(--desk-trace-5); }
+html[data-theme="dark"] .hr-chart-svg path[stroke="#826200"] { stroke: var(--desk-trace-6); }
+html[data-theme="dark"] .hr-chart-svg path[stroke="#315db1"] { stroke: var(--desk-trace-7); }
+html[data-theme="dark"] .hr-chart-svg path[stroke="#a32930"] { stroke: var(--desk-trace-8); }
+html[data-theme="dark"] .hr-chart-dot[fill="#00729b"] { fill: var(--desk-trace-1); }
+html[data-theme="dark"] .hr-chart-dot[fill="#aa4b19"] { fill: var(--desk-trace-2); }
+html[data-theme="dark"] .hr-chart-dot[fill="#6b4f9a"] { fill: var(--desk-trace-3); }
+html[data-theme="dark"] .hr-chart-dot[fill="#237449"] { fill: var(--desk-trace-4); }
+html[data-theme="dark"] .hr-chart-dot[fill="#9a3659"] { fill: var(--desk-trace-5); }
+html[data-theme="dark"] .hr-chart-dot[fill="#826200"] { fill: var(--desk-trace-6); }
+html[data-theme="dark"] .hr-chart-dot[fill="#315db1"] { fill: var(--desk-trace-7); }
+html[data-theme="dark"] .hr-chart-dot[fill="#a32930"] { fill: var(--desk-trace-8); }
+html[data-theme="dark"] .hr-trace-toggle:nth-child(8n+1) .hr-trace-swatch { border-top-color: var(--desk-trace-1); }
+html[data-theme="dark"] .hr-trace-toggle:nth-child(8n+2) .hr-trace-swatch { border-top-color: var(--desk-trace-2); }
+html[data-theme="dark"] .hr-trace-toggle:nth-child(8n+3) .hr-trace-swatch { border-top-color: var(--desk-trace-3); }
+html[data-theme="dark"] .hr-trace-toggle:nth-child(8n+4) .hr-trace-swatch { border-top-color: var(--desk-trace-4); }
+html[data-theme="dark"] .hr-trace-toggle:nth-child(8n+5) .hr-trace-swatch { border-top-color: var(--desk-trace-5); }
+html[data-theme="dark"] .hr-trace-toggle:nth-child(8n+6) .hr-trace-swatch { border-top-color: var(--desk-trace-6); }
+html[data-theme="dark"] .hr-trace-toggle:nth-child(8n+7) .hr-trace-swatch { border-top-color: var(--desk-trace-7); }
+html[data-theme="dark"] .hr-trace-toggle:nth-child(8n+8) .hr-trace-swatch { border-top-color: var(--desk-trace-8); }
+
+/* Live system-model figure. */
+html[data-theme="dark"] .hr-schematic-horn { fill: #274756; stroke: #7cbbd7; }
+html[data-theme="dark"] .hr-schematic-horn.hr-color-1 { fill: #2d5261; }
+html[data-theme="dark"] .hr-schematic-center { stroke: #9aadb7; }
+html[data-theme="dark"] :is(.hr-schematic-driver-line, .hr-schematic-connector) { stroke: #ffac72; }
+html[data-theme="dark"] .hr-schematic-driver { fill: #ffac72; }
+html[data-theme="dark"] .hr-schematic-baffle { stroke: #91abb9; }
+html[data-theme="dark"] .hr-schematic-chamber { fill: #2b424c; stroke: #9bb4c1; }
+html[data-theme="dark"] .hr-schematic-port { fill: #443b26; stroke: #e1bf75; }
+
+/* Wizard acoustic connection diagrams. */
+html[data-theme="dark"] .hr-topology-diagram {
+  --hr-topo-ink: #e3edf3;
+  --hr-topo-dim: #bacfdc;
+  --hr-topo-line: #7eb7d2;
+  --hr-topo-paper: #19262e;
+  --hr-topo-fill: #274756;
+  --hr-topo-border: var(--line);
+}
+html[data-theme="dark"] .hr-topo-centreline { stroke: #9eb9c8; }
+html[data-theme="dark"] .hr-topo-edge-duct .hr-topo-centreline { stroke: #91adbb; }
+html[data-theme="dark"] .hr-topo-edge-port .hr-topo-duct-band { fill: #443b26; stroke: #e1bf75; }
+html[data-theme="dark"] .hr-topo-edge-diaphragm .hr-topo-centreline { stroke: #e1bf75; }
+html[data-theme="dark"] .hr-topo-edge-coupling .hr-topo-duct-band { fill: #2b4253; }
+html[data-theme="dark"] .hr-topo-edge-wire .hr-topo-centreline { stroke: #9fb2bd; }
+html[data-theme="dark"] .hr-topo-edge-driver .hr-topo-centreline { stroke: #ffac72; }
+html[data-theme="dark"] .hr-topo-passive-mark { stroke: #e1bf75; }
+html[data-theme="dark"] :is(.hr-topo-mouth-mark, .hr-topo-air-mark) { stroke: #94d1e9; }
+html[data-theme="dark"] .hr-topo-driver-cone { fill: #523729; stroke: #ffac72; }
+html[data-theme="dark"] .hr-topo-node-driver .hr-topo-node-mark { stroke: #ffac72; }
+html[data-theme="dark"] .hr-topo-chamber { fill: #2b424c; }
+html[data-theme="dark"] .hr-topo-leader { stroke: #9fb2bd; }
+
+@media (prefers-contrast: more) {
+  html[data-theme="dark"] { --line: #657d8c; --line-strong: #829eae; --muted: #cfdee9; }
+  html[data-theme="dark"] .hr-chart-gridline { stroke: #536d7c; }
+}

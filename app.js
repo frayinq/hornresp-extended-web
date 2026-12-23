@@ -1,0 +1,898 @@
+import { cleanDriverArrangement } from "./driver-arrangement.js";
+const { createThemeSettings } = await import(new URL("./web-theme.js"+new URL(import.meta.url).search,import.meta.url));
+import { createWebMenu } from "./web-menu.js";
+import { createDesktopFileActions } from './desktop-file-actions.js';
+import { cleanHornrespDriverData, parseHornrespDriver } from './hornresp-driver-file.js';
+const rev = new URL(import.meta.url).searchParams.get("v") || "";
+const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
+const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
+  import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
+]);
+const $ = (id) => document.getElementById(id);
+const unitsKey = 'hornresp.preview.units.v1';
+const modelViewKey = 'hornresp.preview.system-view.v1';
+let worker, editor, plots, renderSchematic, getTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
+let requested, calculating = false, stateRevision = 0;
+let roomGain=null, fileActions, webMenu, loadingRecord=false, newPending=false, recordTabUI;
+let compareUI,buildComparisonResult,compareVersion=0;
+const tabs=[];
+let activeTabId=null, tabSerial=0, persistTimer, pickerTabId=null;
+const sessionKey='hornresp.preview.open-records.v1';
+const maxTabs=20;
+const maxImportBytes=10_000_000;
+const starterName='Default Tapped Horn';
+let refreshVersion='', polling=false, pickerAction='';
+const themeKey='hornresp.preview.theme.v1';
+const axesKey='hornresp.preview.axes.v1';
+const draftKey='hornresp.preview.resume-after-update.v3';
+const pending = new Map();
+const saveLocal = (name, value) => { try { localStorage.setItem(name,value); } catch {} };
+const getLocal = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
+function normalizeAxes(a) {
+  const out={frequency:{...DEFAULT_FREQUENCY_BAND},vertical:{}};
+  const f=a?.frequency;
+  if(Number.isFinite(f?.min)&&Number.isFinite(f?.max)&&f.min>=1&&f.max<=40000&&f.min<f.max)
+    out.frequency={min:f.min,max:f.max};
+  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W'],phase:['°','deg']};
+  for(const [panel,units] of Object.entries(allowed))for(const unit of units){
+    const r=a?.vertical?.[panel]?.[unit] ?? (panel==="driver-power" ? a?.vertical?.power?.W : null);
+    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(unit==='dB'||unit==='°'||unit==='deg'||r.min>=0))
+      (out.vertical[panel] ||= {})[unit]={min:r.min,max:r.max};
+  }
+  return out;
+}
+let modelView = getLocal(modelViewKey)==='topology'?'topology':'geometry';
+let graphAxes = normalizeAxes();
+try { graphAxes=normalizeAxes(JSON.parse(getLocal(axesKey)||'null')); } catch {}
+function applyGraphAxes(next) {
+  const previous=graphAxes.frequency;
+  graphAxes=normalizeAxes(next);
+  saveLocal(axesKey,JSON.stringify(graphAxes));
+  plots?.setAxes(graphAxes);
+  if(previous.min!==graphAxes.frequency.min||previous.max!==graphAxes.frequency.max) {
+    if(activeTab()?.kind==='comparison')runComparison(activeTab());
+    else if(current)queueSimulation();
+  }
+}
+const chooseTemplate = (state) => catalog.templates.find(t => t.id === state?.id);
+const status = (message, error=false) => {
+  $('status').textContent=message;
+  $('status').dataset.error=String(error);
+};
+function workerCall(kind, payload) {
+  return new Promise((resolve,reject) => {
+    const id = ++sequence;
+    pending.set(id,{resolve,reject});
+    worker.postMessage({kind,id,payload});
+  });
+}
+function cleanState(state) {
+  if(!state || typeof state !== 'object' || !chooseTemplate(state)) throw new Error('Unsupported or missing enclosure template.');
+  if(state.stockReadOnly===true && typeof state.stockText==='string' && state.stockText.length<=maxImportBytes) {
+    if(state.drivers!==undefined||state.signal!=null) throw new Error('Driver arrangements and Signal settings require an editable record.');
+    return {id:state.id,values:{},sections:{},stockReadOnly:true,stockText:state.stockText};
+  }
+  const template=chooseTemplate(state), values={}, sections={};
+  const nominalLoadOhms=Number.isFinite(state.nominalLoadOhms)&&state.nominalLoadOhms>=.0001?state.nominalLoadOhms:null;
+  if(typeof state.values!=='object' || !state.values || typeof state.sections!=='object' || !state.sections)
+    throw new Error('The record is missing its parameters or geometry.');
+  for(const p of template.params || []) {
+    const v = Object.hasOwn(state.values,p.key) ? state.values[p.key] : p.value;
+    if(!["number","string","boolean"].includes(typeof v) || (typeof v==='number' && !Number.isFinite(v)))
+      throw new Error('Invalid value for '+p.label+'.');
+    if(p.choices && !p.choices.some(o => (typeof o==='object'?o.value:o)===v))
+      throw new Error('Invalid selection for '+p.label+'.');
+    values[p.key]=v;
+  }
+  for(const g of template.sections || []) {
+    const rows=state.sections[g.group] || g.items;
+    if(!Array.isArray(rows) || rows.length>1024) throw new Error('Invalid segment list.');
+    sections[g.group]=rows.map(row => {
+      if(!row || !['a','b','l'].every(k=>typeof row[k]==='number' && Number.isFinite(row[k]))
+          || typeof row.profile!=='string' || (row.param!=null && !Number.isFinite(row.param)))
+        throw new Error('The record has invalid segment dimensions.');
+      return {a:row.a,b:row.b,l:row.l,profile:row.profile,...(row.param!=null?{param:row.param}:{})};
+    });
+  }
+  const arrangement=cleanDriverArrangement(state.drivers,{
+    taps:state.taps ?? template.taps,tapped:template.mode==='tapped',
+    segmentCount:(sections[template.sections?.[0]?.group] ?? []).length
+  });
+  const {taps,drivers}=arrangement;
+  if(taps!=null && (!Array.isArray(taps) || taps.length!==2 || !taps.every(Number.isInteger)))
+    throw new Error('Invalid tap stations.');
+  const driverInputs=state.driverInputs;
+  let driverData;
+  if(driverInputs && typeof driverInputs==='object'){
+    const copyFinite=(x)=>Object.fromEntries(Object.entries(x||{}).filter(([k,v])=>/^[a-z][a-z0-9]*$/i.test(k)&&typeof v==='number'&&Number.isFinite(v)));
+    const copyLabels=(x)=>Array.isArray(x)?x.filter(v=>typeof v==='string').map(v=>v.slice(0,200)).slice(0,30):[];
+    driverData={provided:copyFinite(driverInputs.provided),inferred:copyFinite(driverInputs.inferred),
+      missing:copyLabels(driverInputs.missing),errors:copyLabels(driverInputs.errors),
+      ...([1000,10000].includes(driverInputs.leFrequencyHz)?{leFrequencyHz:driverInputs.leFrequencyHz}:{})};
+  }
+  const signal=cleanSignal(state.signal,drivers?.rows.length??1);
+  const hornrespDriver=cleanHornrespDriverData(state.hornrespDriver);
+  return {id:template.id,values,sections,...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
+}
+function updateSchematic() {
+  if(!current || current.stockReadOnly || !renderSchematic) return;
+  const template=chooseTemplate(current);
+  const data=getTopologyDiagram(template);
+  const showTopology=modelView==='topology'&&!!data;
+  $('model-topology').disabled=!data;
+  $('model-topology').setAttribute('aria-pressed',String(showTopology));
+  $('model-geometry').setAttribute('aria-pressed',String(!showTopology));
+  $('schematic').hidden=showTopology;
+  const reference=$('schematic-topology');
+  reference.hidden=!showTopology;
+  if(showTopology){
+    if(data!==displayedTopology){
+      reference.replaceChildren(renderTopologyDiagram(data));
+      displayedTopology=data;
+    }
+  }else{
+    renderSchematic($('schematic'),current,template,$('units').value);
+  }
+}
+function syncMenu() {
+  const availability=fileActions?.availability?.()||{};
+  webMenu?.update({...availability,hasRecord:!!current,hasEditableRecord:!!current&&!current.stockReadOnly,dark:document.documentElement.dataset.theme==='dark'});
+}
+const activeTab=()=>tabs.find(t=>t.id===activeTabId);
+const recordMeta=(value={})=>({
+  name:typeof value?.name==="string"?value.name.slice(0,120):"",
+  comments:typeof value?.comments==="string"?value.comments.slice(0,8000):""
+});
+const visibleTabName=t=>t?.name.trim()||t?.defaultName||"Untitled record";
+function renderRecordTabs(){
+  recordTabUI?.render({tabs:tabs.map(({id,name,comments,dirty,defaultName,kind})=>({id,name,comments,dirty,defaultName,kind})),activeId:activeTabId});
+}
+function persistRecords() {
+  if(persistTimer) clearTimeout(persistTimer);
+  try{
+    const records=tabs.map(({id,record,roomGain,name,comments,dirty,defaultName,scrollTop,kind,selectedIds})=>
+      kind==='comparison'?{id,kind,name,defaultName,selectedIds}:
+        {id,record,roomGain,name,comments,dirty,defaultName,scrollTop});
+    sessionStorage.setItem(sessionKey,JSON.stringify({records,activeId:activeTabId}));
+    return true;
+  }catch{return false;}
+}
+function schedulePersist(){
+  if(persistTimer) clearTimeout(persistTimer);
+  persistTimer=setTimeout(persistRecords,220);
+}
+function checkpointTab(){
+  const t=activeTab();
+  if(!t || !current || t.kind==='comparison') return;
+  t.record=current;t.roomGain=roomGain;t.history=fileActions?.captureHistory();
+  t.scrollTop=document.querySelector('.editor-pane')?.scrollTop||0;
+}
+function ensureTabSpace(){
+  if(tabs.length>=maxTabs) throw new Error("There are 20 open tabs. Close a tab before opening another.");
+}
+function nextTab(state,{name='',comments='',roomGain:gain=null,dirty=false,defaultName}={}){
+  ensureTabSpace();
+  const model=chooseTemplate(state);
+  if(!model) throw new Error("Unsupported or missing enclosure template.");
+  const first=defaultName||model.label||"Untitled record";
+  let label=first;
+  for(let n=2;tabs.some(t=>visibleTabName(t)===label);n++) label=first+" ("+n+")";
+  return {id:"record-"+(++tabSerial),record:state,roomGain:gain,...recordMeta({name,comments}),
+    dirty,defaultName:label,scrollTop:0};
+}
+function addRecordTab(state, options={}){
+  const tab=nextTab(cleanState(state),options);
+  tabs.push(tab);
+  selectRecordTab(tab.id);
+  return tab;
+}
+const normalTabs=()=>tabs.filter(t=>t.kind!=='comparison');
+function selectionFor(ids){
+  const live=new Set(normalTabs().map(t=>t.id));
+  return [...new Set(Array.isArray(ids)?ids:[])].filter(id=>live.has(id));
+}
+function makeComparison(){
+  ensureTabSpace();
+  let name='Compare';
+  for(let n=2;tabs.some(t=>visibleTabName(t)===name);n++) name='Compare ('+n+')';
+  const candidates=normalTabs();
+  const first=activeTab()?.kind==='comparison'?null:activeTab();
+  const defaults=[...(first?[first]:[]),...candidates.filter(t=>t!==first)].slice(0,2);
+  const tab={kind:'comparison',id:'record-'+(++tabSerial),name,defaultName:name,selectedIds:defaults.map(t=>t.id)};
+  tabs.push(tab);selectRecordTab(tab.id);
+}
+function changeComparison(ids){
+  const tab=activeTab();
+  if(tab?.kind!=='comparison')return;
+  tab.selectedIds=selectionFor(ids);schedulePersist();
+  runComparison(tab);
+}
+function updateComparePanel(tab,message='',error=false){
+  compareUI?.render({
+    records:normalTabs().map(t=>({id:t.id,name:visibleTabName(t),colorIndex:tab.selectedIds.indexOf(t.id)})),
+    selectedIds:tab.selectedIds,status:message,error
+  });
+}
+function rememberResult(tab,result,key){
+  tab.cached={key,result,at:Date.now()};
+  // At most four record responses are cached. A comparison itself is not saved as a record.
+  normalTabs().filter(t=>t.cached).sort((a,b)=>b.cached.at-a.cached.at).slice(4).forEach(t=>{t.cached=null;});
+}
+async function runComparison(tab){
+  const version=++compareVersion, key=bandKey(), band={...graphAxes.frequency};
+  const valid=()=>version===compareVersion&&activeTabId===tab.id;
+  tab.selectedIds=selectionFor(tab.selectedIds);
+  const selected=tab.selectedIds.map(id=>tabs.find(t=>t.id===id));
+  $('welcome').hidden=true;$('warnings').hidden=true;
+  if(selected.length<2){
+    const message=normalTabs().length<2?'Open another record to compare.':'Select at least two records to compare.';
+    showCalculating(false);updateComparePanel(tab,message);plots.render(null,message);status(message);
+    return;
+  }
+  const results=[],failures=[];
+  const signature=JSON.stringify([key,selected.map(t=>[t.id,t.generation||0,visibleTabName(t)])]);
+  if(tab.comparisonResult?.signature===signature){
+    const {out,count}=tab.comparisonResult;
+    showComparison(tab,out,count);
+    return;
+  }
+  updateComparePanel(tab,'Preparing '+selected.length+' records…');
+  plots.render(null,'Calculating the selected records…');showCalculating(true);status('Calculating comparison…');
+  try{
+    for(const [i,t] of selected.entries()){
+      if(!valid())return;
+      const label=visibleTabName(t);
+      try{
+        if(t.record.driverInputs?.missing?.length||t.record.driverInputs?.errors?.length)
+          throw new Error('Check its driver parameters.');
+        let result=t.cached?.key===key?t.cached.result:null;
+        if(!result){
+          result=await workerCall('solve',{...t.record,displayBand:band});
+          if(!valid())return;
+          if(result?.error)throw new Error(result.error);
+          if(!Array.isArray(result?.freq)||!result.freq.length||!result.charts)
+            throw new Error('No response was returned.');
+          roomOverlay(result,t.roomGain);
+          rememberResult(t,result,key);
+        }
+        results.push({id:tab.id+':'+t.id,name:label,result,colorIndex:i});
+      }catch(e){failures.push(label+': '+(e.message||'Calculation failed.'));}
+    }
+    if(!valid())return;
+    if(results.length<2)throw new Error(failures.join(' ')||'At least two records need a valid response.');
+    const out=buildComparisonResult(results);
+    if(!out?.freq?.length) throw new Error('The selected records have no frequency samples in this range.');
+    if(!failures.length){
+      for(const other of tabs) if(other!==tab&&other.kind==='comparison')other.comparisonResult=null;
+      tab.comparisonResult={signature,out,count:results.length};
+    }
+    showComparison(tab,out,results.length,failures);
+  }catch(e){
+    if(!valid())return;
+    plots.render(null,'Change the selected records or graph frequency range.');
+    updateComparePanel(tab,e.message||'Comparison unavailable.',true);status('Comparison needs attention.',true);
+  }finally{if(valid())showCalculating(false);}
+}
+function showComparison(tab,out,count,failures=[]){
+  plots.render(out);
+  updateComparePanel(tab,failures.length?failures.join(' '):'Comparing '+count+' records.',!!failures.length);
+  $('warnings').textContent=(out.warnings||[]).join(' ');
+  $('warnings').hidden=!$('warnings').textContent;
+  showCalculating(false);status('Comparing '+count+' records · '+out.freq.length+' frequencies');
+}
+function selectRecordTab(id){
+  const tab=tabs.find(t=>t.id===id);
+  if(!tab||activeTabId===id) return;
+  checkpointTab();
+  ++compareVersion;
+  activeTabId=id;
+  if(tab.kind==='comparison'){
+    stopWaiting();current=null;roomGain=null;
+    $('workspace').hidden=false;$('record-compare').hidden=false;
+    $('system-model-pane').hidden=true;$('parameter-pane').hidden=true;
+    $('clear-room-gain').hidden=true;fileActions?.resetHistory(null);
+    renderRecordTabs();syncMenu();schedulePersist();runComparison(tab);
+    return;
+  }
+  $('record-compare').hidden=true;
+  roomGain=tab.roomGain;
+  // Never leave the previous record's curves/model under the newly selected tab.
+  if(!tab.cached||tab.cached.key!==bandKey()) plots.render(null,'Calculating this record…');
+  $('schematic').replaceChildren();
+  activate(tab.record,{restore:tab.history});
+  $('clear-room-gain').hidden=!roomGain;
+  const pane=document.querySelector('.editor-pane');
+  if(pane) pane.scrollTop=tab.scrollTop||0;
+  renderRecordTabs();schedulePersist();
+}
+function closeRecordTab(id){
+  const i=tabs.findIndex(t=>t.id===id);
+  if(i<0) return;
+  const tab=tabs[i];
+  if(tab.dirty&&!confirm('Close "'+visibleTabName(tab)+'" and discard its unsaved changes?'))return;
+  tabs.splice(i,1);
+  for(const t of tabs) if(t.kind==='comparison')t.selectedIds=selectionFor(t.selectedIds);
+  if(id===activeTabId){
+    ++compareVersion;
+    activeTabId=null;current=null;roomGain=null;
+    const next=tabs[Math.min(i,tabs.length-1)];
+    if(next)selectRecordTab(next.id);
+    else {
+      stopWaiting();plots.render(null);$('workspace').hidden=true;
+      $('clear-room-gain').hidden=true;fileActions?.resetHistory(null);
+      syncMenu();status('No record open. Use + to create one, or File → Open.');
+    }
+  }else if(activeTab()?.kind==='comparison')runComparison(activeTab());
+  renderRecordTabs();persistRecords();
+}
+function editRecordInfo(id,patch){
+  const tab=tabs.find(t=>t.id===id);
+  if(!tab || tab.kind==='comparison') return;
+  const meta=recordMeta({...tab,...patch});
+  if(meta.name===tab.name&&meta.comments===tab.comments)return;
+  Object.assign(tab,meta,{dirty:true});renderRecordTabs();schedulePersist();
+}
+const bandKey=()=>JSON.stringify(graphAxes.frequency);
+function stopWaiting(){
+  stateRevision++;
+  if(timer) clearTimeout(timer);
+  requested=null;
+  showCalculating(false);
+}
+function showResult(result){
+  const impedance=(result.charts.impedance||[]).find(trace=>trace.id==='impedance');
+  const minimum=(impedance?.values||[]).reduce((min,v)=>Number.isFinite(v)&&v>0?Math.min(min,v):min,Infinity);
+  if(!current?.stockReadOnly)editor?.setImpedanceMinimum(minimum);
+  plots.render(result);
+  $('welcome').hidden=true;
+  const warnings=[...(result.warnings||[])];
+  if(current?.stockReadOnly) warnings.unshift('Stock Hornresp record is open for calculation only; this layout is not editable in the wizard.');
+  $('warnings').textContent=warnings.join(' ');
+  $('warnings').hidden=!$('warnings').textContent;
+  status('Ready · '+result.freq.length+' frequencies');
+}
+const globalRoomGain=()=>roomGain;
+function roomOverlay(result,roomGain=globalRoomGain()) {
+  if(!roomGain) return;
+  const dry = result.charts.power.find(x=>x.unit==='dB' && x.id==='spl') || result.charts.power.find(x=>x.unit==='dB');
+  if(!dry) return;
+  const samples=roomGain.records?.length ? roomGain.records :
+    roomGain.freq.map((f,i)=>[f,roomGain.gainDb[i]]).filter(([,v])=>Number.isFinite(v));
+  function gainAt(f) {
+    if(!samples.length||f<samples[0][0]||f>samples.at(-1)[0])return null;
+    let lo=0,hi=samples.length-1;
+    while(lo<hi){const mid=(lo+hi)>>1; if(samples[mid][0]<f)lo=mid+1;else hi=mid;}
+    if(samples[lo][0]===f||lo===0)return samples[lo][1];
+    const [x,a]=samples[lo-1], [y,b]=samples[lo];
+    return a+(f-x)*(b-a)/(y-x);
+  }
+  const values=result.freq.map((f,i)=>{
+    const gain=gainAt(f), source=dry.values[i];
+    return Number.isFinite(gain)&&Number.isFinite(source)?source+gain:null;
+  });
+  if(values.some(Number.isFinite))result.charts.power.push({id:'room-gain',label:'With room gain',unit:'dB',values});
+  else (result.warnings ||= []).push('The room-gain profile has no usable overlap with this frequency sweep.');
+}
+function changed(state,{estimateOnly=false}={}) {
+  const next=structuredClone(state);
+  const template=chooseTemplate(next);
+  if(!template) return;
+  if(estimateOnly){
+    current=next;
+    const tab=activeTab();
+    if(tab){tab.record=current;tab.dirty=true;}
+    fileActions?.noteState(current);
+    renderRecordTabs();schedulePersist();
+    return;
+  }
+  const created=newPending && !loadingRecord;
+  if(created){
+    newPending=false;
+    checkpointTab();
+    const tab=nextTab(next,{dirty:true});
+    tabs.push(tab);++compareVersion;activeTabId=tab.id;roomGain=null;
+    $('record-compare').hidden=true;
+    $('clear-room-gain').hidden=true;
+    plots.render(null,'Calculating this record…');
+  }
+  current=next;
+  const tab=activeTab();
+  if(tab){
+    tab.record=current;
+    if(!loadingRecord){tab.dirty=true;tab.cached=null;tab.generation=(tab.generation||0)+1;}
+  }
+  if(created)fileActions?.restoreHistory(null);
+  else if(!loadingRecord)fileActions?.noteState(current);
+  syncMenu();
+  $('workspace').hidden=false;
+  $('system-model-pane').hidden=!!current.stockReadOnly;
+  $('parameter-pane').hidden=!!current.stockReadOnly;
+  updateSchematic();
+  if(loadingRecord && tab?.cached?.key===bandKey()){
+    stopWaiting();showResult(tab.cached.result);
+  }else queueSimulation();
+  renderRecordTabs();schedulePersist();
+}
+function showCalculating(active) {
+  $('calculation-indicator').dataset.active=String(active);
+}
+function queueSimulation() {
+  if (!current) return;
+  if(timer) clearTimeout(timer);
+  const revision=++stateRevision;
+  const missing=current.driverInputs?.missing || [];
+  const errors=current.driverInputs?.errors || [];
+  if(missing.length || errors.length) {
+    requested=null;
+    showCalculating(false);
+    if(!current.stockReadOnly)editor?.setImpedanceMinimum(null);
+    $('welcome').hidden=false;
+    $('welcome').dataset.error='true';
+    $('welcome').textContent=errors.length ? errors[0] : 'More driver values needed: '+missing.join(', ')+'.';
+    $('warnings').hidden=true;
+    plots.render(null,'Response paused until the driver inputs can be solved.');
+    status('Check the driver table.',true);
+    return;
+  }
+  requested={record:current,revision,band:graphAxes.frequency.min===null?null:{...graphAxes.frequency}};
+  showCalculating(true);
+  status('Calculating…');
+  timer=setTimeout(runLatest,175);
+}
+async function runLatest() {
+  if(calculating || !requested) return;
+  const request=requested;
+  requested=null;
+  calculating=true;
+  try {
+    const result=await workerCall('solve',{...request.record,displayBand:request.band});
+    if(request.revision!==stateRevision) return;
+    if(result?.error) throw new Error(result.error);
+    if(!Array.isArray(result?.freq) || !result.charts) throw new Error('Solver returned no response.');
+    roomOverlay(result);
+    const tab=activeTab();
+    if(tab)rememberResult(tab,result,bandKey());
+    showResult(result);
+  } catch (error) {
+    if (request.revision!==stateRevision) return;
+    if(!current?.stockReadOnly)editor?.setImpedanceMinimum(null);
+    $('welcome').hidden=false;
+    $('welcome').textContent=String(error.message || error);
+    $('welcome').dataset.error='true';
+    $('warnings').hidden=true;
+    plots.render(null);
+    status('Check enclosure settings.',true);
+  } finally {
+    calculating=false;
+    if(requested) runLatest();
+    else if(activeTab()?.kind!=='comparison')showCalculating(false);
+  }
+}
+function setTheme(value) {
+  const theme = value==='light'?'light':'dark';
+  document.documentElement.dataset.theme=theme;
+  saveLocal(themeKey,theme);
+  themeSettings?.apply();
+  syncMenu();
+  return {theme};
+}
+function activate(state,{restore,edit=false}={}) {
+  const next=cleanState(state);
+  loadingRecord=true;
+  try{
+    if(next.stockReadOnly)changed(next);
+    else editor.load(next);
+  }finally{loadingRecord=false;}
+  if(edit){
+    const t=activeTab();
+    if(t){t.dirty=true;t.cached=null;t.generation=(t.generation||0)+1;}
+    renderRecordTabs();schedulePersist();
+  }else fileActions?.restoreHistory(restore);
+  syncMenu();
+}
+const exchange = async(kind,payload) => {
+  const result=await workerCall('exchange',{kind,payload});
+  if(!result?.ok) throw new Error(result?.error || 'This exchange format is not available.');
+  return result;
+};
+function validateProfile(p) {
+  if(!p||!Array.isArray(p.freq)||!Array.isArray(p.gainDb)||p.freq.length!==p.gainDb.length||p.freq.length>10000
+     ||!p.freq.every(Number.isFinite)||!p.gainDb.every(x=>x==null||Number.isFinite(x)))return null;
+  const records=Array.isArray(p.records) &&
+    p.records.every((r,i,a)=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[0]>0&&(!i||r[0]>a[i-1][0]))?p.records:null;
+  return {name:String(p.name||'Room gain').slice(0,180),freq:p.freq,gainDb:p.gainDb,...(records?{records}:{})};
+}
+function setProfile(profile,id=activeTabId) {
+  const tab=tabs.find(t=>t.id===id);
+  if(!tab)return;
+  tab.roomGain=validateProfile(profile);tab.dirty=true;tab.cached=null;tab.generation=(tab.generation||0)+1;
+  if(id===activeTabId){
+    roomGain=tab.roomGain;
+    $('clear-room-gain').hidden=!roomGain;
+    queueSimulation();
+  }
+  renderRecordTabs();schedulePersist();
+}
+function startNewRecord(){
+  ensureTabSpace();
+  newPending=true;
+  editor.newRecord();
+  return {};
+}
+function showEditorInputs() {
+  ensureCurrent();
+  if(current.stockReadOnly)return;
+  const target=$('editor'), pane=target.closest('.editor-pane');
+  // On desktop the document is intentionally not a user-scrollable surface.
+  // scrollIntoView without a container restriction also scrolls that surface
+  // despite overflow:hidden, making the main toolbar unreachable by wheel.
+  if(pane && getComputedStyle(pane).overflowY==='auto'){
+    pane.scrollTop+=target.getBoundingClientRect().top-pane.getBoundingClientRect().top;
+  }else target.scrollIntoView({block:'start'});
+}
+function ensureCurrent() {
+  if(!current)throw new Error('Create or open a record first.');
+}
+function projectPayload() {
+  ensureCurrent();
+  const tab=activeTab(),info=recordMeta(tab);
+  const version=current.signal?4:current.drivers?.sharedChambers||current.drivers?.rows.some(r=>r.coilWiring)?3:current.drivers?2:1;
+  return {text:JSON.stringify({format:'hornresp-gui',version,record:current,
+    ...(info.name||info.comments?{info}:{}),...(roomGain?{roomGain}:{})},null,2)+'\n',
+    suggestedName:visibleTabName(tab).replace(/\.hrgui\.json$/i,'')+'.hrgui.json'};
+}
+function rememberRecord(name=visibleTabName(activeTab())){
+  try{if(current)fileActions?.remember?.(current,name,{...recordMeta(activeTab()),roomGain});}catch{}
+}
+async function handleSharedAction(action,payload={}) {
+  if(action==='set-theme')return setTheme(payload.theme);
+  if(action==='new-record')return startNewRecord();
+  if(action==='open-project'){
+    const data=JSON.parse(String(payload.text||'').replace(/^\uFEFF/,''));
+    if(data.format!=='hornresp-gui'||![1,2,3,4].includes(data.version))throw new Error('Choose a Hornresp Extended .hrgui.json project.');
+    const defaultName=String(payload.name||'').replace(/\.hrgui\.json$/i,'').slice(0,120)||undefined;
+    addRecordTab(data.record,{...recordMeta(data.info),defaultName,roomGain:validateProfile(data.roomGain)});
+    rememberRecord();
+    return {};
+  }
+  if(action==='project-saved'){
+    const tab=activeTab();if(tab)tab.dirty=false;
+    rememberRecord();renderRecordTabs();persistRecords();
+    return {};
+  }
+  if(action==='collect-project')return projectPayload();
+  if(action==='import-hr-record'){
+    ensureTabSpace();
+    const result=await exchange('import-stock',{text:payload.text,filename:payload.name});
+    addRecordTab(result.state,{name:String(result.name||payload.name||'').replace(/\.(txt|hr)$/i,''),dirty:true});
+    rememberRecord();
+    return {warnings:result.warnings||[]};
+  }
+  if(action==='import-room-gain'){
+    const result=await exchange('import-room-gain',{text:payload.text,filename:payload.name});
+    if(!validateProfile(result.profile))throw new Error('The room-gain profile contains no usable data.');
+    if(!tabs.some(t=>t.id===payload.tabId))throw new Error('The destination record was closed before this profile finished loading.');
+    setProfile(result.profile,payload.tabId);
+    return {warnings:result.warnings||[]};
+  }
+  if(action==='clear-room-gain'){setProfile(null);return {};}
+  if(action==='export-hr-record'||action==='export-akabak'){
+    ensureCurrent();
+    if(current.signal)throw new Error('This export does not preserve Signal settings. Use File → Save As, or clear Signal first.');
+    if(current.drivers && action==='export-akabak')
+      throw new Error('AkAbak export does not support this driver arrangement. Use File → Save As to keep the full project.');
+    if(current.driverInputs?.missing?.length||current.driverInputs?.errors?.length)
+      throw new Error('Complete the driver parameters before exporting.');
+    return await exchange(action==='export-hr-record'?'export-stock':'export-akabak',{state:current,filename:visibleTabName(activeTab())});
+  }
+  const result=await fileActions?.handle(action,payload);
+  if(result!=null){syncMenu();return result;}
+  if(action==='record-editor'){
+    showEditorInputs();return {};
+  }
+  throw new Error('This menu action is unavailable.');
+}
+const importActions=new Set(['open-project','import-hr-record','import-room-gain','import-hr-driver']);
+function pickFile(action) {
+  const input=$('web-file-input');
+  pickerAction=action;pickerTabId=activeTabId;
+  input.accept={'open-project':'.hrgui.json,.json,application/json',
+    'import-hr-record':'.txt,.hr,text/plain','import-hr-driver':'.txt,text/plain', 'import-room-gain':'.txt,.csv,.frd,.dat,text/plain'}[action];
+  input.value='';
+  input.click();
+}
+const rememberedImportPickers={
+  'import-hr-record':{id:'hornresp-records',description:'Hornresp records',extensions:['.txt','.hr']},
+  'import-hr-driver':{id:'hornresp-drivers',description:'Hornresp drivers',extensions:['.txt']},
+};
+async function openImportPicker(action) {
+  const spec=rememberedImportPickers[action];
+  if(!spec||typeof window.showOpenFilePicker!=='function')return pickFile(action);
+  const tabId=activeTabId;
+  pickerAction=action;
+  let handle, fallback=false;
+  try{
+    [handle]=await window.showOpenFilePicker({id:spec.id,types:[
+      {description:spec.description,accept:{'text/plain':spec.extensions}}
+    ]});
+  }catch(error){
+    if(error?.name==='AbortError')return;
+    if(error?.name==='SecurityError')fallback=true;
+    else throw error;
+  }finally{
+    pickerAction='';
+  }
+  if(fallback)return pickFile(action);
+  if(handle)await loadSelectedFile(await handle.getFile(),action,tabId);
+}
+async function loadSelectedFile(file,action,tabId) {
+  if(!file||!importActions.has(action)) return;
+  if(file.size>maxImportBytes)throw new Error('This file exceeds the 10 MB import limit.');
+  const bytes=await file.arrayBuffer();
+  let text;
+  const head=new Uint8Array(bytes,0,Math.min(bytes.byteLength,2));
+  try {
+    const encoding=action==='import-hr-driver' && head[0]===0xff && head[1]===0xfe ? 'utf-16le'
+      : action==='import-hr-driver' && head[0]===0xfe && head[1]===0xff ? 'utf-16be' : 'utf-8';
+    text=new TextDecoder(encoding,{fatal:true}).decode(bytes);
+  }
+  catch { text=new TextDecoder('windows-1252').decode(bytes); }
+  if(text.includes('\0'))throw new Error('Choose a supported text file, not a binary database.');
+  if(action==='import-hr-driver'){
+    await handleSharedAction(action,{driver:parseHornrespDriver(text)});
+    return;
+  }
+  const result=await handleSharedAction(action,{text,name:file.name,tabId});
+  const message=action==='import-room-gain'?'Room gain imported.':action==='import-hr-record'?'Hornresp record imported.':'Project opened.';
+  status(result?.warnings?.length ? result.warnings.join(' ') : message);
+}
+function encodeExport(text,encoding) {
+  if(encoding!=='windows-1252')return text;
+  const special=[..."€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ"];
+  return Uint8Array.from([...text],c=>{
+    const n=c.codePointAt(0);
+    if(n<0x80||(n>=0xA0&&n<=0xFF))return n;
+    const i=special.indexOf(c);
+    if(i!==-1)return i+0x80;
+    throw new Error('This file contains characters that stock Hornresp cannot store. Use a name with Windows-1252 characters.');
+  });
+}
+function download(result) {
+  if(typeof result?.text!=='string')throw new Error('The export returned no file.');
+  const name=String(result.suggestedName||'enclosure.txt').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-');
+  const blob=new Blob([encodeExport(result.text,result.encoding)],{type:'application/octet-stream'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  return name;
+}
+function openHelp(kind) {
+  const box=$('web-help');
+  const title=box.querySelector('h2'), body=box.querySelector('p');
+  title.textContent=kind==='shortcuts'?'Keyboard and mouse':'About Hornresp Preview';
+  body.textContent=kind==='shortcuts'?
+    'Tab moves between controls. Arrow keys move through menus or change the focused slider. Press Escape to close a menu. Hover and scroll to change a dropdown, slider, or number field. Hold Shift for finer numeric steps.':
+    'The Python solver runs in this browser. Records, driver presets and appearance are local to this browser. Save As downloads an extended JSON record. Export supports compatible stock Hornresp records and legacy AkAbak 2.1 scripts, not AKABAK 3 projects.';
+  box.showModal();
+}
+async function browserRun(action,payload={}) {
+  if(action==='signal'){
+    ensureCurrent();
+    if(current.stockReadOnly)throw new Error('Signal settings require an editable record.');
+    const id=activeTabId;
+    showSignal($('web-signal'),{record:current,apply:signal=>{
+      if(id!==activeTabId)throw new Error('The active record changed. Reopen Signal to edit it.');
+      editor.setSignal(signal);
+    }});
+    return;
+  }
+  if(action==='compare-records')return makeComparison();
+  if(action==='graph-axes'){
+    showGraphAxes({getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status});return;
+  }
+  if(action==='theme'){themeSettings.open();return;}
+
+  if(action==='set-theme'||action==='toggle-theme'){
+    return setTheme(payload.theme || (document.documentElement.dataset.theme==='dark'?'light':'dark'));
+  }
+  if(action==='about'||action==='shortcuts'){openHelp(action);return;}
+  if(action==='new-record') return startNewRecord();
+  if(importActions.has(action))return openImportPicker(action);
+  if(action==='collect-project'||action==='save-project'){
+    const name=download(projectPayload());
+    const tab=activeTab();if(tab)tab.dirty=false;
+    rememberRecord();renderRecordTabs();persistRecords();status('Downloaded '+name+'.');return;
+  }
+  if(action==='export-hr-record'||action==='export-akabak'){
+    const data=await handleSharedAction(action);
+    const name=download(data);
+    status('Downloaded '+name+'.'+(data.warnings?.length?' '+data.warnings.join(' '):''));return;
+  }
+  if(action==='copy-driver'){
+    const data=await handleSharedAction(action);
+    if(!navigator.clipboard)throw new Error('This browser does not expose the clipboard here.');
+    await navigator.clipboard.writeText(data.text);status('Driver parameters copied.');return;
+  }
+  if(action==='paste-driver'){
+    if(!navigator.clipboard)throw new Error('This browser does not expose the clipboard here.');
+    const text=await navigator.clipboard.readText();await handleSharedAction(action,{text});return;
+  }
+  await handleSharedAction(action,payload);
+}
+function reloadVersion(next) {
+  checkpointTab();
+  if(!persistRecords()){
+    status('New preview version ready. Save your records before refreshing.',true);return;
+  }
+  const url=new URL(location.href);
+  url.searchParams.set('preview',next);url.searchParams.set('t',Date.now());location.replace(url);
+}
+async function checkForUpdate() {
+  if(polling||document.hidden)return;
+  polling=true;
+  try {
+    const response=await fetch('./revision.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(4000)});
+    if(!response.ok)return;
+    const next=(await response.json()).revision;
+    if(typeof next!=='string'|| !/^[0-9a-f]{16}$/.test(next)||next===rev)return;
+    if(document.querySelector('dialog[open]')||pickerAction||document.activeElement?.matches('input,select,textarea')){
+      if(refreshVersion!==next) {
+        refreshVersion=next;
+        status('New preview version ready. Close the open dialog or finish editing to refresh.');
+      }
+      return;
+    }
+    reloadVersion(next);
+  } catch{} finally {polling=false;}
+}
+for(const view of ['geometry','topology']){
+  $('model-'+view).addEventListener('click',()=>{
+    if(modelView===view)return;
+    modelView=view;
+    saveLocal(modelViewKey,view);
+    updateSchematic();
+  });
+}
+$('units').value=getLocal(unitsKey)==='imperial'?'imperial':'metric';
+$('units').addEventListener('change',()=>{
+  const units=$('units').value;
+  saveLocal(unitsKey,units);
+  editor?.setUnits(units);
+  updateSchematic();
+});
+$('web-file-input').addEventListener('change',event=>{
+  const file=event.currentTarget.files[0], action=pickerAction, id=pickerTabId;
+  pickerAction='';pickerTabId=null;
+  loadSelectedFile(file,action,id).catch(error=>status(error?.message||String(error),true));
+});
+$('web-file-input').addEventListener('cancel',()=>{pickerAction='';pickerTabId=null;});
+$('clear-room-gain')?.addEventListener('click',()=>setProfile(null));
+$('wizard').addEventListener('close',()=>{newPending=false;});
+document.addEventListener('visibilitychange',checkForUpdate);
+addEventListener('pagehide',()=>{if(recordTabUI){checkpointTab();persistRecords();}});
+setInterval(checkForUpdate,5000);
+enableDesktopWheel();
+const themeSettings=createThemeSettings({getTheme:()=>document.documentElement.dataset.theme,setStatus:status});
+setTheme(getLocal(themeKey));
+async function initialize() {
+  try {
+    const [ui,visuals,tabViews,compareView,compareCurves,topologies,topologyRenderer]=await Promise.all([
+      import(moduleUrl('editor.js')),import(moduleUrl('visuals.js')),import(moduleUrl('record-tabs.js')),
+      import(moduleUrl('record-compare.js')),import(moduleUrl('compare-curves.js')),
+      import(moduleUrl('topology-diagram-data.js')),import(moduleUrl('topology-diagram.js'))
+    ]);
+    getTopologyDiagram=topologies.getTopologyDiagram;
+    renderTopologyDiagram=topologyRenderer.renderTopologyDiagram;
+    buildComparisonResult=compareCurves.buildComparisonResult;
+    worker=new Worker(moduleUrl('solver-worker.js'));
+    worker.onmessage=({data})=>{
+      const request=pending.get(data.id);
+      if(!request) return;
+      pending.delete(data.id);
+      data.error ? request.reject(new Error(data.error)) : request.resolve(data.result);
+    };
+    worker.onerror=(error)=>{
+      for(const p of pending.values()) p.reject(new Error(error.message||'Browser solver could not start.'));
+      pending.clear();
+    };
+    plots=visuals.createPlots($('plots'),{
+      editAxes:(panel,unit,returnFocus)=>showGraphAxes({
+        getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus
+      })
+    });
+    plots.setAxes(graphAxes);
+    renderSchematic=visuals.renderSchematic;
+    catalog=await workerCall('catalog');
+    if(!Array.isArray(catalog?.templates)||!catalog.templates.length) throw new Error(catalog?.error||'No enclosure templates are available.');
+    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),catalog,changed,setStatus:status});
+    editor.setUnits($('units').value);
+    compareUI=compareView.createRecordCompare({host:$('record-compare'),onSelection:changeComparison});
+    recordTabUI=tabViews.createRecordTabs({
+      tabsHost:$('record-tabs'),infoHost:$('record-info'),compareHost:$('record-compare'),
+      onSelect:selectRecordTab,onClose:closeRecordTab,onMeta:editRecordInfo,
+      onNew:()=>{try{startNewRecord();}catch(e){status(e.message,true);}}
+    });
+    $('record-tabs').hidden=false;
+    fileActions=createDesktopFileActions({
+      getState:()=>current,
+      getRecordMeta:()=>({...recordMeta(activeTab()),roomGain}),
+      loadState:(state,meta)=>{
+        if(meta?.kind==='open-library'){
+          addRecordTab(state,{...recordMeta(meta.meta),defaultName:String(meta.name||'').slice(0,120)||undefined,
+            roomGain:validateProfile(meta.meta?.roomGain)});
+          return;
+        }
+        const t=activeTab();if(t)t.cached=null;
+        const pane=document.querySelector('.editor-pane'), top=pane?.scrollTop;
+        const page=document.scrollingElement, pageTop=page?.scrollTop;
+        activate(state,{edit:true});
+        if(pane) pane.scrollTop=top;
+        if(page) page.scrollTop=pageTop;
+      },
+      showEditor:showEditorInputs,
+      downloadDriver:data=>status('Downloaded '+download(data)+'.'),
+      setStatus:status,onAvailability:()=>syncMenu()
+    });
+    webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status});
+    const initial=catalog.templates.find(t=>t.id===catalog.defaultId)
+      || catalog.templates.find(t=>t.taps) || catalog.templates[0];
+    const starter=cleanState(ui.newEditorRecord(initial));
+    const isOriginalStarter=(r,record)=>r.id==='record-1'&&!r.name&&!r.comments&&!r.dirty
+      &&r.defaultName===initial.label&&record.id===starter.id&&!record.drivers&&!record.stockReadOnly
+      &&JSON.stringify(record.sections)===JSON.stringify(starter.sections)
+      &&JSON.stringify(record.taps)===JSON.stringify(starter.taps)
+      &&Object.entries(starter.values).every(([key,value])=>typeof value==='number'
+        ?Math.abs(record.values[key]-value)<=Math.max(Math.abs(value),.00001)*1e-8
+        :record.values[key]===value);
+    let restored=false;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(sessionKey)||'null');
+      if(Array.isArray(saved?.records)){
+        for(const r of saved.records.slice(0,maxTabs)){
+          if(!r||typeof r.id!=='string'||tabs.some(t=>t.id===r.id))continue;
+          if(r.kind==='comparison'){
+            const name=recordMeta(r).name||'Compare';
+            const numeric=/^record-(\d+)$/.exec(r.id);
+            if(numeric)tabSerial=Math.max(tabSerial,Number(numeric[1]));
+            tabs.push({id:r.id,kind:r.kind,name,defaultName:name,selectedIds:Array.isArray(r.selectedIds)?r.selectedIds:[]});
+            continue;
+          }
+          try{
+            const record=cleanState(r.record);
+            const t=nextTab(record,{...recordMeta(r),roomGain:validateProfile(r.roomGain),dirty:r.dirty===true,
+              defaultName:typeof r.defaultName==='string'?r.defaultName.slice(0,150):undefined});
+            t.id=r.id;
+            if(typeof r.defaultName==='string'&&r.defaultName.trim())t.defaultName=r.defaultName.slice(0,150);
+            if(isOriginalStarter(r,record)){t.name=starterName;t.defaultName=starterName;}
+            t.scrollTop=Number.isFinite(r.scrollTop)?Math.max(0,r.scrollTop):0;
+            const numeric=/^record-(\d+)$/.exec(r.id);
+            if(numeric)tabSerial=Math.max(tabSerial,Number(numeric[1]));
+            tabs.push(t);
+          }catch{}
+        }
+        restored=tabs.length>0||saved.records.length===0;
+        if(tabs.length) selectRecordTab(tabs.find(t=>t.id===saved.activeId)?.id||tabs[0].id);
+      }
+    }catch{}
+    if(!restored) {
+      try{
+        const old=JSON.parse(sessionStorage.getItem(draftKey)||'null');
+        sessionStorage.removeItem(draftKey);
+        if(old?.next===rev && new URL(location.href).searchParams.get('preview')===rev) {
+          addRecordTab(old.record,{name:String(old.name||'').replace(/\.hrgui\.json$/i,''),
+            roomGain:validateProfile(old.roomGain),dirty:!!old.dirty});
+          restored=true;
+        }
+      }catch{}
+    }
+    if(!restored)addRecordTab(starter,{name:starterName,defaultName:starterName});
+    if(!current && !activeTab())status('No record open. Use + to create one, or File → Open.');
+    renderRecordTabs();syncMenu();
+  } catch (error) {
+    const message=error.message||'Browser solver could not start.';
+    $('welcome').textContent=message;
+    $('welcome').dataset.error='true';
+    status('App could not start: '+message,true);
+  }
+}
+initialize();

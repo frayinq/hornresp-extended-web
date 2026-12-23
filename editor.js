@@ -1,0 +1,1215 @@
+import { ampPowerEstimate } from "./amp-power.js";
+/** Hornresp geometry editor and draft-only New Record wizard. */
+const { DRIVER_KEYS, renderDriverTable } = await import(new URL("./driver-table.js"+new URL(import.meta.url).search,import.meta.url));
+const diagramModule = (path) => new URL(path+new URL(import.meta.url).search,import.meta.url);
+const [{ renderTopologyDiagram }, { getTopologyDiagram }] = await Promise.all([
+  import(diagramModule("./topology-diagram.js")),import(diagramModule("./topology-diagram-data.js"))
+]);
+import { arrangementAvailable, isIndependentTapModel, readArrangement,
+  writeArrangement, writeLeadTapPair, physicalDriverCount, canShareMountChambers } from "./driver-arrangement-ui.js";
+const isTS = (p) => groupFor(p) === "driver" && DRIVER_KEYS.includes(p.key);
+const connectionKeys = new Set(["stub_station","entry_station","front_entry_station","rear_entry_station"]);
+const isConnection = (p) => connectionKeys.has(p.key);
+const NS = { area: 1 / (2.54 ** 2), length: 1 / 2.54, volume: 1 / 28.316846592 };
+const groups = { radiation: "Placement and output", geometry: "Geometry options",
+  chambers: "Chambers and ports", driver: "Driver and drive", general: "Other settings" };
+let instance = 0;
+const copy = (v) => JSON.parse(JSON.stringify(v));
+const owns = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+let popup, popupAnchor;
+function positionTooltip() {
+  if (!popupAnchor?.isConnected) { dismissTooltip(); return; }
+  const r = popupAnchor.getBoundingClientRect(), w = popup.offsetWidth, h = popup.offsetHeight;
+  if (r.bottom <= 0 || r.top >= innerHeight) { dismissTooltip(); return; }
+  popup.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+  popup.style.top = Math.max(8, Math.min(r.bottom + 6 + h <= innerHeight - 8 ? r.bottom + 6 : r.top - h - 6, innerHeight - h - 8)) + "px";
+}
+function showTooltip(anchor, tip) {
+  if (!popup) {
+    const node = document.createElement("div");
+    if (typeof node.showPopover !== "function") return;
+    popup = node;
+    popup.setAttribute("popover","manual");
+    popup.setAttribute("aria-hidden","true");
+    popup.className="editor-floating-tip";
+    document.body.append(popup);
+    window.addEventListener("resize",positionTooltip);
+    window.addEventListener("scroll",()=>dismissTooltip(),true);
+    document.addEventListener("keydown",e=>{
+      if(e.key==="Escape" && popup.matches(":popover-open")) {
+        dismissTooltip();
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },true);
+  }
+  popupAnchor=anchor;
+  popup.textContent=tip;
+  if (!popup.matches(":popover-open")) popup.showPopover();
+  positionTooltip();
+}
+function dismissTooltip(anchor) {
+  if (anchor && anchor!==popupAnchor) return;
+  popupAnchor=null;
+  if (popup?.matches(":popover-open")) popup.hidePopover();
+}
+const topologyNotes={
+  th:"Stock TH puts the taps at S2/S3 with three segments and S2/S4 with four. Here you set both tap positions directly.",
+  th1:"Stock TH1 keeps S2/S3 on a four-segment horn. Here identical taps and geometry give the same result as TH.",
+  ch:"Compound horn: the front and rear of the driver feed separate horn paths, both from the start of their path.",
+  ch1:"Front driver entry is inside the horn; rear entry is at the start. Stock CH1 uses 2–3 front sections and one rear section.",
+  ch2:"Front entry is offset and rear entry is at the start, like CH1. Stock CH2 uses two sections per side; this editor allows longer paths for both.",
+  ch3:"Both driver entries are inside their respective horn paths, not at the start. Stock CH3 uses two sections per side."
+};
+
+const el = (tag, cls, caption) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (caption != null) n.textContent = caption;
+  return n;
+};
+const standardSpace = [
+  { value: 0, label: "Infinite horn (0π)" }, { value: 0.5, label: "Corner (0.5π)" },
+  { value: 1, label: "Quarter space (π)" }, { value: 2, label: "Half space (2π)" },
+  { value: 4, label: "Free field (4π)" }
+];
+const profileNames = {
+  Con: "Conical (Con)", Cyl: "Cylindrical (Cyl)", Exp: "Exponential (Exp)", Par: "Parabolic (Par)",
+  Bes: "Bessel (Bes)", Hyp: "Hyperbolic (Hyp)", Lec: "Le Cléac’h (Lec)",
+  Obl: "Oblate spheroidal (Obl)", Rad: "Radial (Rad)", Sph:"Spherical (Sph)", Tra:"Tractrix (Tra)"
+};
+const choices = (a) => (a || []).map((x) => Array.isArray(x) ? {value:x[0],label:x[1]} :
+  (typeof x === "object" && x !== null) ? x : {value:x,label:String(x)});
+const fmt = (v, sig = 9) => Number.isFinite(Number(v)) ? String(Number(Number(v).toPrecision(sig))) : "";
+/** Convert only display units; all state remains in the schema's original units. */
+export function editorUnits(unit, system) {
+  const u = (unit || "").toLowerCase().replace(/[\s^]/g, "").replaceAll("³","3").replaceAll("²","2");
+  const imperial = system === "imperial";
+  if (["cm2","sqcm","cm²"].includes(u)) return [imperial ? NS.area : 1, imperial ? "in²" : "cm²"];
+  if (["cm"].includes(u)) return [imperial ? NS.length : 1, imperial ? "in" : "cm"];
+  if (["mm"].includes(u)) return [imperial ? NS.length / 10 : 1, imperial ? "in" : "mm"];
+  if (["l","litres","liters","litre","liter","dm3"].includes(u)) return [imperial ? NS.volume : 1, imperial ? "ft³" : "L"];
+  if (["cm3","cc"].includes(u)) return [imperial ? NS.volume / 1000 : 0.001, imperial ? "ft³" : "L"];
+  return [1, unit || ""];
+}
+const defaults = (t) => {
+  const p = Object.fromEntries((t.params || []).map(({key,value}) => [key,value]));
+  const s = Object.fromEntries((t.sections || []).map(({group,items}) => [group,copy(items || [])]));
+  return { id:t.id, values:p, sections:s, ...(t.taps ? {taps:[...t.taps]} : {}),
+    ...(t.entries ? {entries:copy(t.entries)} : {}) };
+};
+// Fresh records use direct taps. Loading a record still uses its saved chamber data.
+export function newEditorRecord(template) {
+  const record=defaults(template);
+  if (template.mode==="tapped")
+    Object.assign(record.values,{Vtc:0,Atc:0,rear_kind:"none",Vrc:0,Lrc:0,Ap1:0,Lp:0,Ap:0,Lpt:0});
+  return record;
+}
+function groupFor(p) {
+  if (p.group && owns(groups, p.group)) return p.group;
+  if (["space","radiation"].includes(p.key)) return "radiation";
+  if (/^(?:vc|lc|ap|lp|ql|lo|vtc|atc|vrc|lrc|fr|tal|lining|fill|stuff|port|chamber|vent)/i.test(p.key)) return "chambers";
+  if (/^(?:nd|sd|bl|cms|eg|rg|re|le|rms|mmd|mms|xmax|drive|voltage)/i.test(p.key)) return "driver";
+  return "general";
+}
+function matches(test, value) { return Array.isArray(test) ? test.includes(value) : test === value; }
+function showParam(p, values) {
+  if (!p.showWhen) return true;
+  if (typeof p.showWhen === "string") return Boolean(values[p.showWhen]);
+  if ("key" in p.showWhen && "value" in p.showWhen) return matches(p.showWhen.value, values[p.showWhen.key]);
+  return Object.entries(p.showWhen).every(([k,v]) => matches(v,values[k]));
+}
+
+export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {} }) {
+  const T = new Map((catalog?.templates || []).map((t) => [t.id,t]));
+  if (!T.size) throw new Error("No Hornresp templates were supplied.");
+  if (!container || !wizard) throw new Error("The record editor and wizard need a container.");
+  const prefix = "hr-edit-" + (++instance);
+  const dialog = wizard.tagName === "DIALOG" ? wizard : wizard.closest?.("dialog");
+  let serial = 0, units = "metric", active = newEditorRecord(T.values().next().value);
+  let paramGroup, selectedParam;
+  const tapWarnings=new WeakSet();
+  const sharedChamberWarnings=new WeakSet();
+  const lastThroat=new WeakMap();
+  const impedanceMinimums=new WeakMap();
+  let updateActivePower=()=>{};
+  let draft = null, family = "horn", location = 2, step = 0, opener = null, compareId = "";
+  const stages = ["Placement","System type","Topology","Geometry","Chambers","Driver","Review"];
+
+  const template = (state) => T.get(state.id);
+  const notify = () => changed(copy(active));
+  function tipControl(parent, label, tip) {
+    const row = el("div","editor-field");
+    const id = prefix + "-" + (++serial);
+    const title = el("label","editor-label",label);
+    title.htmlFor = id;
+    const hint = el("span","editor-tip",tip);
+    hint.id = id + "-hint";
+    row.append(title);
+    const floating = tip && typeof row.showPopover === "function";
+    if (floating) {
+      row.addEventListener("pointerenter",e=>{ if(e.pointerType==="mouse" || e.pointerType==="pen") showTooltip(row,tip); });
+      row.addEventListener("pointerleave",()=>{ if(!row.contains(document.activeElement)) dismissTooltip(row); });
+      row.addEventListener("focusin",()=>showTooltip(row,tip));
+      row.addEventListener("focusout",e=>{ if(!row.contains(e.relatedTarget)) dismissTooltip(row); });
+    } else if (tip) row.title = tip;
+    parent.append(row);
+    function assign(control, first = true) {
+      if (first) control.id = id;
+      else control.setAttribute("aria-label",label + " slider");
+      if (tip) {
+        control.setAttribute("aria-describedby",hint.id);
+        if (!floating) control.title = tip;
+      }
+    }
+    return {row,id,assign,end() { if (tip) row.append(hint); }};
+  }
+  function selectField(parent, label, items, current, tip, choose) {
+    const field = tipControl(parent,label,tip);
+    const s = el("select","editor-select");
+    field.assign(s);
+    const options = choices(items);
+    for (let i=0; i<options.length; i++) {
+      const o = el("option",null,options[i].label ?? String(options[i].value));
+      o.value = String(i); s.append(o);
+    }
+    const currentIndex = options.findIndex((item)=>item.value === current || String(item.value) === String(current));
+    if (currentIndex >= 0) s.value = String(currentIndex);
+    else if (options.length) {
+      const missing = el("option",null,current == null ? "Choose…" : String(current));
+      missing.value = "-1"; missing.disabled = true; s.prepend(missing); s.value = "-1";
+    }
+    if (!options.length) s.disabled = true;
+    s.addEventListener("change",()=> { const x = options[Number(s.value)]; if (x) choose(x.value); });
+    field.row.append(s); field.end(); return s;
+  }
+  function numeric(parent, p, value, commit, useRange) {
+    const [factor, displayUnit] = editorUnits(p.unit,units);
+    const unit = /^(n\/?a|unitless|none|1|—|-)$/i.test(displayUnit) ? "" : displayUnit;
+    const f = (n) => Number(n) * factor;
+    const imperialDimension = units === "imperial" && ["in","in²","ft³"].includes(unit);
+    const formatDisplay = (value) => imperialDimension ? value.toFixed(1) : fmt(value,14);
+    const int = p.type === "integer" || p.type === "int";
+    const min = p.min == null ? undefined : Number(p.min);
+    const max = p.max == null ? undefined : Number(p.max);
+    const bounds = [
+      min != null && ("Minimum " + fmt(f(min),6)),
+      max != null && ("Maximum " + fmt(f(max),6))
+    ].filter(Boolean).join("; ");
+    const tip = [p.tip || ("Adjust " + p.label + "."), unit && ("Display unit: " + unit + "."), bounds && (bounds + ".")].filter(Boolean).join(" ");
+    const box = tipControl(parent,p.label,tip);
+    if (p.table) box.row.firstElementChild.classList.add("editor-table-label");
+    const pair = el("div","editor-row");
+    const n = el("input","editor-number");
+    box.assign(n);
+    n.type = "number"; n.step = int ? "1" : "any";
+    if (imperialDimension) {
+      n.dataset.desktopWheelStep="0.1";
+      n.dataset.desktopWheelFineMinimum="0.1";
+      if (min!=null) n.dataset.desktopWheelMin=String(f(min));
+      if (max!=null) n.dataset.desktopWheelMax=String(f(max));
+    } else if (Number(p.step)>0) n.dataset.desktopWheelStep=String(Number(p.step)*factor);
+    if (p.geometryFocus) n.dataset.editorGeometryFocus = p.geometryFocus;
+    if (p.arrangementFocus) n.dataset.editorArrangementFocus = p.arrangementFocus;
+    if (!imperialDimension && min != null) n.min = String(f(min));
+    if (!imperialDimension && max != null) n.max = String(f(max));
+    let exact = Number(value ?? p.value ?? 0);
+    let textShown;
+    // Avoid a formatted number just outside its min or max by roundoff.
+    const display = (raw) => {
+      const rounded=formatDisplay(f(raw));
+      if (imperialDimension) return rounded;
+      return (min!=null && Number(rounded)<f(min)) || (max!=null && Number(rounded)>f(max))
+        ? String(f(raw)) : rounded;
+    };
+    n.value = textShown = display(exact);
+    n.required = true;
+    const defaultSpan = Math.abs(exact) > 0 ? Math.max(Math.abs(exact)*3, Math.abs(exact)+1) : 100;
+    const low = Math.min(exact,p.rangeMin ?? min ?? (exact < 0 ? -defaultSpan : 0));
+    const high = Math.max(exact,p.rangeMax ?? max ?? defaultSpan);
+    // Slider ticks are whole numbers in the displayed unit, not fractional steps
+    // converted from centimetres. The exact entry remains independent of the tick.
+    let slider = null;
+    function alignSlider(raw) {
+      if (!slider) return;
+      const x=Math.round(f(raw));
+      const lo=Math.max(Math.ceil(f(min ?? -Number.MAX_SAFE_INTEGER)), Math.min(Math.ceil(f(low)),x));
+      const hi=Math.min(Math.floor(f(max ?? Number.MAX_SAFE_INTEGER)), Math.max(Math.floor(f(high)),x));
+      slider.min=String(lo);
+      slider.max=String(hi);
+      slider.value=String(Math.max(lo,Math.min(x,hi)));
+      slider.setAttribute("aria-valuetext",slider.value+(unit ? " "+unit : ""));
+    }
+    if (useRange && Number.isFinite(low) && Number.isFinite(high) && Math.floor(f(high)) > Math.ceil(f(low))) {
+      slider = el("input","editor-range");
+      box.assign(slider,false);
+      slider.type = "range";
+      slider.step = "1";
+      alignSlider(exact);
+      slider.addEventListener("input", () => {
+        const x=Math.round(slider.valueAsNumber);
+        const raw=int ? x : x/factor;
+        if (!Number.isFinite(raw)) return;
+        exact=raw;
+        n.value=textShown=imperialDimension ? x.toFixed(1) : String(x);
+        n.setCustomValidity("");
+        slider.setAttribute("aria-valuetext",String(x)+(unit ? " "+unit : ""));
+        commit(raw);
+      });
+      if(!int){
+        let drag=null;
+        const fineStep=.1, pixelsPerTick=4;
+        function applyFine(start,ticks){
+          const displayed=ticks ? Number((start+ticks*fineStep).toPrecision(14)) : start;
+          const bounded=Math.max(min==null?-Infinity:f(min),Math.min(displayed,max==null?Infinity:f(max)));
+          n.value=String(bounded);
+          n.setCustomValidity("");
+          fromNumber();
+        }
+        slider.addEventListener("pointerdown",e=>{
+          if(!e.shiftKey||e.button!==0||drag)return;
+          e.preventDefault();
+          const rect=slider.getBoundingClientRect(), left=rect.left+5, width=Math.max(1,rect.width-10);
+          const span=Number(slider.max)-Number(slider.min);
+          const thumb=left+width*(span>0?(slider.valueAsNumber-Number(slider.min))/span:0);
+          drag={id:e.pointerId,x:e.clientX,from:f(exact),thumb,ticks:0,moved:false};
+          slider.focus({preventScroll:true});
+          slider.setPointerCapture(e.pointerId);
+        });
+        slider.addEventListener("pointermove",e=>{
+          if(drag?.id!==e.pointerId)return;
+          const ticks=Math.trunc((e.clientX-drag.x)/pixelsPerTick);
+          if(ticks===drag.ticks)return;
+          drag.moved=true;
+          drag.ticks=ticks;
+          applyFine(drag.from,ticks);
+        });
+        slider.addEventListener("pointerup",e=>{
+          if(drag?.id!==e.pointerId)return;
+          const final=drag;drag=null;
+          if(final.moved)return;
+          const delta=e.clientX-final.thumb;
+          if(Math.abs(delta)>5)applyFine(final.from,Math.sign(delta));
+        });
+        const stop=(e)=>{if(drag?.id===e.pointerId)drag=null;};
+        slider.addEventListener("pointercancel",stop);
+        slider.addEventListener("lostpointercapture",stop);
+        slider.title=(slider.title?slider.title+" ":"")+"Hold Shift for fine clicking, dragging, or scrolling.";
+      }
+      pair.append(slider);
+    }
+    n.addEventListener("input",()=>n.setCustomValidity(""));
+    const fromNumber = () => {
+      if (n.value === textShown) return;
+      const x=n.valueAsNumber;
+      const raw = int ? x : x === f(min) ? min : x === f(max) ? max : x / factor;
+      if (!n.checkValidity() || !Number.isFinite(raw)) { n.reportValidity(); return; }
+      if ((min!=null && raw<min) || (max!=null && raw>max)) {
+        n.setCustomValidity(bounds || "Enter a value in range.");
+        n.reportValidity(); return;
+      }
+      exact = raw; textShown = n.value = imperialDimension ? display(raw) : n.value;
+      alignSlider(raw);
+      commit(raw);
+    };
+    n.addEventListener("change",fromNumber);
+    n.addEventListener("keydown", (e)=>{ if (e.key === "Enter") { e.preventDefault(); fromNumber(); } });
+    pair.append(n);
+    if(unit)pair.append(el("span","hr-input-unit",unit));
+    box.row.append(pair); box.end();
+    return (raw) => {
+      if (raw === exact) return;
+      exact=raw; n.value=textShown=display(raw); n.setCustomValidity("");
+      alignSlider(raw);
+    };
+  }
+  function field(parent,p,state,changedField,useRange) {
+    const commit = (v) => { if (Object.is(state.values[p.key],v)) return; state.values[p.key]=v; changedField(p.key); };
+    const val = state.values[p.key];
+    if (p.choices) {
+      selectField(parent,p.label,p.choices,val,p.tip || ("Choose " + p.label + "."),commit); return;
+    }
+    if (["boolean","bool","checkbox"].includes(p.type)) {
+      const f = tipControl(parent,p.label,p.tip||("Enable or disable " + p.label + "."));
+      const ctl = el("input","editor-check"); f.assign(ctl); ctl.type = "checkbox"; ctl.checked = Boolean(val);
+      ctl.addEventListener("change",()=>commit(ctl.checked)); f.row.append(ctl); f.end(); return;
+    }
+    if (["string","text"].includes(p.type)) {
+      const f = tipControl(parent,p.label,p.tip||("Enter " + p.label + "."));
+      const ctl = el("input","editor-text"); f.assign(ctl); ctl.type = "text"; ctl.value = val ?? "";
+      ctl.addEventListener("change",()=>commit(ctl.value)); f.row.append(ctl); f.end(); return;
+    }
+    numeric(parent,p,val,commit,useRange && p.slider !== false);
+  }
+  function shellTable(parent,title,columns,kind) {
+    const table=el("table","editor-grid "+kind);
+    if (title) table.append(el("caption","editor-grid-caption",title));
+    else table.setAttribute("aria-label",parent.getAttribute("aria-label") || "Segment geometry");
+    const widths=el("colgroup");
+    for (const column of columns) widths.append(el("col","editor-geometry-col-"+column.key));
+    table.append(widths);
+    const heading=el("thead");
+    const tr=el("tr");
+    for (const column of columns) {
+      const th=el("th","editor-geometry-head-"+column.key,column.label);
+      th.scope="col"; tr.append(th);
+    }
+    heading.append(tr);
+    const body=el("tbody");
+    table.append(heading,body);
+    parent.append(table);
+    return body;
+  }
+  function rowLabel(row,label,kind) {
+    const th=el("th","editor-grid-row-label editor-geometry-"+kind,label);
+    th.scope="row"; row.append(th);
+  }
+  function geometry(parent,state,onEdit,redraw) {
+    const model = template(state);
+    if (!model.sections?.length) {
+      parent.append(el("p","editor-muted","This topology does not use adjustable horn segments.")); return;
+    }
+    model.sections.forEach((path)=>{
+      const list = state.sections[path.group] ??= copy(path.items || []);
+      if (!list.length && !path.min) return;
+      const box = el("fieldset","editor-path");
+      box.append(el("legend",null,path.label || path.group));
+      parent.append(box);
+      const min=Number(path.min ?? list.length), max=path.max == null ? undefined : Number(path.max);
+      function constrainJunctions() {
+        if (state.taps && list.length>=3 && (path.tapPath || path.group==="main" || model.sections.length===1)) {
+          const before=JSON.stringify(Array.isArray(state.drivers?.rows) ? state.drivers.rows.map(row=>row.taps) : [state.taps]);
+          const after=writeArrangement(state,readArrangement(state,list.length),list.length);
+          if (before!==JSON.stringify(after.rows.map(row=>row.taps))) tapWarnings.add(state);
+        }
+        const upper = path.group==="main" ? {entry_station:list.length,stub_station:list.length+1} :
+          ["front","rear"].includes(path.group) ? {[path.group+"_entry_station"]:list.length} : {};
+        for (const [k,n] of Object.entries(upper)) if (state.values[k]>n) state.values[k]=n;
+      }
+      if (max!==min) {
+        numeric(box,{label:"Segments",type:"int",value:list.length,min,max,geometryFocus:"count/"+path.group,
+          tip:"Number of physical segments in this path. A driver or branch must connect at an existing junction."},
+        list.length,(count)=>{
+          if (!Number.isSafeInteger(count) || count < min || (max != null && count > max)) return;
+          if (count > 4096) { setStatus("Enter 4,096 segments or fewer in one path."); redraw(); return; }
+          if (count < list.length) list.length=count;
+          const ps=choices(path.profiles);
+          while (list.length<count) {
+            const last=list.at(-1);
+            const a=last?.b ?? 200;
+            const profile=ps.find((q)=>q.value==="Cyl")?.value ?? last?.profile ?? ps[0]?.value ?? "Con";
+            const info=profileParam(path,profile);
+            list.push({a,b:a,l:last?.l ?? 30,profile,...(info ? {param:info.value ?? .5} : {})});
+          }
+          constrainJunctions();onEdit();redraw();
+        },false);
+      } else {
+        box.append(el("p","editor-muted",list.length+(list.length===1 ? " segment" : " segments")+" · fixed by this topology"));
+      }
+      if (!list.length) return;
+
+      const offset=path.stationOffset ?? 1;
+      // Map each segment endpoint to one station. A step has distinct upstream and downstream areas.
+      const start=[], end=[];
+      const addNode=(label,tip,i,side)=>({label,tip,refs:[[i,side]]});
+      const linked=(left,right)=> path.continuous!==false && path.linkAreas!==false &&
+        (path.continuous===true || path.linkAreas===true || left.b===right.a);
+      start[0]=addNode("S"+offset,"Start area at the entrance to this path.",0,"a");
+      for (let i=1;i<list.length;i++) {
+        const label="S"+(offset+i);
+        if (linked(list[i-1],list[i])) {
+          const n=addNode(label,"Shared cross-sectional area at the junction of the adjoining segments.",i-1,"b");
+          n.refs.push([i,"a"]); end[i-1]=n;start[i]=n;
+        } else {
+          end[i-1]=addNode(label+" (upstream)","Area on the upstream side of this stepped junction.",i-1,"b");
+          start[i]=addNode(label+" (downstream)","Area on the downstream side of this stepped junction.",i,"a");
+        }
+      }
+      end[list.length-1]=addNode("S"+(offset+list.length),"Terminal cross-sectional area at the end of the path.",list.length-1,"b");
+      function setArea(node,value) {
+        const visit=new Set(), pending=[node];
+        while (pending.length) {
+          const n=pending.pop();
+          if (visit.has(n)) continue;
+          visit.add(n);
+          for (const [i,side] of n.refs) {
+            list[i][side]=value;
+            if (list[i].profile==="Cyl") pending.push(side==="a" ? end[i] : start[i]);
+          }
+          n.sync?.(value);
+        }
+      }
+      const tableBox=el("div","editor-geometry-scroll");
+      tableBox.dataset.editorGeometryPath=path.group;
+      tableBox.tabIndex=0;
+      tableBox.setAttribute("role","region");
+      tableBox.setAttribute("aria-label",(path.label || path.group)+" segment geometry");
+      box.append(tableBox);
+      const body=shellTable(tableBox,null,[
+        {key:"station",label:"Station"},{key:"area",label:"Area"},
+        {key:"segment",label:"Segment"},{key:"length",label:"Length"},
+        {key:"flare",label:"Flare"}
+      ],"editor-geometry-grid");
+      function addArea(row,n) {
+        rowLabel(row,n.label,"station");
+        const td=el("td","editor-geometry-area");
+        const [i,side]=n.refs[0];
+        const a=list[i][side];
+        n.sync=numeric(td,{label:n.label+" · Area",unit:"cm2",min:.0001,max:1e7,table:true,
+          rangeMax:Math.min(1e7,Math.max(a*3,1)),tip:n.tip},a,(v)=>{setArea(n,v);onEdit();},true);
+        row.append(td);
+      }
+      function addStationOnly(n) {
+        const row=el("tr","editor-geometry-station-only");
+        addArea(row,n);
+        const empty=el("td","editor-geometry-empty","—");
+        empty.colSpan=3; row.append(empty);
+        body.append(row);
+      }
+      for (let i=0;i<list.length;i++) {
+        const segment=list[i], idx=i+offset;
+        const label="L"+idx+(idx<9 ? "" : "–")+(idx+1);
+        if(i>0 && start[i]!==end[i-1]) addStationOnly(end[i-1]);
+        const row=el("tr","editor-geometry-pair");
+        addArea(row,start[i]);
+        rowLabel(row,label,"segment");
+        const lengthCell=el("td","editor-geometry-length");
+        numeric(lengthCell,{label:label+" · Length",unit:"cm",min:.0001,max:1e7,table:true,
+          rangeMax:Math.min(1e7,Math.max(segment.l*3,1)),tip:"Length along the acoustic path between the two stations."},
+          segment.l,(n)=>{segment.l=n;onEdit();},true);
+        row.append(lengthCell);
+        const flareCell=el("td","editor-geometry-flare");
+        const ps=choices(path.profiles);
+        const available=(ps.length ? ps : choices([segment.profile])).map((p)=>({...p,label:profileNames[p.value] ?? p.label}));
+        const pBox=el("div","editor-flare-parameter");
+        function renderShapeParameter() {
+          pBox.replaceChildren();
+          const p=profileParam(path,segment.profile) || (segment.param == null ? null :
+            {label:"Flare parameter",min:0,tip:"Shape parameter used by this flare."});
+          if (p) numeric(pBox,{...p,label:p.label || "Flare parameter"},
+            segment.param ?? p.value ?? .5,(v)=>{segment.param=v;onEdit();},true);
+        }
+        const selector=selectField(flareCell,label+" · Flare",available,segment.profile,
+          "Expansion law used inside "+label+". A cylinder uses the same area at both stations.",(p)=>{
+            segment.profile=p;
+            if (p==="Cyl") setArea(start[i],segment.a);
+            const shape=profileParam(path,p);
+            if (shape && segment.param==null) segment.param=shape.value ?? .5;
+            if (!shape) delete segment.param;
+            renderShapeParameter();onEdit();
+          });
+        selector.parentElement.firstElementChild.classList.add("editor-table-label");
+        flareCell.append(pBox);renderShapeParameter();
+        row.append(flareCell);body.append(row);
+      }
+      addStationOnly(end[list.length-1]);
+    });
+    if (state.taps) {
+      const p=model.sections.find((p)=>p.tapPath) ?? model.sections.find((p)=>p.group==="main") ?? model.sections[0];
+      const n=(state.sections[p.group] || []).length;
+      const b=el("fieldset","editor-path");b.append(el("legend",null,"First driver mount taps"));parent.append(b);
+      const stations=(lo,hi)=>Array.from({length:Math.max(0,hi-lo+1)},(_,i)=>({value:lo+i,label:"S"+(lo+i)}));
+      const editTap=(index,value)=>{
+        const pair=[...state.taps];pair[index]=value;
+        const wasShared=state.drivers?.sharedChambers===true;
+        const next=writeLeadTapPair(state,pair,n);
+        if(wasShared && !next.sharedChambers) sharedChamberWarnings.add(state);
+        tapWarnings.delete(state);onEdit();redraw();
+      };
+      selectField(b,"First tap",stations(2,state.taps[1]-1),state.taps[0],
+        "First acoustic connection for mount 1. Choose an internal station before the second tap.",(s)=>editTap(0,s))
+        .dataset.editorGeometryFocus="tap/first";
+      selectField(b,"Second tap",stations(state.taps[0]+1,n),state.taps[1],
+        "Second acoustic connection for mount 1. It must follow the first tap and be before the mouth.",(s)=>editTap(1,s))
+        .dataset.editorGeometryFocus="tap/second";
+      b.append(el("p","editor-muted","Set additional tap pairs under Driver arrangement."));
+      if(tapWarnings.has(state)) b.append(el("p","editor-driver-adjustment","One or more taps moved to remain inside the shorter horn."));
+    }
+    for(const p of model.params || []) {
+      if(!isConnection(p)) continue;
+      const isStub=p.key==="stub_station";
+      const side=p.key.startsWith("front_") ? "front" : p.key.startsWith("rear_") ? "rear" : "main";
+      const count=(state.sections[side] || []).length;
+      const first=isStub ? 1 : 2, last=isStub ? count+1 : count;
+      const pathName=side==="main" ? "main horn" : side+" horn";
+      const list=Array.from({length:Math.max(0,last-first+1)},(_,i)=>{
+        const n=i+first;
+        const where=n===1 ? "start of "+pathName : n===count+1 ? "mouth of "+pathName :
+          "between segments "+(n-1)+" and "+n;
+        return {value:n,label:"S"+n+" · "+where};
+      });
+      const label=isStub ? "Stub connection" : (side==="main" ? "Driver connection" : side[0].toUpperCase()+side.slice(1)+" driver connection");
+      selectField(parent,label,list,state.values[p.key],
+        isStub ? "Where the closed side branch joins the main horn. Only junctions in the current geometry are listed." :
+          "Where this side of the driver connects between two sections of the horn.",value=>{
+          state.values[p.key]=value;onEdit();
+        });
+    }
+  }
+  function profileParam(path, profile) {
+    const meta = path.paramProfiles ?? path.profileParams ?? path.param;
+    if (Array.isArray(meta)) return meta.includes(profile) ? {label:"Flare parameter",value:.5,min:0} : null;
+    return meta?.[profile] ?? null;
+  }
+  function renderEditor() {
+    updateActivePower=()=>{};
+    const model = template(active);
+    dismissTooltip(); container.replaceChildren();
+    const header = el("div","editor-header");
+    header.append(el("h3","editor-record-name",model.label));
+    container.append(header);
+    const wrapper = el("div","editor-form"); container.append(wrapper);
+    for (const p of (model.params || []).filter((p)=>groupFor(p)==="radiation" && showParam(p,active.values))) {
+      field(wrapper,p,active,notify,false);
+    }
+    let repaintGeometry=()=>{}, repaintArrangement=()=>{}, settingsHost;
+    if (model.sections?.length) {
+      const pane = el("details","editor-geometry"); pane.open=true;
+      const controls=el("div","editor-geometry-fields");
+      pane.append(el("summary",null,"Horn geometry"),controls); wrapper.append(pane);
+      settingsHost=pane;
+      repaintGeometry=()=>{
+        const focus=document.activeElement;
+        const key=controls.contains(focus) ? focus.dataset?.editorGeometryFocus : "";
+        const scroller=controls.closest(".editor-pane");
+        const top=scroller?.scrollTop ?? 0;
+        const pathScroll=new Map([...controls.querySelectorAll(".editor-geometry-scroll")].map(node=>
+          [node.dataset.editorGeometryPath,node.scrollLeft]));
+        dismissTooltip();controls.replaceChildren();
+        geometry(controls,active,notify,()=>{repaintGeometry();repaintArrangement();});
+        if(key) [...controls.querySelectorAll("[data-editor-geometry-focus]")].find(node=>node.dataset.editorGeometryFocus===key)?.focus({preventScroll:true});
+        for(const node of controls.querySelectorAll(".editor-geometry-scroll")) node.scrollLeft=pathScroll.get(node.dataset.editorGeometryPath)||0;
+        if(scroller) scroller.scrollTop=top;
+      };
+      repaintGeometry();
+    }
+    if (model.family==="direct") settingsHost=directModelSettings(wrapper,model,active) ?? settingsHost;
+    const pool=(model.params || []).filter(p=>{
+      const group=groupFor(p);
+      return !["radiation","driver"].includes(group) && !isConnection(p) &&
+        !(model.family==="direct" && ["chambers","geometry"].includes(group));
+    });
+    if (pool.length && !settingsHost) {
+      settingsHost=el("fieldset","editor-direct-geometry");
+      settingsHost.append(el("legend",null,model.family==="direct"?"Enclosure geometry":"Horn geometry"));
+      wrapper.append(settingsHost);
+    }
+    driverPanel(wrapper,active,notify,{repaintGeometry,registerArrangement:fn=>{repaintArrangement=fn;}});
+    if (!pool.length) return;
+    const settings=el("fieldset","editor-parameters");
+    settings.append(el("legend",null,"Additional model settings"));
+    const content=el("div","editor-model-settings");
+    settings.append(content);settingsHost.append(settings);
+    if (model.mode==="tapped") {
+      chamberControls(content,model,active,notify);
+      return;
+    }
+    function renderSettings() {
+      dismissTooltip();content.replaceChildren();
+      const visible=pool.filter(p=>showParam(p,active.values));
+      const visibleGroups=[...new Set(visible.map(groupFor))];
+      if (!visibleGroups.length) return;
+      const group=visibleGroups.includes(paramGroup)?paramGroup:visibleGroups[0];
+      selectField(content,"Group",visibleGroups.map(k=>({value:k,label:groups[k]})),group,
+        "Choose a group of editable settings for this topology.",k=>keepInPlace(content,()=>{
+          paramGroup=k;selectedParam=null;renderSettings();
+        })).dataset.settingFocus="group";
+      const params=visible.filter(p=>groupFor(p)===group);
+      const p=params.find(x=>x.key===selectedParam)||params[0];
+      selectField(content,"Parameter",params.map(x=>({value:x.key,label:x.label})),p.key,
+        "Choose which setting to show as an exact input and, where applicable, a slider.",k=>keepInPlace(content,()=>{
+          selectedParam=k;renderSettings();
+        })).dataset.settingFocus="parameter";
+      const value=el("div");content.append(value);
+      field(value,p,active,k=>keepInPlace(content,()=>{
+        notify();if(dependsOn(model,k)) renderSettings();
+      }),true);
+      for(const [i,control] of [...value.querySelectorAll("input,select")].entries())
+        control.dataset.settingFocus="value-"+i;
+    }
+    renderSettings();
+  }
+  function keepInPlace(anchor, action) {
+    const scrollers=[];
+    for(let e=anchor;e;e=e.parentElement) {
+      if(e.matches(".editor-pane,.editor-step")) scrollers.push([e,e.scrollTop]);
+    }
+    const fixed=scrollers.find(([e])=>/(auto|scroll)/.test(getComputedStyle(e).overflowY))?.[0]
+      || document.scrollingElement;
+    const top=anchor.getBoundingClientRect().top;
+    const key=anchor.contains(document.activeElement)?document.activeElement.dataset.settingFocus:null;
+    const page=document.scrollingElement;
+    const pageY=page.scrollTop;
+    action();
+    for(const [e,y] of scrollers) e.scrollTop=y;
+    page.scrollTop=pageY;
+    if (key) {
+      const control=[...anchor.querySelectorAll("[data-setting-focus]")].find(n=>n.dataset.settingFocus===key);
+      if(control && control!==document.activeElement) control.focus({preventScroll:true});
+    }
+    if(fixed) fixed.scrollTop+=anchor.getBoundingClientRect().top-top;
+  }
+  const tappedLabels={
+    Vtc:["Throat chamber volume (Vtc)","Volume between the front of the driver and the first tap."],
+    Atc:["Throat chamber area (Atc)","Cross-sectional area of the chamber feeding the first tap."],
+    Ap1:["Front duct area (Ap1)","Cross-sectional area of the optional internal duct into the first tap. Set area and length to zero for no duct."],
+    Lp:["Front duct length (Lp)","Physical length of the internal duct into the first tap. Set area and length to zero for no duct."],
+    Vrc:["Rear chamber volume (Vrc)","Volume between the rear of the driver and the second tap."],
+    Lrc:["Rear chamber depth (Lrc)","Depth of the chamber feeding the second tap."],
+    Ap:["Rear duct area (Ap)","Cross-sectional area of the optional internal duct into the second tap. This does not vent to the room."],
+    Lpt:["Rear duct length (Lpt)","Physical length of the internal duct into the second tap. Set area and length to zero for no duct."]
+  };
+  function chamberControls(host,model,record,onEdit) {
+    const v=record.values;
+    const params=new Map((model.params||[]).map(p=>[p.key,p]));
+    const seed=k=>params.get(k)?.value;
+    const notify=()=>keepInPlace(host,onEdit);
+    function changedChamber(update) {
+      keepInPlace(host,()=>{update();render();onEdit();});
+    }
+    function render(){
+      dismissTooltip();host.replaceChildren();
+      const throat=Number(v.Vtc)>0||Number(v.Atc)>0;
+      const rear=v.rear_kind!=="none"&&(Number(v.Vrc)>0||Number(v.Lrc)>0);
+      host.append(el("p","editor-muted","Leave both off if the two sides of the driver open straight into the horn."));
+      function numberRow(k) {
+        const p=params.get(k);
+        if(!p) return;
+        const [label,tip]=tappedLabels[k];
+        const row=el("div");host.append(row);
+        const required=["Vtc","Atc","Vrc","Lrc"].includes(k);
+        // Zero chamber dimensions are set together by the connection control.
+        field(row,{...p,label,tip,...(required?{min:.001}:null)},record,notify,true);
+        for(const [i,input] of [...row.querySelectorAll("input")].entries())
+          input.dataset.settingFocus=k+"-"+i;
+      }
+      const choices=[{value:false,label:"None · direct to tap"},{value:true,label:"Use chamber"}];
+      selectField(host,"Throat chamber",choices,throat,
+        "Add a chamber between the front of the driver and the first tap.",enabled=>changedChamber(()=>{
+          if(enabled) {
+            const saved=lastThroat.get(record);
+            v.Vtc=saved?.[0] || seed("Vtc") || 1200;
+            v.Atc=saved?.[1] || seed("Atc") || 500;
+          } else {
+            lastThroat.set(record,[v.Vtc,v.Atc]);
+            v.Vtc=v.Atc=0;
+          }
+        })).dataset.settingFocus="throat";
+      if(throat) ["Vtc","Atc","Ap1","Lp"].forEach(numberRow);
+      selectField(host,"Rear chamber",choices,rear,
+        "Add a chamber between the rear of the driver and the second tap.",enabled=>changedChamber(()=>{
+          v.rear_kind=enabled?"closed":"none";
+          if(enabled) {
+            if(!(v.Vrc>0)) v.Vrc=seed("Vrc") || 10;
+            if(!(v.Lrc>0)) v.Lrc=seed("Lrc") || 15;
+          }
+        })).dataset.settingFocus="rear";
+      if(rear) ["Vrc","Lrc","Ap","Lpt"].forEach(numberRow);
+    }
+    render();
+  }
+  const directFieldNames={
+    Vrc:"Rear chamber volume",Lrc:"Rear chamber depth",Ap:"Port area",Lpt:"Port length",
+    QL:"Enclosure leakage",Fr:"Lining flow resistivity",Tal:"Lining thickness",
+    Cmp:"Passive radiator compliance",Mmp:"Passive radiator moving mass",Rmp:"Passive radiator damping",
+  };
+  function directSpec(p) {
+    const indexed=/^(Vc|Lc|Ap|Lp|Lo|Sp)(\d+)$/.exec(p.key);
+    const [_,code,index]=indexed||[];
+    const label=directFieldNames[p.key] || (code && {
+      Vc:`Chamber ${index} volume`,Lc:`Chamber ${index} depth`,
+      Ap:`Port ${index} area`,Lp:`Port ${index} length`,
+      Lo:`Chamber ${index} driver offset`,Sp:`Passive radiator ${index} area`,
+    }[code]);
+    return label ? {...p,label:`${label} · ${p.key}`} : p;
+  }
+  function directModelSettings(wrapper,model,record) {
+    const all=(model.params||[]).filter(p=>["chambers","geometry"].includes(groupFor(p)));
+    if(!all.length) return;
+    const pane=el("fieldset","editor-direct-geometry");
+    pane.append(el("legend",null,"Enclosure geometry"));
+    const controls=el("div","editor-direct-controls");
+    pane.append(controls);wrapper.append(pane);
+    const groups=[
+      ["Chambers",p=>/^(?:Vrc|Lrc|rear_kind|Vc\d+|Lc\d+|Lo\d+)$/.test(p.key)],
+      ["Ports",p=>/^(?:Ap\d*|Lpt|Lp\d+)$/.test(p.key)],
+      ["Passive radiator",p=>/^(?:Sp\d+|Cmp|Mmp|Rmp|Added Mass)$/.test(p.key)],
+      ["Baffle and frame",p=>groupFor(p)==="geometry"],
+    ];
+    function render(){
+      dismissTooltip();controls.replaceChildren();
+      const visible=all.filter(p=>showParam(p,record.values));
+      const shown=new Set();
+      function group(label,items) {
+        if(!items.length) return;
+        const block=el("div","editor-direct-group");
+        block.append(el("h4","editor-direct-heading",label));
+        controls.append(block);
+        for(const p of items){
+          shown.add(p.key);
+          const row=el("div","editor-direct-setting");block.append(row);
+          field(row,directSpec(p),record,k=>keepInPlace(controls,()=>{
+            notify();if(dependsOn(model,k)) render();
+          }),true);
+          for(const [i,n] of [...row.querySelectorAll("input,select")].entries())
+            n.dataset.settingFocus=p.key+"-"+i;
+        }
+      }
+      for (const [name,match] of groups) group(name,visible.filter(match));
+      group("Enclosure details",visible.filter(p=>!shown.has(p.key)));
+    }
+    render();
+    return pane;
+  }
+  function driverArrangementPanel(parent,state,onEdit,repaintGeometry) {
+    const model=template(state);
+    if(!arrangementAvailable(model)) return ()=>{};
+    const section=el("fieldset","editor-driver-arrangement");
+    section.append(el("legend",null,"Driver arrangement"));
+    const controls=el("div","editor-driver-arrangement-controls");
+    section.append(controls);parent.append(section);
+    const tapped=isIndependentTapModel(model);
+    const tapCount=()=>tapped ? (state.sections[model.sections.find(p=>p.tapPath || p.group==="main")?.group ?? "main"] || []).length : 0;
+    const mounts=[
+      {value:"single",label:"Single driver"},
+      {value:"isobaric",label:"Ideal isobaric pair"}
+    ];
+    const wiringOptions=[{value:"parallel",label:"Parallel"},{value:"series",label:"Series"}];
+    const pairOptions=[{value:"",label:"Same as mount wiring"},...wiringOptions];
+    const setPairWiring=(row,value)=>{if(value) row.coilWiring=value;else delete row.coilWiring;};
+    const setMount=(row,mount)=>{row.mount=mount;if(mount==="single") delete row.coilWiring;};
+    const pairTip="Choose how the two drivers within an isobaric pair are wired. “Same as mount wiring” follows the wiring selected between mounts.";
+    const stations=(lo,hi)=>Array.from({length:Math.max(0,hi-lo+1)},(_,i)=>({value:lo+i,label:"S"+(lo+i)}));
+
+    function linkedControl(node,key,brief=false) {
+      node.dataset.editorArrangementFocus=key;
+      if(brief) node.parentElement.firstElementChild.classList.add("editor-table-label");
+      return node;
+    }
+    function render() {
+      const focus=document.activeElement;
+      const key=controls.contains(focus) ? focus.dataset?.editorArrangementFocus : "";
+      const scroller=controls.closest(".editor-step,.editor-pane");
+      const scrollTop=scroller?.scrollTop ?? 0;
+      dismissTooltip();controls.replaceChildren();
+      const n=tapCount(), config=readArrangement(state,n);
+      const rows=config.rows;
+      const cones=physicalDriverCount(config);
+      const commit=(repaint=false)=>{
+        const next=writeArrangement(state,config,n);
+        if(config.sharedChambers && !next.sharedChambers) sharedChamberWarnings.add(state);
+        if(repaint) {
+          tapWarnings.delete(state);
+          repaintGeometry();
+        }
+        onEdit();render();
+      };
+
+      const summary=el("p","editor-driver-arrangement-summary",
+        rows.length+" "+(rows.length===1?"mount":"mounts")+" · "+cones+" physical "+(cones===1?"driver":"drivers"));
+      controls.append(summary);
+      controls.append(el("p","editor-muted",
+        "All mounts share the same T/S values below, entered for one physical driver. An ideal isobaric pair uses two matched drivers moving acoustically in phase; the coupling chamber is not modeled."));
+      const setup=el("div","editor-arrangement-setup");
+      controls.append(setup);
+      numeric(setup,{label:"Mount count",type:"integer",min:1,
+        arrangementFocus:"mount-count",tip:"Number of acoustic mounting rows. A single driver is one row; an isobaric pair is also one row but contains two drivers."},
+        rows.length,(count)=>{
+          if(!Number.isSafeInteger(count) || count<1) return;
+          if(count<rows.length) {
+            rows.length=count;
+            if(state.signal) {
+              for(const key of Object.keys(state.signal.mounts)) if(+key>count) delete state.signal.mounts[key];
+              if(count===1)state.signal.independent=false;
+              if(!state.signal.independent && !Object.keys(state.signal.mounts).length &&
+                 !state.signal.system.filters.length && !state.signal.system.delayMs)delete state.signal;
+            }
+          }
+          while(rows.length<count) {
+            rows.push({mount:tapped && !config.sharedChambers ? "single" : rows[0].mount,
+              ...(tapped ? {taps:[...rows[0].taps]} : {}),
+              ...((!tapped || config.sharedChambers) && rows[0].coilWiring ? {coilWiring:rows[0].coilWiring} : {})});
+          }
+          commit();
+        },false);
+      const wiring=linkedControl(selectField(setup,"Wiring between mounts",wiringOptions,config.wiring,
+        "Choose how separate mounts connect at the amplifier. Pairs set to “Same as mount wiring” also use this choice internally. This setting has no effect on a lone single driver or a lone pair with explicit pair wiring.",
+        value=>{config.wiring=value;commit();}),"wiring");
+      wiring.disabled=!!state.signal?.independent || rows.length===1 && (rows[0].mount==="single" || Boolean(rows[0].coilWiring));
+      if(state.signal?.independent) setup.append(el("p","editor-muted","Signal is using one amplifier channel per mount. Shared wiring is bypassed."));
+
+      if(!tapped) {
+        linkedControl(selectField(setup,"Mounting type",mounts,rows[0].mount,
+          "This topology places all mounts at the same location. Use single drivers throughout or ideal isobaric pairs throughout.",
+          value=>{for(const row of rows) setMount(row,value);commit();}),"mount-common");
+        if(rows[0].mount==="isobaric") linkedControl(selectField(setup,"Pair wiring",pairOptions,rows[0].coilWiring||"",pairTip,
+          value=>{for(const row of rows) setPairWiring(row,value);commit();}),"pair-common");
+        controls.append(el("p","editor-muted","All mounts in this topology share the existing driver location."));
+        return restore();
+      }
+
+      const canShare=canShareMountChambers(config);
+      const chamberOptions=[{value:"separate",label:"Separate at each mount"},{value:"shared",label:"Chambers shared across mounts"}];
+      const chamberSelect=linkedControl(selectField(setup,"Mount chambers",chamberOptions,config.sharedChambers ? "shared" : "separate",
+        "Share one set of chambers across mounts only when their tap stations, mounting types and effective pair wiring match. Otherwise each mount uses its own set.",
+        value=>{
+          if(value==="shared" && canShare) config.sharedChambers=true;
+          else delete config.sharedChambers;
+          sharedChamberWarnings.delete(state);commit();
+        }),"mount-chambers");
+      chamberSelect.disabled=!canShare || (rows.length===1 && !config.sharedChambers);
+      if(sharedChamberWarnings.has(state)) {
+        const note=el("p","editor-driver-adjustment","Mount chambers switched to separate because the mounts no longer match in tap stations, mounting type or pair wiring.");
+        note.setAttribute("role","status");controls.append(note);
+      }
+      const body=shellTable(controls,"Individual mounts and their tap stations",[
+        {key:"mount-number",label:"Mount"},{key:"mount-type",label:"Mounting"},
+        {key:"tap-start",label:"First tap"},{key:"tap-end",label:"Second tap"}
+      ],"editor-arrangement-table");
+      for(const [i,row] of rows.entries()) {
+        const tr=el("tr");
+        const label="Mount "+(i+1);
+        const cells=[el("td"),el("td"),el("td")];
+        rowLabel(tr,label,"mount-number");
+        linkedControl(selectField(cells[0],label+" mounting",mounts,row.mount,
+          "Choose one driver or two acoustically in-phase drivers coupled as an ideal isobaric pair.",
+          value=>{setMount(row,value);commit();}),"mount/"+i,true);
+        if(row.mount==="isobaric") {
+          const pair=el("div","editor-arrangement-pair");
+          const pairSelect=linkedControl(selectField(pair,"Pair wiring",pairOptions,row.coilWiring||"",pairTip,
+            value=>{setPairWiring(row,value);commit();}),"pair/"+i);
+          pairSelect.setAttribute("aria-label",label+" pair wiring");
+          cells[0].append(pair);
+        }
+        linkedControl(selectField(cells[1],label+" first tap",stations(2,row.taps[1]-1),row.taps[0],
+          "First internal tap for this mount. This must precede its second tap. Other mounts may share this station.",
+          value=>{row.taps[0]=value;commit(i===0);}),"tap-start/"+i,true);
+        linkedControl(selectField(cells[2],label+" second tap",stations(row.taps[0]+1,n),row.taps[1],
+          "Second internal tap for this mount. It must be after this mount’s first tap and before the mouth.",
+          value=>{row.taps[1]=value;commit(i===0);}),"tap-end/"+i,true);
+        tr.append(...cells);body.append(tr);
+      }
+      if(tapWarnings.has(state)) controls.append(el("p","editor-driver-adjustment","One or more taps moved to remain inside the shorter horn."));
+      restore();
+
+      function restore() {
+        if(key) [...controls.querySelectorAll("[data-editor-arrangement-focus]")].find(node=>node.dataset.editorArrangementFocus===key)?.focus({preventScroll:true});
+        if(scroller) scroller.scrollTop=scrollTop;
+      }
+    }
+    render();
+    return render;
+  }
+  function driverPanel(parent,state,onEdit,{repaintGeometry=()=>{},registerArrangement=()=>{}}={}) {
+    const model=template(state);
+    const driver=(model.params || []).filter(p=>groupFor(p)==="driver" && showParam(p,state.values));
+    const arrangements=arrangementAvailable(model);
+    let updatePower=()=>{};
+    const edited=()=>{updatePower();onEdit();};
+    if (arrangements) registerArrangement(driverArrangementPanel(parent,state,edited,repaintGeometry));
+    if (!driver.length) return arrangements;
+    if (driver.some(isTS)) {
+      const section=el("fieldset","editor-driver");
+      section.append(el("legend",null,"Driver / T-S parameters"));
+      const controls=el("div","editor-driver-table");
+      section.append(controls);parent.append(section);
+      renderDriverTable({container:controls,state,template:model,units,changed:edited,setStatus});
+    }
+    const drive=driver.filter(p=>!isTS(p));
+    if (drive.length) {
+      const section=el("fieldset","editor-drive");
+      section.append(el("legend",null,"Amplifier and drive"));
+      parent.append(section);
+      for (const p of drive) field(section,p,state,edited,false);
+      if (drive.some(p=>p.key==="Eg")) {
+        updatePower=powerReadouts(section,state);
+        if(state===active)updateActivePower=updatePower;
+      }
+    }
+    return true;
+  }
+  function powerReadouts(section,state) {
+    const block=el("div","editor-amp-power");
+    const separate=el("p","editor-muted","Eg and Rg are per amplifier channel. See Input / output power for the total electrical power with filters applied.");
+    section.append(block,separate);
+    const box=tipControl(block,"Nominal load",
+      "Load in ohms. Auto uses the impedance curve’s lowest point and Re, including the selected wiring. Type the manufacturer’s rating or any custom total load to override. Clear it to return to Auto. This does not change the simulation.");
+    const override=el("input","editor-number");
+    override.type="number";override.step="any";override.min=".0001";
+    override.value=state.nominalLoadOhms??"";
+    box.assign(override);
+    const loadEntry=el("span","hr-unit-entry");loadEntry.append(override,el("span","hr-input-unit","Ω"));
+    box.row.append(loadEntry);box.end();
+    const list=el("dl","editor-power-readouts");
+    block.append(list);
+    function output(label) {
+      const row=el("div","editor-power-readout");
+      const title=el("dt",null,label);
+      const holder=el("dd");
+      const out=el("output");
+      out.setAttribute("aria-live","off");
+      holder.append(out);row.append(title,holder);list.append(row);
+      return out;
+    }
+    const dc=output("Estimated power at Re");
+    const rated=output("Estimated power at nominal impedance");
+    block.append(el("p","editor-muted","Resistive-load estimates from Eg (V RMS) and Rg, not the simulated power curve. For dual voice coils, use the wired Re (e.g. two 1.4 Ω coils give 2.8 Ω series or 0.7 Ω parallel)."));
+    const wfmt=n=>n.toLocaleString("en-GB",{maximumSignificantDigits:4});
+    const text=(w,z)=>w===null?"—":`${wfmt(w)} W at ${wfmt(z)} Ω`;
+    function update() {
+      block.hidden=!!state.signal?.independent;
+      separate.hidden=!block.hidden;
+      if(block.hidden)return;
+      const estimate=ampPowerEstimate(state.values,state.drivers,state.nominalLoadOhms,impedanceMinimums.get(state));
+      override.placeholder=estimate.autoNominal===null?"Auto":"Auto · "+wfmt(estimate.autoNominal);
+      dc.textContent=text(estimate.reWatts,estimate.resistance);
+      rated.textContent=text(estimate.nominalWatts,estimate.nominal);
+    }
+    override.addEventListener("input",()=>{
+      const previous=state.nominalLoadOhms;
+      const v=override.valueAsNumber;
+      if(override.value==="" && !override.validity.badInput) delete state.nominalLoadOhms;
+      else if(override.checkValidity() && Number.isFinite(v) && v>0) state.nominalLoadOhms=v;
+      else return;
+      update();
+      if(state===active&&previous!==state.nominalLoadOhms) changed(copy(active),{estimateOnly:true});
+    });
+    // A reference calculation should never block creating the record.
+    override.addEventListener("blur",()=>{
+      if(!override.checkValidity()) override.value=state.nominalLoadOhms??"";
+    });
+    update();
+    return update;
+  }
+  function dependsOn(model,key) {
+    return (model.params || []).some(({showWhen}) =>
+      showWhen === key || showWhen?.key === key || (showWhen && typeof showWhen === "object" && owns(showWhen,key)));
+  }
+  function spacesFor(t) {
+    const p=(t.params || []).find((p)=>p.key==="space");
+    return p ? choices(p.choices) : [];
+  }
+  function validTemplates() {
+    return [...T.values()].filter(t=> {
+      if (t.family !== family) return false;
+      const spaces=spacesFor(t);
+      return !spaces.length || spaces.some(s=>String(s.value)===String(location));
+    });
+  }
+  function pickDraft(id) {
+    const model=T.get(id);
+    if (!model) return;
+    draft=newEditorRecord(model);
+    const spaces=spacesFor(model);
+    if (spaces.length && spaces.some(s=>String(s.value)===String(location))) draft.values.space=location;
+  }
+  function driverIssues(state) {
+    return [...(state.driverInputs?.missing || []),...(state.driverInputs?.errors || [])];
+  }
+  function renderWizardGeometry(content,model) {
+    // Keep the step and its navigation mounted while count or junction changes.
+    // Besides preserving scroll, this lets blur commit a count without replacing
+    // the Next button beneath a click already in progress.
+    const scrollTop=content.scrollTop;
+    const focused=document.activeElement;
+    const focusKey=content.contains(focused) ? focused.dataset?.editorGeometryFocus : "";
+    const pathScroll=new Map([...content.querySelectorAll(".editor-geometry-scroll")].map(node=>
+      [node.dataset.editorGeometryPath,node.scrollLeft]));
+    dismissTooltip();content.replaceChildren();
+    const redraw=()=>renderWizardGeometry(content,model);
+    geometry(content,draft,()=>{},redraw);
+    for (const p of (model.params || []).filter(p=>groupFor(p)==="geometry" && !isConnection(p) && showParam(p,draft.values))) {
+      field(content,p,draft,(key)=>{ if (dependsOn(model,key)) redraw(); },true);
+    }
+    if(focusKey) {
+      const control=[...content.querySelectorAll("[data-editor-geometry-focus]")].find(n=>n.dataset.editorGeometryFocus===focusKey);
+      control?.focus({preventScroll:true});
+    }
+    for(const node of content.querySelectorAll(".editor-geometry-scroll")) {
+      node.scrollLeft=pathScroll.get(node.dataset.editorGeometryPath)||0;
+    }
+    content.scrollTop=scrollTop;
+  }
+  function renderWizard(focus=false) {
+    const box=wizard, model=template(draft);
+    const direct=family==="direct";
+    // Direct radiator templates already have editable chamber/port defaults.
+    const route=direct ? [0,1,2,5,6] : stages.map((_,i)=>i);
+    const position=route.indexOf(step);
+    const review=position===route.length-1;
+    dismissTooltip(); box.replaceChildren();
+    box.classList.toggle("editor-topology-step",step===2);
+    (dialog||box).classList.toggle("editor-geometry-step",step===3);
+    const h=el("h2","editor-wizard-heading","New record · " + stages[step]);
+    h.tabIndex=-1;
+    h.id=prefix+"-wizard-title";
+    (dialog||wizard).setAttribute("aria-labelledby",h.id);
+    box.append(h,el("p","editor-muted","Step " + (position+1) + " of " + route.length));
+    const content=el("div","editor-step"); box.append(content);
+    if (step===0) {
+      const map=new Map();
+      for (const t of T.values()) for (const space of spacesFor(t)) map.set(Number(space.value),space);
+      const real=map.size ? standardSpace.filter(x=>map.has(x.value)).map(x=>map.get(x.value)) : standardSpace;
+      selectField(content,"Radiation space (Ang)",real,location,
+        "Approximate the placement of the enclosure relative to room boundaries. Ang is expressed in multiples of π.",
+        (v)=>{location=v;});
+    } else if (step===1) {
+      const f = [...new Set([...T.values()].map(t=>t.family).filter(Boolean))];
+      selectField(content,"System type",f.map(v=>({value:v,label:v==="horn" ? "Horn" : v==="direct" ? "Direct radiator" : v})),family,
+        "A horn uses acoustic paths; a direct radiator may be on a baffle or use a box without a horn.",v=>{family=v;});
+    } else if (step===2) {
+      const available=validTemplates();
+      if (available.length && !available.some(t=>t.id===draft.id)) pickDraft(available[0].id);
+      if (available.length) {
+        const comparison=el("div","editor-topology-compare-control");
+        const diagrams=el("div","editor-topology-diagrams");
+        function renderDiagrams() {
+          diagrams.replaceChildren();
+          const ids=compareId ? [draft.id,compareId] : [draft.id];
+          diagrams.dataset.count=String(ids.length);
+          for (const [i,id] of ids.entries()) {
+            const selected=T.get(id);
+            const data=getTopologyDiagram(selected);
+            const pane=el("section","editor-topology-diagram-pane");
+            pane.setAttribute("aria-label",(i ? "Comparison: " : "Selected: ")+selected.label);
+            pane.append(el("h3","editor-topology-diagram-title",selected.label));
+            if (data) pane.append(renderTopologyDiagram(data));
+            else pane.append(el("p","editor-topology-note",topologyNotes[id]||"No reference diagram is available for this layout."));
+            diagrams.append(pane);
+          }
+        }
+        function updateComparison() {
+          dismissTooltip();
+          comparison.replaceChildren();
+          const selected=T.get(draft.id);
+          const related=available.filter(t=>t.id!==draft.id && t.mode===selected.mode && getTopologyDiagram(t));
+          if(!related.some(t=>t.id===compareId)) compareId="";
+          if(related.length) selectField(comparison,"Compare with",
+            [{value:"",label:"No comparison"},...related.map(t=>({value:t.id,label:t.label}))],compareId,
+            "Show a related layout alongside the selected one. This does not change the record.",
+            id=>{compareId=id;renderDiagrams();});
+          renderDiagrams();
+        }
+        selectField(content,"Enclosure topology",available.map(t=>({value:t.id,label:t.label})),draft.id,
+          "Select the acoustic layout. The diagram shows how the driver connects to the chambers, branches and outlets.",
+          id=>{pickDraft(id);updateComparison();});
+        content.append(comparison,diagrams,
+          el("p","editor-muted",direct ?
+            "Acoustic layouts, not to scale. You can edit the template dimensions after creating the record." :
+            "Acoustic layouts, not to scale. Set the actual dimensions in Geometry."));
+        updateComparison();
+      }
+      if (!available.length) content.append(el("p","editor-note","No supported topology matches that placement and system type. Go back to change a choice."));
+    } else if (step===3) {
+      renderWizardGeometry(content,model);
+    } else if (step===4) {
+      if (model.mode==="tapped") chamberControls(content,model,draft,()=>{});
+      else {
+        const visible=(model.params || []).filter(p=>groupFor(p)==="chambers" && showParam(p,draft.values));
+        for (const p of visible) field(content,p,draft,(key)=>{
+          if (dependsOn(model,key)) renderWizard();
+        },true);
+        if (!visible.length) content.append(el("p","editor-muted","This topology has no additional chamber, lining or vent controls."));
+      }
+    } else if (step===5) {
+      if (!driverPanel(content,draft,()=>{})) content.append(el("p","editor-muted","No additional driver controls are exposed for this template."));
+    } else {
+      const summary=el("dl","editor-review");
+      const add=(label,v)=>{summary.append(el("dt",null,label),el("dd",null,v));};
+      add("Topology",model.label);
+      add("Placement",spacesFor(model).find(s=>String(s.value)===String(draft.values.space))?.label ??
+        standardSpace.find(s=>String(s.value)===String(location))?.label ?? String(location));
+      for (const p of model.sections || []) {
+        const len=(draft.sections[p.group] || []).length;
+        add(p.label || p.group,len + (len===1 ? " segment" : " segments"));
+      }
+      if (model.mode==="tapped") {
+        add("Throat chamber",draft.values.Vtc>0 && draft.values.Atc>0 ? "Enabled" : "None · direct to tap");
+        add("Rear chamber",draft.values.rear_kind!=="none" && draft.values.Vrc>0 && draft.values.Lrc>0 ? "Enabled" : "None · direct to tap");
+      }
+      if (draft.drivers) {
+        const config=readArrangement(draft,isIndependentTapModel(model) ? (draft.sections.main || []).length : 0);
+        add("Driver arrangement",config.rows.length+" "+(config.rows.length===1 ? "mount" : "mounts")+" · "+physicalDriverCount(config)+" physical drivers");
+        if(config.rows.length>1) {
+          add("Wiring between mounts",config.wiring==="series" ? "Series" : "Parallel");
+          if(isIndependentTapModel(model)) add("Mount chambers",config.sharedChambers ? "Shared across mounts" : "Separate at each mount");
+        }
+        for(const [i,row] of config.rows.entries()) {
+          const label=row.mount==="isobaric" ? "Ideal isobaric pair" : "Single driver";
+          const wiring=row.mount==="isobaric" ? " · "+(row.coilWiring||config.wiring)+" pair wiring"+(row.coilWiring ? "" : " (follows mount wiring)") : "";
+          add("Mount "+(i+1),label+(row.taps ? " at "+row.taps.map(s=>"S"+s).join(" and ") : "")+wiring);
+        }
+      } else if (draft.taps) add("Taps",draft.taps.map(s=>"S"+s).join(" and "));
+      content.append(summary);
+      for (const p of (model.params || []).filter(p=>groupFor(p)==="radiation" && p.key!=="space" && showParam(p,draft.values)))
+        field(content,p,draft,()=>{},false);
+      const issues=driverIssues(draft);
+      if (issues.length) content.append(el("p","editor-note","Driver data needs attention. Go back to the Driver step to resolve the reported fields."));
+      else content.append(el("p","editor-muted","Create opens this record in the editor so you can fine-tune any setting."));
+    }
+    const nav=el("div","editor-nav");
+    const mkButton=(caption,onClick)=>{
+      const b=el("button",null,caption); b.type="button"; b.addEventListener("click",onClick); nav.append(b);return b;
+    };
+    mkButton("Cancel",closeWizard);
+    if (position>0) mkButton("Back",()=>{step=route[position-1];renderWizard(true);});
+    const advance=mkButton(review ? "Create record" : "Next",()=>{
+      for (const node of content.querySelectorAll("input,select")) if (!node.checkValidity()) {node.reportValidity();return;}
+      if (step===2 && !validTemplates().length) return;
+      if (review) { const next=draft; closeWizard(); load(next); return; }
+      step=route[position+1];renderWizard(true);
+    });
+    if (step===2 && !validTemplates().length) advance.disabled=true;
+    if (review && driverIssues(draft).length) advance.disabled=true;
+    box.append(nav);
+    if (focus) h.focus();
+  }
+  function closeWizard() {
+    dismissTooltip();
+    (dialog||wizard).classList.remove("editor-geometry-step");
+    if (dialog?.open && dialog.close) dialog.close();
+    else wizard.hidden=true;
+    draft=null; opener?.focus?.(); opener=null;
+  }
+  function newRecord() {
+    opener=document.activeElement;
+    draft=newEditorRecord(template(active)); family=template(active).family;
+    location=active.values.space ?? 2; step=0; compareId="";
+    wizard.hidden=false;
+    if (dialog?.showModal && !dialog.open) dialog.showModal();
+    renderWizard(true);
+  }
+  dialog?.addEventListener("cancel",(e)=>{e.preventDefault();closeWizard();});
+  function load(state) {
+    const model=T.get(state?.id);
+    if (!model) throw new Error("This Hornresp topology is not available in the editor.");
+    const d=defaults(model);
+    active={...copy(state),id:model.id,values:{...d.values,...copy(state.values || {})},
+      sections:{...d.sections,...copy(state.sections || {})}};
+    if (state.taps || d.taps) active.taps=copy(state.taps || d.taps);
+    if(active.drivers && arrangementAvailable(model)) {
+      const n=isIndependentTapModel(model) ? (active.sections.main || []).length : 0;
+      writeArrangement(active,readArrangement(active,n),n);
+    }
+    paramGroup=null;selectedParam=null;
+    renderEditor();notify();
+  }
+  function setUnits(value) {
+    if (value !== "metric" && value !== "imperial") throw new Error("Unknown display unit system");
+    if (units === value) return;
+    units=value;renderEditor();if (draft) renderWizard();
+  }
+  renderEditor();
+  return {load,setUnits,newRecord,getState:()=>copy(active),setSignal(signal){
+    if(JSON.stringify(signal)===JSON.stringify(active.signal))return;
+    const scroller=container.closest(".editor-pane"), top=scroller?.scrollTop;
+    if(signal)active.signal=copy(signal);else delete active.signal;
+    renderEditor();
+    if(scroller)scroller.scrollTop=top;
+    notify();
+  },setImpedanceMinimum(value){
+    if(Number.isFinite(value)&&value>0) impedanceMinimums.set(active,value);
+    else impedanceMinimums.delete(active);
+    updateActivePower();
+  }};
+}

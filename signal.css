@@ -1,0 +1,11 @@
+#web-signal{width:min(36rem,calc(100vw - 1.5rem))}
+.hr-signal-form{display:grid;gap:.55rem}
+.hr-signal-form p{font-size:.85rem;color:var(--muted)}
+.hr-signal-editor{display:grid;justify-items:start;gap:.5rem}
+.hr-signal-table{width:100%;border-collapse:collapse;table-layout:auto}
+.hr-signal-table th,.hr-signal-table td{padding:.15rem .2rem;text-align:left;font-size:.85rem}
+.hr-signal-table input[type=number]{width:100%;min-width:2.5rem;box-sizing:border-box}
+.hr-signal-delay input{width:6.5rem}
+.hr-signal-mode{display:flex;gap:.4rem;align-items:center}
+.hr-signal-form .hr-signal-error{color:var(--ink)}
+.hr-signal-error:empty{display:none}

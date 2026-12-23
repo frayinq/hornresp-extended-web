@@ -1,0 +1,10 @@
+Hornresp Extended web build
+
+1. Extract the ZIP.
+2. Open PowerShell in the extracted Hornresp-Extended folder (the one containing index.html).
+3. With Python installed, run: py -m http.server 8000 --bind 127.0.0.1
+   If your install uses python instead of py, run: python -m http.server 8000 --bind 127.0.0.1
+4. Open http://localhost:8000 in your browser.
+
+Opening index.html directly from File Explorer is not enough: browser modules and the local solver need HTTP.
+This is the web app, not the Windows EXE. Browser-saved records and driver presets are not included.

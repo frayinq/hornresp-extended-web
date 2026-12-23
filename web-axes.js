@@ -1,0 +1,232 @@
+/**
+ * Settings › Graph Axes — only the confirmed pair values leave this dialog.
+ * Values are in the displayed graph's actual units; null/null means automatic.
+ */
+export const GRAPH_AXES_LIMITS=Object.freeze({min:1,max:40000});
+export const DEFAULT_FREQUENCY_BAND=Object.freeze({min:10,max:2000});
+const RANGES=Object.freeze([
+  {keys:["frequency"],label:"Frequency (Hz)",name:"Frequency",unit:"Hz",frequency:true},
+  {keys:["vertical","power","dB"],label:"Power response (dB)",name:"Power response",unit:"dB",signed:true,isSPL:true},
+  {keys:["vertical","excursion","mm"],label:"Excursion (mm)",name:"Excursion",unit:"mm"},
+  {keys:["vertical","impedance","Ω"],label:"Impedance (Ω)",name:"Impedance",unit:"Ω"},
+  {keys:["vertical","velocity","m/s"],label:"Particle velocity (m/s)",name:"Particle velocity",unit:"m/s"},
+  {keys:["vertical","driver-power","W"],label:"Input / output power (W)",name:"Input / output power",unit:"W"},
+  {keys:["vertical","phase","°"],label:"Wrapped acoustic phase (°)",name:"Acoustic phase",unit:"°",signed:true},
+  {keys:["vertical","phase","deg"],label:"Unwrapped acoustic phase (°)",name:"Acoustic phase",unit:"deg",signed:true}
+]);
+const sides=["min","max"];
+const clean = value => typeof value==="number" && Number.isFinite(value) ? value : null;
+function put(out,keys,value){
+  let base=out;
+  for(const key of keys.slice(0,-1))base=base[key] ||= {};
+  base[keys.at(-1)]=value;
+}
+const at=(obj,keys)=>keys.reduce((val,key)=>val?.[key],obj);
+
+export function autoGraphAxes(){
+  const axes={};
+  for(const r of RANGES)put(axes,r.keys,r.frequency?{...DEFAULT_FREQUENCY_BAND}:{min:null,max:null});
+  return axes;
+}
+
+export function rangesForGraph(panel,unit) {
+  if (!panel) return RANGES;
+  const matches=RANGES.filter(r=>r.keys[1]===panel);
+  const row=matches.find(r=>r.unit===unit)??matches[0];
+  return row?[RANGES[0],row]:RANGES;
+}
+
+export function readGraphAxisRanges(read,frequencyLimits=GRAPH_AXES_LIMITS,rows=RANGES,base={}){
+  const axes=structuredClone(base);
+  for(const r of rows)put(axes,r.keys,r.frequency?{...DEFAULT_FREQUENCY_BAND}:{min:null,max:null});
+  const errors=[];
+  const parse=(s)=>{
+    if(s==null || (typeof s==="string" && !s.trim()))return null;
+    const v=typeof s==="string" ? Number(s) : s;
+    return typeof v==="number" ? v : Number.NaN;
+  };
+  for(const row of rows){
+    const a=read(row.keys,"min"),b=read(row.keys,"max");
+    const min=parse(a), max=parse(b);
+    const invalid=(message,side="min")=>errors.push({keys:row.keys,side,message});
+    if(min!=null&&!Number.isFinite(min)){invalid("Enter a valid "+row.label+" minimum.");continue;}
+    if(max!=null&&!Number.isFinite(max)){invalid("Enter a valid "+row.label+" maximum.","max");continue;}
+    if(min==null && max==null)continue;
+    if(min==null || max==null){
+      invalid("For "+row.label+", enter both limits or leave both blank.",min==null?"min":"max");
+      continue;
+    }
+    if(row.frequency){
+      const lo=frequencyLimits?.min ?? GRAPH_AXES_LIMITS.min;
+      const hi=frequencyLimits?.max ?? GRAPH_AXES_LIMITS.max;
+      if(min<=0 || min<lo || min>hi || max<=0 || max<lo || max>hi){
+        invalid("Frequency limits must be between "+lo+" and "+hi+" Hz.",min<=0||min<lo||min>hi?"min":"max");
+        continue;
+      }
+    } else if(!row.signed && (min<0 || max<0)){
+      invalid(row.label+" limits cannot be negative.",min<0?"min":"max");
+      continue;
+    }
+    if(min>=max){
+      invalid(row.label+" maximum must be greater than the minimum.","max");
+      continue;
+    }
+    put(axes,row.keys,{min,max});
+  }
+  return {axes,errors};
+}
+
+const el=(doc,tag,className,body)=>{
+  const n=doc.createElement(tag);
+  if(className)n.className=className;
+  if(body!=null)n.textContent=body;
+  return n;
+};
+let serial=0;
+
+/**
+ * Open the browser's modal Settings › Graph Axes editor. The callback can be
+ * synchronous or async. Throw from applyAxes to keep the draft open with feedback.
+ */
+export function showGraphAxes({
+  getAxes=autoGraphAxes,
+  applyAxes,
+  setStatus=()=>{},
+  frequencyLimits=GRAPH_AXES_LIMITS,
+  panel,unit,returnFocus,
+  document:doc=globalThis.document
+}={}){
+  if(typeof applyAxes!=="function")throw new TypeError("Graph Axes requires an apply handler.");
+  if(!doc?.body)throw new Error("The graph settings aren't available yet.");
+  const existing=doc.querySelector("dialog[open].hr-axis-dialog");
+  if(existing){existing.querySelector("input")?.focus();return existing;}
+  if(doc.querySelector("dialog[open]"))throw new Error("Finish or close the current dialog before changing the graph axes.");
+  const previous=returnFocus||doc.activeElement;
+  const initial=getAxes()||autoGraphAxes();
+  const rows=rangesForGraph(panel,unit);
+  const scope=rows===RANGES?null:rows[1];
+  const prefix="hr-axis-"+(++serial);
+  const dialog=el(doc,"dialog","hr-axis-dialog");
+  const form=el(doc,"form","hr-axis-form");
+  form.noValidate=true;
+  dialog.append(form);
+  const title=el(doc,"h2","hr-axis-title",scope?scope.label+" axes":"Graph axes");
+  title.id=prefix+"-title";
+  form.append(title);
+  dialog.setAttribute("aria-labelledby",title.id);
+  const intro=el(doc,"p","hr-axis-description",
+    "The frequency range is shared by all graphs. Leave both frequency limits blank for 10 Hz–2 kHz, or both vertical limits blank for Auto.");
+  intro.id=prefix+"-intro";
+  const autoNote=el(doc,"p","hr-axis-auto-explainer",
+    "Auto SPL starts at 50 dB, with the top 10 dB above the average of the loudest 10% of in-band SPL points. All auto Y axes expand to include peaks and dips of visible curves.");
+  autoNote.id=prefix+"-spl";
+  const hasSPL=rows.some(r=>r.isSPL);
+  dialog.setAttribute("aria-describedby",hasSPL?intro.id+" "+autoNote.id:intro.id);
+  form.append(intro);
+  if(hasSPL)form.append(autoNote);
+  const table=el(doc,"div","hr-axis-grid");
+  const top=el(doc,"div","hr-axis-row hr-axis-head");
+  for(const h of ["Axis","Minimum","Maximum"])top.append(el(doc,"span","",h));
+  top.setAttribute("aria-hidden","true");
+  table.append(top);
+  const inputs=new Map();
+  function idFor(keys){return keys.join("|");}
+  for(const [i,row] of rows.entries()){
+    const line=el(doc,"div","hr-axis-row");
+    line.setAttribute("role","group");line.setAttribute("aria-label",row.label);
+    line.append(el(doc,"span","hr-axis-row-name",row.label.replace(/ \([^()]+\)$/,"")));
+    const pair={};
+    const initialPair=at(initial,row.keys);
+    for(const side of sides){
+      const label=el(doc,"label","hr-axis-field");
+      const id=prefix+"-"+i+"-"+side;
+      const labelName=el(doc,"span","hr-axis-sr",row.label+" "+(side==="min"?"minimum":"maximum"));
+      label.htmlFor=id;
+      const input=el(doc,"input","hr-axis-bound");
+      input.id=id;input.type="number";input.step="any";input.inputMode="decimal";
+      input.placeholder=row.frequency?String(DEFAULT_FREQUENCY_BAND[side]):"Auto";input.autocomplete="off";
+      input.title=row.frequency?"Leave both frequency fields blank for 10 Hz–2 kHz.":"Leave both "+row.label+" fields blank to use Auto.";
+      input.setAttribute("aria-describedby",row.isSPL?intro.id+" "+autoNote.id:intro.id);
+      if(row.frequency){
+        input.min=String(frequencyLimits?.min ?? GRAPH_AXES_LIMITS.min);
+        input.max=String(frequencyLimits?.max ?? GRAPH_AXES_LIMITS.max);
+      } else if(!row.signed)input.min="0";
+      const stored=clean(initialPair?.[side]);
+      input.value=stored==null ? "" : String(stored);
+      input.addEventListener("input",()=>clearErrors());
+      pair[side]=input;
+      const suffix=el(doc,"span","hr-input-unit",row.unit==="deg"?"°":row.unit);
+      suffix.setAttribute("aria-hidden","true");
+      label.append(labelName,input,suffix);line.append(label);
+    }
+    inputs.set(idFor(row.keys),pair);table.append(line);
+  }
+  form.append(table);
+  const inlineError=el(doc,"p","hr-axis-error");
+  inlineError.id=prefix+"-error";
+  inlineError.setAttribute("role","alert");inlineError.hidden=true;
+  form.append(inlineError);
+  function clearErrors(){
+    inlineError.textContent="";inlineError.hidden=true;
+    for(const pair of inputs.values())for(const side of sides){
+      const i=pair[side];
+      i.removeAttribute("aria-invalid");i.removeAttribute("aria-errormessage");
+    }
+  }
+  function showErrors(errors){
+    clearErrors();
+    inlineError.textContent=errors.map(error=>error.message).join(" ");inlineError.hidden=false;
+    for(const error of errors){
+      const pair=inputs.get(idFor(error.keys));
+      if(!pair)continue;
+      pair[error.side].setAttribute("aria-invalid","true");
+      pair[error.side].setAttribute("aria-errormessage",inlineError.id);
+    }
+    inputs.get(idFor(errors[0].keys))?.[errors[0].side]?.focus();
+  }
+  const controls=el(doc,"div","hr-axis-controls");
+  function button(action,text){const b=el(doc,"button","hr-axis-button",text);b.type=action;controls.append(b);return b;}
+  const reset=button("button",scope?"Reset these axes":"Reset to defaults"), cancel=button("button","Cancel"), apply=button("submit","Apply");
+  reset.classList.add("hr-axis-reset");
+  apply.classList.add("hr-axis-apply");
+  form.append(controls);
+  let waiting=false;
+  reset.addEventListener("click",()=>{
+    if(waiting)return;
+    for(const pair of inputs.values())for(const i of Object.values(pair))i.value="";
+    clearErrors();
+    inputs.get("frequency").min.focus();
+  });
+  cancel.addEventListener("click",()=>{if(!waiting)dialog.close("cancel");});
+  dialog.addEventListener("cancel",e=>{if(waiting)e.preventDefault();});
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();
+    if(waiting)return;
+    const {axes,errors}=readGraphAxisRanges((keys,side)=>{
+      const i=inputs.get(idFor(keys))[side];
+      return i.validity?.badInput ? Number.NaN : i.value;
+    },frequencyLimits,rows,initial);
+    if(errors.length){showErrors(errors);return;}
+    clearErrors();
+    waiting=true;apply.disabled=cancel.disabled=reset.disabled=true;
+    try {
+      await applyAxes(axes);
+      dialog.close("apply");
+      setStatus("Graph axes updated.");
+    } catch(error) {
+      inlineError.textContent=error?.message || "Couldn't apply graph axes.";
+      inlineError.hidden=false;
+    } finally {
+      waiting=false;apply.disabled=cancel.disabled=reset.disabled=false;
+    }
+  });
+  dialog.addEventListener("close",()=>{
+    dialog.remove();
+    if(previous?.isConnected)previous.focus({preventScroll:true});
+  },{once:true});
+  doc.body.append(dialog);
+  dialog.showModal();
+  inputs.get("frequency").min.focus();
+  return dialog;
+}
+

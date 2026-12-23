@@ -1,0 +1,17 @@
+.hr-record-compare{
+  display:grid;gap:.45rem;align-content:start;min-width:0;padding:.55rem .65rem;
+  border:1px solid var(--line,#b8c4d2);background:var(--paper,#fff)
+}
+.hr-record-compare-heading{font-size:.94rem}
+.hr-record-compare-note,.hr-record-compare-status,.hr-record-compare-error{font-size:.84rem;line-height:1.4;overflow-wrap:anywhere}
+.hr-record-compare-note,.hr-record-compare-status{color:var(--muted,#4d5d71)}
+.hr-record-compare-error{color:var(--error,#9b2525)}
+.hr-record-compare-list{display:grid;gap:.15rem;min-width:0}
+.hr-record-compare-row{
+  display:grid;grid-template-columns:1.1rem .8rem minmax(0,1fr);align-items:center;min-width:0;
+  gap:.4rem;padding:.17rem .3rem;border-radius:.18rem;font-size:.88rem;cursor:pointer
+}
+.hr-record-compare-row:hover{background:var(--hr-theme-button-hover,var(--desk-hover,#dbe9f8))}
+.hr-record-compare-checkbox{margin:0;cursor:pointer;justify-self:center}
+.hr-record-compare-swatch{grid-column:2;width:.75rem;height:0;border-top:.17rem solid var(--hr-compare-swatch,currentColor)}
+.hr-record-compare-record-name{grid-column:3;overflow-wrap:anywhere}
