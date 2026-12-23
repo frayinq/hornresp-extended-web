@@ -109,7 +109,7 @@ const fields = new Map(groups.flatMap(([group,rows])=>rows.map(([key,label,light
   [key,{key,group,label,light,dark,tip}])));
 export const THEME_FIELDS = Object.freeze([...fields.values()].map(field=>Object.freeze({...field})));
 
-// Presets only recolor interaction accents. Text, surfaces and plot traces are untouched.
+// Light presets change accents only; dark presets also recolor the warm workspace surfaces.
 const accentKeys=["accent","focus","link","menu-hover","plot-button-on",
   "plot-button-hover","plot-button-line","plot-button-ink"];
 const accentPresets=[
@@ -133,11 +133,36 @@ const accentPresets=[
     ["#9a365a","#a03259","#9a365a","#f5e3ea","#f7e8ee","#f5dce7","#bf8097","#6e2b43"],
     ["#f3a1bc","#ffb9cd","#f9b9ce","#4a303c","#4a303c","#5a3a48","#bb7894","#fff0f5"]],
 ];
+// Each ramp keeps the dark/light hierarchy of the original surfaces. Semantic colors,
+// plot traces, and intentional black layers are not part of the preset.
+const darkSurfaceTones=[
+  ["page"], ["input"], ["topo-paper"],
+  ["pane","dialog","graph-panel","plot-surface","marker-ring","menu-bg"],
+  ["diagram-panel"], ["table-stripe"], ["raised","info","graph-header"],
+  ["top-bar","section-bar","status-bar"], ["tooltip"], ["button"], ["button-hover"],
+  ["border","table-divider","menu-line"], ["border-strong","tooltip-border"],
+];
+const darkSurfaceRamps={
+  blue:   ["#151a21","#191f28","#1b222b","#1d2530","#1f2733","#222a36","#242d3a","#27313e","#2a3442","#2c3746","#37465a","#4e5b6d","#75849a"],
+  teal:   ["#151c1c","#192121","#1b2424","#1d2727","#1f2929","#222c2c","#252f2f","#273333","#2b3636","#2d3939","#394949","#4c5f5c","#738b84"],
+  green:  ["#171b16","#1c211a","#1e231c","#20261e","#222820","#252b22","#272e25","#2a3127","#2d352a","#30382d","#3d4736","#535e4d","#7d8a71"],
+  amber:  ["#1d1914","#231e17","#25201a","#28231b","#2a251d","#2d2720","#302a22","#332d24","#373027","#393229","#494031","#625747","#8f816c"],
+  violet: ["#191620","#1e1a27","#201c2a","#241f2e","#262130","#292433","#2c2738","#302a3d","#332d41","#363044","#453c56","#5c536f","#897d9c"],
+  rose:   ["#1d161a","#231a20","#261c22","#2a1f25","#2c2127","#2f242a","#33272e","#362a31","#392d35","#3c3038","#4c3c46","#65515c","#917986"],
+};
+const presetKeys=(mode)=>mode==="dark" ? [...accentKeys,...darkSurfaceTones.flat()] : accentKeys;
 export function accentPresetValues(mode,id) {
   const preset=accentPresets.find(([key])=>key===id);
   if(!preset||!(mode==="light"||mode==="dark"))return null;
   const colors=preset[mode==="dark"?3:2];
-  return Object.fromEntries(accentKeys.map((key,i)=>[key, colors?.[i]??fields.get(key)[mode]]));
+  const values=Object.fromEntries(accentKeys.map((key,i)=>[key, colors?.[i]??fields.get(key)[mode]]));
+  if(mode==="dark") {
+    const ramp=darkSurfaceRamps[id];
+    darkSurfaceTones.forEach((keys,i)=>{
+      for(const key of keys) values[key]=ramp?.[i]??fields.get(key).dark;
+    });
+  }
+  return values;
 }
 function matchingAccent(mode,profile) {
   return accentPresets.find(([id])=>Object.entries(accentPresetValues(mode,id))
@@ -227,9 +252,9 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
   function updateFooter() {
     if (!draft) return;
     const labelErrors=[...errors.values()].map(e=>e.label);
-    accentSelect.value=accentKeys.some(key=>errors.has(editing+"/"+key))?"custom":matchingAccent(editing,draft[editing]);
+    accentSelect.value=presetKeys(editing).some(key=>errors.has(editing+"/"+key))?"custom":matchingAccent(editing,draft[editing]);
     const v=k=>valueFor(editing,k);
-    const base=editing==="dark" ? "#191817" : "#ffffff";
+    const base=v("page");
     const checks=[
       ["main text / panel",ratio(v("ink"),v("pane"),base)],
       ["input text / input background",ratio(v("input-text"),v("input"),base)],
@@ -369,7 +394,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
     scheme.dataset.role="profile";
     accentSelect=select("Accent preset",[...accentPresets.map(([id,label])=>[id,label]),["custom","Custom"]],changeAccent);
     accentSelect.querySelector('option[value="custom"]').disabled=true;
-    accentSelect.title="Change control accents, focus rings, links, menu highlights and selected graph buttons for this palette only.";
+    accentSelect.title="Change controls and highlights for this palette. Dark presets also tint workspace surfaces.";
     const category=select("Color group",groups.map(([name])=>[name,name]),v=>{group=v;renderRows();rowHost.scrollTop=0;});
     category.dataset.role="category";
     note=el("p","hr-theme-note");

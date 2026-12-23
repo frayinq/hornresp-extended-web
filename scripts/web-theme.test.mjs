@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {accentPresetValues, THEME_FIELDS} from '../web-theme.js';
+
+const defaults = Object.fromEntries(THEME_FIELDS.map(({key,dark})=>[key,dark]));
+const presets = ['blue','teal','green','amber','violet','rose'];
+
+test('dark accent presets tint surfaces, preserving semantic and black layers',()=>{
+  const fills=new Set();
+  for(const id of presets){
+    const colors=accentPresetValues('dark',id);
+    for(const key of ['page','pane','top-bar','menu-bg','plot-surface','input']) {
+      assert.match(colors[key],/^#[0-9a-f]{6}$/);
+      assert.notEqual(colors[key],defaults[key]);
+    }
+    fills.add(colors.pane);
+    for(const key of ['menu-shadow','overlay','shadow','warning-bg','trace-1','model-driver']) {
+      assert.equal(Object.hasOwn(colors,key),false,key+' must remain independent');
+    }
+  }
+  assert.equal(fills.size,presets.length);
+  assert.equal(accentPresetValues('dark','violet').pane,'#241f2e');
+});
+
+test('default restores original dark surfaces; light presets leave surfaces alone',()=>{
+  for(const [key,color] of Object.entries(accentPresetValues('dark','default'))) {
+    assert.equal(color,defaults[key]);
+  }
+  for(const id of ['default',...presets]) {
+    assert.equal(Object.hasOwn(accentPresetValues('light',id),'pane'),false);
+  }
+});
