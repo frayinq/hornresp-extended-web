@@ -59,9 +59,16 @@ function applyGraphAxes(next) {
   }
 }
 const chooseTemplate = (state) => catalog.templates.find(t => t.id === state?.id);
-const status = (message, error=false) => {
-  $('status').textContent=message;
-  $('status').dataset.error=String(error);
+let footerStatusTimer;
+const status = (message, error=false, {persistent=false}={}) => {
+  const footer=$('status');
+  clearTimeout(footerStatusTimer);
+  footer.textContent=message;
+  footer.dataset.error=String(error);
+  if(message&&!persistent)footerStatusTimer=setTimeout(()=>{
+    footer.textContent='';
+    delete footer.dataset.error;
+  },error?12000:6000);
 };
 function workerCall(kind, payload) {
   return new Promise((resolve,reject) => {
@@ -296,7 +303,7 @@ async function runComparison(tab){
   update('Preparing '+selected.length+' records…');
   const keepPlot=inline&&inlineCompare.hasPlot;
   if(!keepPlot)plots.render(null,'Calculating the selected records…');
-  showCalculating(true);status(keepPlot?'Updating comparison…':'Calculating comparison…');
+  showCalculating(true);status(keepPlot?'Updating comparison…':'Calculating comparison…',false,{persistent:true});
   try{
     for(const [i,t] of selected.entries()){
       if(!valid())return;
@@ -501,7 +508,7 @@ function queueSimulation() {
     return;
   }
   requested={tab,revision,key:bandKey(),band:graphAxes.frequency.min===null?null:{...graphAxes.frequency}};
-  if(!inline){showCalculating(true);status('Calculating…');}
+  if(!inline){showCalculating(true);status('Calculating…',false,{persistent:true});}
   timer=setTimeout(runLatest,175);
 }
 async function runLatest() {
@@ -862,7 +869,7 @@ createWebContextMenu({
     const only=inlineGraphs() ? selectionFor(inlineCompare.selectedIds) : [];
     const tab=only.length===1 ? tabs.find(t=>t.id===only[0]) : activeTab();
     sendingRew=true;
-    status('Sending the calculated response to REW…');
+    status('Sending the calculated response to REW…',false,{persistent:true});
     try {await sendRewGraph(graph,{recordName:tab?visibleTabName(tab):'Hornresp simulation',status});}
     finally {sendingRew=false;}
   },
@@ -1013,7 +1020,7 @@ async function initialize() {
     const message=error.message||'Browser solver could not start.';
     $('welcome').textContent=message;
     $('welcome').dataset.error='true';
-    status('App could not start: '+message,true);
+    status('App could not start: '+message,true,{persistent:true});
   }
 }
 initialize();
