@@ -1,5 +1,7 @@
 /** User-editable palette for the hosted Hornresp GUI. All saved values are colors, never CSS. */
 export const THEME_STORAGE_KEY = "hornresp.web.theme.v1";
+const STUDIO_KEY="hornresp.web.theme.studio.v1";
+const DRAFT_KEY="hornresp.web.theme.draft.v1";
 const traceLight=["#00729b","#aa4b19","#6b4f9a","#237449","#9a3659","#826200","#315db1","#a32930"];
 const traceDark=["#8cbfc6","#ffa66f","#c2a6fc","#6dd7a0","#f18ebb","#e9cf69","#a7afd3","#ff777f"];
 const groups=[
@@ -214,7 +216,23 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
   let profiles;
   try { profiles=readThemeProfiles(localStorage.getItem(THEME_STORAGE_KEY)); }
   catch { profiles=readThemeProfiles(null); }
+  let studio={}, recovery=null;
+  try { studio=JSON.parse(localStorage.getItem(STUDIO_KEY))||{}; } catch {}
+  try { recovery=JSON.parse(sessionStorage.getItem(DRAFT_KEY)); } catch {}
   let draft=null, dialog=null, editing="light", group=groups[0][0], rowHost, note, formStatus, preview, commit, popup, popupAnchor, accentSelect;
+  const rememberStudio=()=>{
+    studio={editing,group};
+    try { localStorage.setItem(STUDIO_KEY,JSON.stringify(studio)); } catch {}
+  };
+  const clearRecovery=()=>{
+    recovery=null;
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
+  };
+  const protectDraft=()=>{
+    if(JSON.stringify(draft)===JSON.stringify(profiles)){clearRecovery();return;}
+    recovery=draft;
+    try { sessionStorage.setItem(DRAFT_KEY,JSON.stringify(draft)); } catch {}
+  };
   const rendered=new Map(), errors=new Map();
   const uid="hr-theme-"+(++instance);
   const valueFor=(scheme,key,source=draft||profiles)=>source[scheme][key] || fields.get(key)[scheme];
@@ -270,7 +288,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
       preview.style.setProperty("--hr-sample-"+key,v(key));
     }
   }
-  function update() {apply();updateFooter();}
+  function update() {apply();updateFooter();if(draft)protectDraft();}
   function renderRows() {
     hideHelp();
     rowHost.replaceChildren();
@@ -355,6 +373,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
   }
   function discard() {
     draft=null;
+    clearRecovery();
     errors.clear();
     hideHelp();
     apply();
@@ -363,6 +382,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
     if(errors.size) return;
     profiles=readThemeProfiles(draft);
     draft=null;
+    clearRecovery();
     hideHelp();
     apply();
     try {
@@ -390,7 +410,7 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
       label.append(control);selectors.append(label);
       return control;
     };
-    const scheme=select("Palette",[["light","Light"],["dark","Dark"]],v=>{editing=v;dialog.dataset.profile=v;renderRows();update();});
+    const scheme=select("Palette",[["light","Light"],["dark","Dark"]],v=>{editing=v;rememberStudio();dialog.dataset.profile=v;renderRows();update();});
     scheme.dataset.role="profile";
     accentSelect=select("Accent preset",[...accentPresets.map(([id,label])=>[id,label]),["custom","Custom"]],changeAccent);
     accentSelect.querySelector('option[value="custom"]').disabled=true;
@@ -431,8 +451,10 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
   function open() {
     if(dialog?.open) return;
     if(!dialog) initDialog();
-    draft=readThemeProfiles(profiles);
-    editing=activeMode();group=groups[0][0];errors.clear();
+    draft=readThemeProfiles(recovery||profiles);
+    editing=["light","dark"].includes(studio.editing)?studio.editing:activeMode();
+    group=groups.some(([key])=>key===studio.group)?studio.group:groups[0][0];
+    errors.clear();
     dialog.dataset.profile=editing;
     dialog.querySelector('[data-role="profile"]').value=editing;
     dialog.querySelector('[data-role="category"]').value=group;
@@ -441,5 +463,5 @@ export function createThemeSettings({getTheme, setStatus=()=>{}}={}) {
     accentSelect.focus();
   }
   apply();
-  return {apply,open};
+  return {apply,open,resume:()=>{if(recovery)open();}};
 }

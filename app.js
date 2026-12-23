@@ -719,6 +719,32 @@ async function browserRun(action,payload={}) {
   }
   await handleSharedAction(action,payload);
 }
+function showPreviewUpdate(next) {
+  const match=[...document.querySelectorAll('[role="note"]')].find(e=>
+    /^Branch preview: [a-z0-9-]+ · [a-f0-9]{7}$/.test(e.textContent.trim()) ||
+    e.classList.contains('hr-preview-banner'));
+  if(!match){status('A new version is available. Refresh when you’re ready.');return;}
+  if(match.querySelector('.hr-preview-notice'))return;
+  const branch=match.textContent.match(/^Branch preview: ([a-z0-9-]+)/)?.[1]||'branch';
+  match.classList.add('hr-preview-banner');
+  const notice=document.createElement('span');
+  notice.className='hr-preview-notice';
+  const label=document.createElement('strong');
+  label.setAttribute('role','status');
+  label.textContent='New '+branch[0].toUpperCase()+branch.slice(1)+' update available';
+  const refresh=document.createElement('button');
+  refresh.type='button';refresh.textContent='Refresh';
+  refresh.addEventListener('click',()=>{
+    if(!recordTabUI){status('Wait for the workspace to finish loading, then refresh.',true);return;}
+    checkpointTab();
+    if(!persistRecords()){status('Save your records before refreshing.',true);return;}
+    const url=new URL(location.href);
+    url.searchParams.set('preview',refreshVersion||next);
+    url.searchParams.set('t',Date.now());
+    location.replace(url);
+  });
+  notice.append(label,refresh);match.append(notice);
+}
 // A deployment may briefly serve mismatched HTML and revision metadata. Never
 // refresh for the user: both setup dialogs and unsaved edits stay in place.
 async function checkForUpdate() {
@@ -729,8 +755,17 @@ async function checkForUpdate() {
     if(!response.ok)return;
     const next=(await response.json()).revision;
     if(typeof next!=='string'|| !/^[0-9a-f]{16}$/.test(next)||next===rev||refreshVersion===next)return;
+    // The static host can serve stale JSON or HTML on different edges. Offer an
+    // update only after the next HTML itself advertises the same version.
+    const url=new URL('./',location.href);
+    url.searchParams.set('preview',next);
+    url.searchParams.set('check',Date.now());
+    const html=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(4000)});
+    if(!html.ok)return;
+    const source=await html.text();
+    if(!source.includes('src="app.js?v='+next+'"'))return;
     refreshVersion=next;
-    status('A new version is available. Refresh when you’re ready.');
+    showPreviewUpdate(next);
   } catch{} finally {polling=false;}
 }
 for(const view of ['geometry','topology']){
@@ -762,6 +797,7 @@ setInterval(checkForUpdate,30000);
 enableDesktopWheel();
 const themeSettings=createThemeSettings({getTheme:()=>document.documentElement.dataset.theme,setStatus:status});
 setTheme(getLocal(themeKey));
+requestAnimationFrame(()=>themeSettings.resume());
 async function initialize() {
   try {
     const [ui,visuals,tabViews,compareView,compareCurves,topologies,topologyRenderer]=await Promise.all([
