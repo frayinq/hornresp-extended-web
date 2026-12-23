@@ -29,9 +29,9 @@
 .hr-record-tab-item[data-selected=true] .hr-record-tab{font-weight:680}
 .hr-record-tab-caption{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hr-record-tab-dirty{color:var(--accent,#165a9d);font-size:.56rem;flex:none}
-.hr-record-tab-close,.hr-record-tab-new{flex:none;min-width:1.85rem;padding:.08rem .3rem;font-size:1.06rem;line-height:1}
+.hr-record-tab-close,.hr-record-tab-new{display:grid;place-items:center;align-self:center;flex:none;min-width:1.85rem;padding:.08rem .3rem;font-size:1.06rem;line-height:1}
 .hr-record-tab-close{margin-inline-end:.13rem}
-.hr-record-tab-new{align-self:start;margin-inline-start:.15rem}
+.hr-record-tab-new{margin-inline-start:.15rem}
 .hr-record-tabstrip[data-empty=true] .hr-record-tablist{flex:none}
 .hr-record-info{
   display:grid;gap:.24rem;padding:.45rem .55rem;border:1px solid var(--line,#b8c4d2);background:var(--paper,#fff);
