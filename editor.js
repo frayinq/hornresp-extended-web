@@ -84,10 +84,7 @@ const radiationSteps={
 // draft, placement filtering and the existing first-supported fallback.
 const enclosureGroups={
   horn:[
-    ["Front-loaded, rear-loaded and tapped horns",["front-loaded","rear-loaded","th","th1"]],
-    ["Offset-driver horns",["od","od1","od2"]],
-    ["Stubbed horns",["sh1","sh2","sh3","sh4"]],
-    ["Compound horns",["ch","ch1","ch2","ch3"]],
+    ["Horn layouts",["front-loaded","rear-loaded","th","th1","od","od1","od2","sh1","sh2","sh3","sh4","ch","ch1","ch2","ch3"]],
     ["Paraflex horns",["ph1","ph2","ph3","ph4"]]
   ],
   direct:[
@@ -100,6 +97,25 @@ const enclosureGroups={
     ["Open drivers, baffles and frames",["unbaffled","infinite_baffle","flat_baffle","h_frame","u_frame"]]
   ]
 };
+// A chooser family is a presentation alias, never a solver or exported ID.
+// Geometry presets retain exact templates, including stock notation and any
+// topology-specific constraints that the extended editor has not unified.
+const geometryPresets=[
+  {label:"Tapped horn",choices:[
+    ["th","TH · Tapped horn"],["th1","TH1 · Tapped horn"]]},
+  {label:"Offset-driver horn",choices:[
+    ["od","S2 · OD"],["od1","S3 · OD1"],["od2","S4 · OD2"]]},
+  {label:"Stubbed horn",choices:[
+    ["sh1","S1 · SH1"],["sh2","S2 · SH2"],["sh3","S3 · SH3"],["sh4","S4 · SH4"]]},
+  {label:"Compound horn",choices:[
+    ["ch","Both at the throat · CH"],["ch1","Front offset · CH1"],
+    ["ch2","Front offset · CH2 reference"],["ch3","Front and rear offset · CH3"]]},
+];
+const presetFor=id=>geometryPresets.find(x=>x.choices.some(([modelId])=>modelId===id));
+export function wizardGeometryPresets(templates,id){
+  const supported=new Set(templates.map(t=>t.id));
+  return (presetFor(id)?.choices||[]).filter(([value])=>supported.has(value)).map(([value,label])=>({value,label}));
+}
 export function wizardEnclosureOptions(templates,family){
   const remaining=new Map(templates.map(t=>[t.id,t]));
   const options=[];
@@ -107,8 +123,15 @@ export function wizardEnclosureOptions(templates,family){
     for(const id of ids){
       const t=remaining.get(id);
       if(!t) continue;
-      options.push({value:id,label:t.label,group});
-      remaining.delete(id);
+      const preset=family==="horn"?presetFor(id):null;
+      if(preset){
+        const variants=wizardGeometryPresets(templates,id).map(x=>x.value);
+        options.push({value:variants[0],label:preset.label,group,variants});
+        variants.forEach(variant=>remaining.delete(variant));
+      }else{
+        options.push({value:id,label:t.label,group});
+        remaining.delete(id);
+      }
     }
   }
   for(const t of remaining.values())options.push({value:t.id,label:t.label,group:"Other layouts"});
@@ -174,6 +197,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   const lastThroat=new WeakMap();
   const impedanceMinimums=new WeakMap();
   let updateActivePower=()=>{};
+  const wizardDrafts=new Map();
   let draft = null, family = "horn", location = 2, step = 0, opener = null, compareId = "", previewView = "cabinet";
   const stages = ["Placement","System type","Topology","Geometry","Chambers","Driver","Review"];
 
@@ -1146,7 +1170,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   function pickDraft(id) {
     const model=T.get(id);
     if (!model) return;
-    draft=newEditorRecord(model);
+    if(draft?.id!==id){
+      if(draft)wizardDrafts.set(draft.id,draft);
+      draft=wizardDrafts.get(id)||newEditorRecord(model);
+    }
     const spaces=spacesFor(model);
     if (spaces.length && spaces.some(s=>String(s.value)===String(location))) draft.values.space=location;
   }
@@ -1164,6 +1191,13 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       [node.dataset.editorGeometryPath,node.scrollLeft]));
     dismissTooltip();content.replaceChildren();
     const redraw=()=>renderWizardGeometry(content,model);
+    const presets=wizardGeometryPresets(validTemplates(),draft.id);
+    if(presets.length>1){
+      const input=selectField(content,"Layout preset",presets,draft.id,
+        "Choose the starting layout. Each preset keeps its own edits during this wizard.",
+        id=>{pickDraft(id);renderWizardGeometry(content,template(draft));});
+      input.dataset.editorGeometryFocus="layout-preset";
+    }
     geometry(content,draft,()=>{},redraw);
     for (const p of (model.params || []).filter(p=>groupFor(p)==="geometry" && !isConnection(p) && showParam(p,draft.values))) {
       field(content,p,draft,(key)=>{ if (dependsOn(model,key)) redraw(); },true);
@@ -1263,9 +1297,17 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             id=>{compareId=id;renderDiagrams();});
           renderDiagrams();
         }
-        selectField(content,"Enclosure topology",wizardEnclosureOptions(available,family),draft.id,
-          "Select an enclosure. Use the cabinet preview for its physical layout or the system topology for its acoustic connections.",
-          id=>{pickDraft(id);updateComparison();});
+        const options=wizardEnclosureOptions(available,family);
+        const choice=options.find(o=>o.value===draft.id||o.variants?.includes(draft.id));
+        selectField(content,"Enclosure topology",options,choice?.value??draft.id,
+          direct ? "Select an enclosure and use the preview to inspect its layout." :
+            "Choose a layout. Horns with related starting layouts have a Layout preset setting in Geometry.",
+          id=>{
+            const option=options.find(o=>o.value===id);
+            // Going back keeps the exact variant rather than substituting the family default.
+            pickDraft(option?.variants?.includes(draft.id)?draft.id:id);
+            updateComparison();
+          });
         content.append(comparison,previewArea,
           el("p","editor-muted",direct ?
             "Previews do not change the record. You can edit the template dimensions after creating it." :
@@ -1347,10 +1389,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     (dialog||wizard).classList.remove("editor-geometry-step");
     if (dialog?.open && dialog.close) dialog.close();
     else wizard.hidden=true;
-    draft=null; opener?.focus?.(); opener=null;
+    draft=null;wizardDrafts.clear();opener?.focus?.(); opener=null;
   }
   function newRecord() {
-    opener=document.activeElement;
+    opener=document.activeElement;wizardDrafts.clear();
     draft=newEditorRecord(template(active)); family=template(active).family;
     location=active.values.space ?? 2; step=0; compareId=""; previewView="cabinet";
     wizard.hidden=false;
