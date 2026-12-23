@@ -2,7 +2,7 @@ import { ampPowerEstimate } from "./amp-power.js";
 /** Hornresp geometry editor and draft-only New Record wizard. */
 const { DRIVER_KEYS, renderDriverTable } = await import(new URL("./driver-table.js"+new URL(import.meta.url).search,import.meta.url));
 const diagramModule = (path) => new URL(path+new URL(import.meta.url).search,import.meta.url);
-const { relativeSliderValue, fineSliderValue, sliderPosition, sliderZeroStep, heldEdgeTick } = await import(diagramModule("./relative-slider.js"));
+const { relativeSliderValue, fineSliderValue, sliderPosition, sliderZeroStep, heldEdgeTick, sliderLimitPosition, sliderGesturePosition } = await import(diagramModule("./relative-slider.js"));
 const [{ renderTopologyDiagram }, { getTopologyDiagram, hasThroatChamber, hasRearChamber }, { renderCabinetPreview }] = await Promise.all([
   import(diagramModule("./topology-diagram.js")),import(diagramModule("./topology-diagram-data.js")),
   import(diagramModule("./cabinet-preview.js"))
@@ -519,8 +519,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       imperial:imperialDimension,zeroStep:sliderZeroStep(p.unit,factor,p.step)};
     function alignSlider(raw) {
       if(!slider)return;
-      if(!drag)slider.value="0";
-      slider.setAttribute("aria-valuetext",display(raw)+(unit?" "+unit:""));
+      const limit=sliderLimitPosition(f(raw),options);
+      if(limit||!drag)slider.value=String(limit*100);
+      slider.dataset.atLimit=limit<0?"min":limit>0?"max":"";
+      slider.setAttribute("aria-valuetext",display(raw)+(unit?" "+unit:"")+(limit<0?" (minimum)":limit>0?" (maximum)":""));
     }
     function setSliderValue(x) {
       if(!Number.isFinite(x))return;
@@ -560,7 +562,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         const edge=Math.abs(t)>=.999?Math.sign(t):0;
         if(drag.edge===edge)return;
         stopEdge();
-        if(!edge)return;
+        if(!edge||sliderLimitPosition(f(exact),options)===edge)return;
         const gesture=drag,started=performance.now();
         gesture.edge=edge;
         edgeTimer=setInterval(()=>{
@@ -573,25 +575,29 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           // Keep the thumb pinned. Rebase the direct portion at the edge, so
           // reversing or moving inward continues from the held value.
           gesture.base=f(exact)/3**edge;
+          const limit=sliderLimitPosition(f(exact),options);
+          if(limit===edge){gesture.base=f(exact);gesture.rest=limit;gesture.origin=gesture.lastX;stopEdge();}
         },90);
       }
       function move(e) {
         if(drag?.id!==e.pointerId)return;
         const mode=fineMode(e);
         if(drag.mode!==mode){
-          stopEdge();drag.mode=mode;drag.origin=drag.lastX;drag.base=f(exact);drag.position=0;
+          stopEdge();drag.mode=mode;drag.origin=drag.lastX;drag.base=f(exact);drag.rest=sliderLimitPosition(f(exact),options);drag.position=0;
         }
         drag.lastX=e.clientX;
         const d=drag;
         if(mode==="normal"){
           const {width}=track();
-          const t=Math.max(-1,Math.min(1,2*(e.clientX-d.origin)/width));
-          showPosition(t);
+          const {visual,relative:t}=sliderGesturePosition(d.rest,2*(e.clientX-d.origin)/width);
+          showPosition(visual);
           setSliderValue(relativeSliderValue(d.base,t,options));
-          d.position=t;updateEdge(t);
+          const limit=sliderLimitPosition(f(exact),options);
+          if(limit&&limit!==d.rest){d.rest=limit;d.origin=e.clientX;d.base=f(exact);d.position=0;stopEdge();}
+          else{d.position=t;updateEdge(t);}
         }else{
           const dx=e.clientX-d.origin,ticks=Math.trunc(dx/pixelsPerTick);
-          showPosition(2*dx/track().width);
+          showPosition(d.rest+2*dx/track().width);
           setSliderValue(fineSliderValue(d.base,ticks,{...options,fineStep:fineStep(mode)}));
         }
       }
@@ -599,19 +605,23 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         if(e.button!==0||!e.isPrimary||drag)return;
         e.preventDefault();
         const {centre,left,width}=track(),mode=fineMode(e);
+        const rest=sliderLimitPosition(f(exact),options),restX=centre+rest*width/2;
         const scroll=[];
         for(let node=slider.parentElement;node;node=node.parentElement){
           if(node.scrollHeight>node.clientHeight||node.scrollWidth>node.clientWidth)scroll.push([node,node.scrollTop,node.scrollLeft]);
         }
-        drag={id:e.pointerId,origin:mode==="normal"?centre:e.clientX,lastX:e.clientX,base:f(exact),mode,position:0,scroll};
+        drag={id:e.pointerId,origin:mode==="normal"?restX:e.clientX,lastX:e.clientX,base:f(exact),mode,rest,position:0,scroll};
         slider.focus({preventScroll:true});slider.setPointerCapture(e.pointerId);
         if(mode==="normal"){
-          const t=sliderPosition(e.clientX,left,width);
+          const {visual,relative:t}=sliderGesturePosition(rest,sliderPosition(e.clientX,left,width)-rest);
           // Native input thumbs have a finite width: pressing the resting
           // thumb must not change any value before dragging.
-          if(Math.abs(e.clientX-centre)>5){showPosition(t);setSliderValue(relativeSliderValue(drag.base,t,options));drag.position=t;updateEdge(t);}
-        }else if(Math.abs(e.clientX-centre)>5){
-          setSliderValue(fineSliderValue(drag.base,Math.sign(e.clientX-centre),{...options,fineStep:fineStep(mode)}));
+          if(Math.abs(e.clientX-restX)>5){showPosition(visual);setSliderValue(relativeSliderValue(drag.base,t,options));
+            const limit=sliderLimitPosition(f(exact),options);
+            if(limit&&limit!==rest){drag.rest=limit;drag.origin=e.clientX;drag.base=f(exact);drag.position=0;}
+            else{drag.position=t;updateEdge(t);}}
+        }else if(Math.abs(e.clientX-restX)>5){
+          setSliderValue(fineSliderValue(drag.base,Math.sign(e.clientX-restX),{...options,fineStep:fineStep(mode)}));
           drag.base=f(exact);
         }
       });
@@ -631,7 +641,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       slider.addEventListener("pointercancel",finish);
       slider.addEventListener("lostpointercapture",finish);
       // Keyboard and assistive technology can adjust the same value without
-      // ever leaving the thumb off centre after their event.
+      // leaving the thumb off centre except at a physical bound.
       slider.addEventListener("keydown",e=>{
         if(!["ArrowLeft","ArrowDown","ArrowRight","ArrowUp","Home","End","PageUp","PageDown"].includes(e.key))return;
         e.preventDefault();
@@ -643,7 +653,9 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       });
       slider.addEventListener("input",()=>{
         if(drag)return;
-        setSliderValue(relativeSliderValue(f(exact),slider.valueAsNumber/100,options));
+        const rest=sliderLimitPosition(f(exact),options);
+        const {relative}=sliderGesturePosition(rest,slider.valueAsNumber/100-rest);
+        setSliderValue(relativeSliderValue(f(exact),relative,options));
         alignSlider(exact);
       });
       pair.classList.add("editor-row-with-slider");
