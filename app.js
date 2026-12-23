@@ -1,7 +1,7 @@
 import { cleanDriverArrangement } from "./driver-arrangement.js";
 const { createThemeSettings } = await import(new URL("./web-theme.js"+new URL(import.meta.url).search,import.meta.url));
 import { createWebMenu } from "./web-menu.js";
-import { createDesktopFileActions } from './desktop-file-actions.js';
+import { createDesktopFileActions } from './desktop-file-actions.js?v=0f262d1db28bbf17';
 import { cleanHornrespDriverData, parseHornrespDriver } from './hornresp-driver-file.js';
 const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);

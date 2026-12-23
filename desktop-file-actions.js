@@ -23,6 +23,8 @@ const cleanName = x => typeof x === "string" ? x.trim().slice(0,160) : "";
 const compareText = new Intl.Collator(undefined, { sensitivity:"base", numeric:true });
 const timestamp = value => Number.isFinite(value) && value>0 ? value : 0;
 const driverUseKey = entry => (entry.builtIn?"bundled:":"local:")+entry.name.normalize("NFC").toLocaleLowerCase("en-US");
+const driverMetric = (entry, key) => timestamp(entry.driver?.provided?.[key]) || timestamp(entry.driver?.values?.[key]);
+const driverSortMetrics = {area:"Sd",resistance:"Re"};
 const compareName = (a,b) => compareText.compare(a.name,b.name)||compareText.compare(a.topology||"",b.topology||"");
 function sortedEntries(entries,order,recency=()=>0) {
   const direction=order.reverse?-1:1;
@@ -36,6 +38,11 @@ function sortedEntries(entries,order,recency=()=>0) {
       return direction*(bt-at)||compareName(a,b);
     }
     if(order.mode==="topology")return direction*(compareText.compare(a.topology,b.topology)||compareName(a,b));
+    if(Object.hasOwn(driverSortMetrics,order.mode)){
+      const key=driverSortMetrics[order.mode], av=driverMetric(a,key), bv=driverMetric(b,key);
+      if(!av||!bv)return (av?0:1)-(bv?0:1)||compareName(a,b);
+      return direction*(av-bv)||compareName(a,b);
+    }
     return direction*compareName(a,b);
   });
 }
@@ -224,19 +231,23 @@ function selectList(container,label) {
   list.size=7;
   list.setAttribute("aria-label",label);
   list.className="hr-desktop-library-list";
-  list.style.cssText="width:100%;min-width:0;box-sizing:border-box";
+  list.style.cssText="width:100%;min-width:0;box-sizing:border-box;appearance:none;background-image:none;padding-inline-end:.4rem";
   wrap.append(list); container.append(wrap);
   return list;
 }
 
-function createPickerSort(container,{storage,purpose,record=false,refresh,report}) {
-  const modes=[["name","Alphabetical"],["recent","Recent"],...(record?[["topology","Topology"]]:[])];
+function createPickerSort(container,{storage,purpose,record=false,topologies=[],refresh,report}) {
+  const modes=[["name","Alphabetical"],["recent","Recent"],...(record
+    ?[["topology","Topology"]]:[["area","Cone area (Sd)"],["resistance","DC resistance (Re)"]])];
   const read=()=>storedObject(storage,STORE.pickerSort,{});
   const saved=read()?.[purpose];
   const legacy=record?storedObject(storage,STORE.sort,"name"):"name";
   const valid=mode=>modes.some(([id])=>id===mode);
   let mode=valid(saved?.mode)?saved.mode:valid(legacy)?legacy:"name";
   const reverse=Object.fromEntries(modes.map(([id])=>[id,saved?.reverse?.[id]===true]));
+  const filters=record?[["all","All topologies"],...topologies.map(id=>[id,id])]
+    :[["all","All drivers"],["bundled","Bundled drivers"],["local","My saved drivers"],...(purpose==="export-hr-driver"?[["current","Current record"]]:[])];
+  let filter=filters.some(([id])=>id===saved?.filter)?saved.filter:"all";
   const toolbar=document.createElement("div");
   toolbar.className="hr-library-sort";
   toolbar.style.cssText="display:flex;align-items:end;flex-wrap:wrap;gap:.45rem .6rem;margin-bottom:.65rem";
@@ -255,11 +266,24 @@ function createPickerSort(container,{storage,purpose,record=false,refresh,report
   const direction=document.createElement("button");
   direction.className="hr-library-sort-direction";
   direction.type="button";
-  toolbar.append(label,direction);container.append(toolbar);
+  const filterLabel=document.createElement("label");
+  filterLabel.style.cssText=label.style.cssText;
+  filterLabel.append("Filter");
+  const filterControl=document.createElement("select");
+  filterControl.setAttribute("aria-label",record?"Filter by topology":"Filter by driver source");
+  for(const [key,text] of filters){
+    const option=document.createElement("option");option.value=key;option.textContent=text;
+    filterControl.append(option);
+  }
+  filterControl.value=filter;
+  filterLabel.append(filterControl);
+  toolbar.append(label,direction,filterLabel);container.append(toolbar);
   const directions={
     name:["A to Z","Z to A"],
     recent:["Most recent first","Least recent first"],
     topology:["Topology A to Z","Topology Z to A"],
+    area:["Smallest cone first","Largest cone first"],
+    resistance:["Lowest resistance first","Highest resistance first"],
   };
   const update=()=>{
     const [forward,backward]=directions[mode], reversed=reverse[mode];
@@ -271,13 +295,19 @@ function createPickerSort(container,{storage,purpose,record=false,refresh,report
   };
   function changed(){
     update();refresh();
-    try {storeObject(storage,STORE.pickerSort,{...read(),[purpose]:{mode,reverse}});}
-    catch {report("The sort changed, but the browser did not save this preference.");}
+    try {storeObject(storage,STORE.pickerSort,{...read(),[purpose]:{mode,reverse,filter}});}
+    catch {report("The list changed, but the browser did not save this preference.");}
   }
   primary.addEventListener("change",()=>{mode=primary.value;changed();});
   direction.addEventListener("click",()=>{reverse[mode]=!reverse[mode];changed();});
+  filterControl.addEventListener("change",()=>{filter=filterControl.value;changed();});
   update();
-  return {control:primary,order:()=>({mode,reverse:reverse[mode]})};
+  return {
+    control:primary,order:()=>({mode,reverse:reverse[mode]}),
+    matches:entry=>filter==="all"||(record?entry.topology===filter
+      :filter==="current"?entry.current===true
+      :filter==="bundled"?entry.builtIn===true:entry.builtIn===false)
+  };
 }
 function updatePickerList(list,before,next,labelOf) {
   const selected=before[list.selectedIndex];
@@ -410,7 +440,7 @@ export function createDesktopFileActions({
       "This library stores local copies of records you opened, saved, or added in this app.");
     let entries=readEntries(storage,STORE.records).filter(entry=>isDesign(entry.state));
     const search=labeledInput(s.content,"Search by record name or topology","search");
-    const sorting=createPickerSort(s.content,{storage,purpose:mode,record:true,refresh,report:s.report});
+    const sorting=createPickerSort(s.content,{storage,purpose:mode,record:true,topologies:[...new Set(entries.map(entry=>entry.topology).filter(Boolean))].sort(compareText.compare),refresh,report:s.report});
     const list=selectList(s.content,"Local records");
     let currentRows=[];
     let openButton,removeButton,pending=null;
@@ -418,7 +448,7 @@ export function createDesktopFileActions({
       pending=null;
       const needle=search.value.trim().toLocaleLowerCase();
       const next=sortedEntries(entries.filter(x=>
-        (x.name+" "+x.topology).toLocaleLowerCase().includes(needle)),sorting.order(),recordRecency);
+        sorting.matches(x)&&(x.name+" "+x.topology).toLocaleLowerCase().includes(needle)),sorting.order(),recordRecency);
       currentRows=updatePickerList(list,currentRows,next,item=>item.name+" · "+item.topology);
       if(openButton) openButton.disabled=!currentRows.length;
       if(removeButton) removeButton.disabled=!currentRows.length;
@@ -518,10 +548,12 @@ export function createDesktopFileActions({
     const s=dialogShell("Export Hornresp driver","Download one driver as a stock Hornresp text file. Enclosure settings, wiring and the Le measurement frequency are not included.");
     const sorting=createPickerSort(s.content,{storage,purpose:"export-hr-driver",refresh,report:s.report});
     const list=selectList(s.content,"Driver to export");
-    let shown=[];
+    let shown=[],downloadButton;
     function refresh(){
-      shown=updatePickerList(list,shown,sortedEntries(entries,sorting.order(),driverRecency),
+      shown=updatePickerList(list,shown,sortedEntries(entries.filter(sorting.matches),sorting.order(),driverRecency),
         entry=>entry.current?"Current record: "+entry.name:entry.name);
+      if(downloadButton)downloadButton.disabled=!shown.length;
+      s.report(shown.length?"":"No drivers match this filter.");
     }
     const save=async()=>{
       const selected=shown[list.selectedIndex];
@@ -531,7 +563,7 @@ export function createDesktopFileActions({
       s.dismiss();
     };
     s.button("Cancel",()=>s.dismiss());
-    s.button("Download .txt",save);
+    downloadButton=s.button("Download .txt",save);
     list.addEventListener("dblclick",()=>save().catch(error=>s.report(error.message)));
     list.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();save().catch(error=>s.report(error.message));}});
     refresh();s.show(list);
@@ -547,7 +579,7 @@ export function createDesktopFileActions({
     let shown=[],pending=null,pasteButton,removeButton;
     function refresh(){
       const needle=search.value.trim().toLocaleLowerCase();
-      const next=sortedEntries(entries.filter(x=>x.name.toLocaleLowerCase().includes(needle)),sorting.order(),driverRecency);
+      const next=sortedEntries(entries.filter(x=>sorting.matches(x)&&x.name.toLocaleLowerCase().includes(needle)),sorting.order(),driverRecency);
       shown=updatePickerList(list,shown,next,x=>x.name);
       pending=null;
       if(pasteButton) pasteButton.disabled=!shown.length;
