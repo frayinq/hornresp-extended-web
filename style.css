@@ -321,11 +321,21 @@ html[data-theme="dark"] .hr-cabinet-preview{
 /* Driver arrangements use one T/S measurement set for all physical cones. */
 .editor-driver-arrangement{min-width:0;max-width:100%}
 .editor-driver-arrangement-controls{display:grid;gap:.4rem;min-width:0}
-.editor-driver-arrangement-summary{font-size:.88rem;font-weight:650}
+.editor-driver-arrangement-summary{font-size:.88rem;font-weight:650;margin:0;color:var(--ink)}
+.editor-driver-arrangement-controls .editor-muted{margin:0;line-height:1.35}
 .editor-driver-adjustment{font-size:.84rem;line-height:1.35;color:var(--muted);margin-block:.2rem}
-.editor-arrangement-setup{display:flex;align-items:end;gap:.4rem .75rem;flex-wrap:wrap}
-.editor-arrangement-setup>.editor-field{min-width:0;display:flex;align-items:center;gap:.25rem .36rem}
-.editor-arrangement-setup input[type=number]{width:4rem}
+.editor-arrangement-setup{display:grid;gap:.35rem;min-width:0}
+.editor-arrangement-setup>.editor-field{
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:.25rem .4rem;min-width:0
+}
+.editor-arrangement-setup>.editor-field>.editor-label{min-width:0;overflow-wrap:anywhere}
+.editor-arrangement-setup>.editor-field>select{width:100%;min-width:0;max-width:18rem}
+#editor .editor-arrangement-setup .editor-numeric-row{display:flex;min-width:0}
+#editor .editor-arrangement-setup .editor-numeric-row>.editor-number{width:6rem!important;max-width:100%;min-width:0!important}
+.editor-driver-arrangement :is(.editor-select,.editor-number){
+  background-color:var(--hr-theme-input,var(--paper));color:var(--hr-theme-input-text,var(--ink));border-color:var(--line-strong);
+  font-size:.84rem;min-height:1.8rem;padding-block:.12rem
+}
 .editor-arrangement-table{border-collapse:collapse;width:100%;table-layout:fixed;margin-block:.14rem;font-size:.84rem}
 .editor-arrangement-table caption{text-align:left;font-weight:650;margin-block:.12rem}
 .editor-arrangement-table :is(th,td){text-align:left;padding:.16rem .22rem;min-width:0;overflow-wrap:anywhere;vertical-align:middle}
@@ -333,8 +343,12 @@ html[data-theme="dark"] .hr-cabinet-preview{
 .editor-arrangement-table .editor-geometry-col-mount-number{width:17%}
 .editor-arrangement-table .editor-geometry-col-mount-type{width:43%}
 .editor-arrangement-table .editor-geometry-col-tap-start,.editor-arrangement-table .editor-geometry-col-tap-end{width:20%}
-.editor-arrangement-table .editor-field{display:block}
-.editor-arrangement-table select{width:100%;max-width:100%;min-width:0;font-size:.83rem;min-height:1.8rem}
+.editor-arrangement-table .editor-field{display:block;margin:0}
+#editor .editor-arrangement-table select{width:100%;max-width:100%;min-width:0;font-size:.84rem;min-height:1.8rem}
+html #editor .editor-driver-arrangement .editor-arrangement-table tbody tr[data-mount-stripe]{background:transparent}
+html #editor .editor-driver-arrangement .editor-arrangement-table tbody tr[data-mount-stripe="true"]{background:var(--hr-theme-table-stripe,var(--surface))}
+.editor-arrangement-pair-row .editor-grid-row-label{font-size:.78rem;color:var(--muted);font-weight:550}
+#editor .editor-arrangement-pair-row select{max-width:18rem}
 
 /* Full-time geometry inputs, in the same position as the horn editor. */
 .editor-model-settings,.editor-direct-controls,.editor-direct-group{display:grid;gap:.35rem;min-width:0}
@@ -371,11 +385,6 @@ html[data-theme="dark"] .hr-cabinet-preview{
     ::-webkit-scrollbar-button{display:none}
   }
 }
-.editor-arrangement-pair{margin-top:.2rem}
-.editor-arrangement-pair .editor-label{display:block;font-size:.77rem;margin-bottom:.1rem}
-.editor-arrangement-table:has(.editor-arrangement-pair) .editor-geometry-col-mount-number{width:15%}
-.editor-arrangement-table:has(.editor-arrangement-pair) .editor-geometry-col-mount-type{width:49%}
-.editor-arrangement-table:has(.editor-arrangement-pair) :is(.editor-geometry-col-tap-start,.editor-geometry-col-tap-end){width:18%}
 
 /* Show the unit immediately after the number, without changing the input value. */
 .hr-input-unit{flex:none;color:var(--muted);font-size:.76rem;line-height:1.2;white-space:nowrap}

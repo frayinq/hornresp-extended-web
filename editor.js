@@ -906,10 +906,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       }
       addStationOnly(end[list.length-1]);
     });
-    if (state.taps) {
+    // The main editor has a single source for all mount taps. Keep the wizard
+    // controls (and a fallback if a topology has no arrangement panel).
+    if (state.taps && (structuralOnly || !arrangementAvailable(model))) {
       const p=model.sections.find((p)=>p.tapPath) ?? model.sections.find((p)=>p.group==="main") ?? model.sections[0];
       const n=(state.sections[p.group] || []).length;
-      const b=el("fieldset","editor-path");b.append(el("legend",null,"First driver mount taps"));parent.append(b);
+      const b=el("fieldset","editor-path");b.append(el("legend",null,"Driver taps"));parent.append(b);
       const stations=(lo,hi)=>Array.from({length:Math.max(0,hi-lo+1)},(_,i)=>({value:lo+i,label:"S"+(lo+i)}));
       const editTap=(index,value)=>{
         const pair=[...state.taps];pair[index]=value;
@@ -924,7 +926,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       selectField(b,"Second tap",stations(state.taps[0]+1,n),state.taps[1],
         "Second acoustic connection for mount 1. It must follow the first tap and be before the mouth.",(s)=>editTap(1,s))
         .dataset.editorGeometryFocus="tap/second";
-      b.append(el("p","editor-muted","Set additional tap pairs under Driver arrangement."));
+      if(structuralOnly && arrangementAvailable(model)) b.append(el("p","editor-muted","Edit individual mounts after creating the record."));
       if(tapWarnings.has(state)) b.append(el("p","editor-driver-adjustment","One or more taps moved to remain inside the shorter horn."));
     }
     // The draft may move between behind-the-scenes compound models. Entry
@@ -1301,20 +1303,14 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         {key:"tap-start",label:"First tap"},{key:"tap-end",label:"Second tap"}
       ],"editor-arrangement-table");
       for(const [i,row] of rows.entries()) {
-        const tr=el("tr");
+        const tr=el("tr","editor-arrangement-mount");
+        tr.dataset.mountStripe=String(i%2===1);
         const label="Mount "+(i+1);
         const cells=[el("td"),el("td"),el("td")];
         rowLabel(tr,label,"mount-number");
         linkedControl(selectField(cells[0],label+" mounting",mounts,row.mount,
           "Choose one driver or two acoustically in-phase drivers coupled as an ideal isobaric pair.",
           value=>{setMount(row,value);commit();}),"mount/"+i,true);
-        if(row.mount==="isobaric") {
-          const pair=el("div","editor-arrangement-pair");
-          const pairSelect=linkedControl(selectField(pair,"Pair wiring",pairOptions,row.coilWiring||"",pairTip,
-            value=>{setPairWiring(row,value);commit();}),"pair/"+i);
-          pairSelect.setAttribute("aria-label",label+" pair wiring");
-          cells[0].append(pair);
-        }
         linkedControl(selectField(cells[1],label+" first tap",stations(2,row.taps[1]-1),row.taps[0],
           "First internal tap for this mount. This must precede its second tap. Other mounts may share this station.",
           value=>{row.taps[0]=value;commit(i===0);}),"tap-start/"+i,true);
@@ -1322,6 +1318,17 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           "Second internal tap for this mount. It must be after this mount’s first tap and before the mouth.",
           value=>{row.taps[1]=value;commit(i===0);}),"tap-end/"+i,true);
         tr.append(...cells);body.append(tr);
+        // Pair wiring has its own row, so every mount type and both tap fields
+        // stay on the same horizontal line even in mixed arrangements.
+        if(row.mount==="isobaric") {
+          const pairRow=el("tr","editor-arrangement-pair-row");
+          pairRow.dataset.mountStripe=tr.dataset.mountStripe;
+          rowLabel(pairRow,"Pair wiring","mount-number");
+          const pairCell=el("td");pairCell.colSpan=3;
+          linkedControl(selectField(pairCell,label+" pair wiring",pairOptions,row.coilWiring||"",pairTip,
+            value=>{setPairWiring(row,value);commit();}),"pair/"+i,true);
+          pairRow.append(pairCell);body.append(pairRow);
+        }
       }
       if(tapWarnings.has(state)) controls.append(el("p","editor-driver-adjustment","One or more taps moved to remain inside the shorter horn."));
       restore();
