@@ -28,16 +28,28 @@ function box(g,x=68,y=48,w=464,h=188){
   interior.setAttribute("style","stroke:none");
   casing(g,x,y,w,h);
 }
+// Defined Roll (#3), authored in face-up coordinates. The basket openings
+// remain transparent. Keeping the exact profile here also preserves its contrast
+// at icon scale, independently of the cabinet's material/theme colors.
+const WOOFER_PROFILE=[
+  ["basket", 'M28 23h9l7 11c14 18 28 34 50 41h51c21-7 37-24 51-42l7-10h9l-8 15c-11 17-30 37-50 44H86c-20-7-39-27-50-44z', "#9aa3ac"],
+  ["mount-flange", 'M15 16h210v7H15z', "#9aa3ac"],
+  ["cone", 'M34 23h172L165 41l-26 11h-38L75 41z', "#5d6771"],
+  ["voice-coil", 'M112 26h16l-2 52h-12z', "#9aa3ac"],
+  ["magnet", 'M63 80h114v34H63z', "#9aa3ac"],
+  ["magnet-inset", 'M63 87h114v21H63z', "#5d6771"]
+];
+const WOOFER_SURROUND='M25 16c2-7 8-10 14-10h162c6 0 12 3 14 10z';
 function driver(g,x,y,r=23,angle=0,{passive=false}={}){
   // Section profile: the flange sits on the baffle faces at both cut edges.
   const a=set(g,"g",{transform:`translate(${x} ${y}) rotate(${angle})`,
     "data-component":passive?"passive-radiator":"driver"});
-  for(const sign of [-1,1]){
-    const rim=path(a,`M${-WALL*.55},${sign*r} H${WALL*.52}`,"hr-cabinet-basket");
-    rim.setAttribute("style","stroke-width:2.7;stroke-linecap:round");
-    rim.setAttribute("data-part","mount-flange");
-  }
   if(passive){
+    for(const sign of [-1,1]){
+      const rim=path(a,`M${-WALL*.55},${sign*r} H${WALL*.52}`,"hr-cabinet-basket");
+      rim.setAttribute("style","stroke-width:2.7;stroke-linecap:round");
+      rim.setAttribute("data-part","mount-flange");
+    }
     // The compliant surround runs all the way from the top flange to the bottom one.
     path(a,`M0,${-r} C${-r*.29},${-r*.82} ${r*.03},${-r*.66} ${-r*.06},${-r*.55}
       V${r*.55} C${r*.03},${r*.66} ${-r*.29},${r*.82} 0,${r}
@@ -46,18 +58,14 @@ function driver(g,x,y,r=23,angle=0,{passive=false}={}){
       .setAttribute("data-part","passive-diaphragm");
     return;
   }
-  const contour=sign=>`M${WALL*.42},${sign*r} C${r*.20},${sign*r*.92} ${r*.39},${sign*r*.48} ${r*.82},${sign*r*.27}`;
-  for(const sign of [-1,1])path(a,contour(sign),"hr-cabinet-basket").setAttribute("data-part","basket");
-  path(a,`M${r*.79},${-r*.33} H${r*.99} Q${r*1.17},${-r*.33} ${r*1.17},${-r*.16}
-    V${r*.16} Q${r*1.17},${r*.33} ${r*.99},${r*.33} H${r*.79} Z`,
-    "hr-cabinet-motor").setAttribute("data-part","magnet");
-  path(a,`M0,${-r} C${-r*.08},${-r*.79} ${r*.43},${-r*.66} ${r*.75},${-r*.19}
-    V${r*.19} C${r*.43},${r*.66} ${-r*.08},${r*.79} 0,${r}
-    C${r*.15},${r*.78} ${r*.53},${r*.44} ${r*.59},${r*.19}
-    V${-r*.19} C${r*.53},${-r*.44} ${r*.15},${-r*.78} 0,${-r} Z`,
-    "hr-cabinet-cone").setAttribute("data-part","cone");
-  path(a,`M${r*.6},${-r*.19} Q${r*.19},0 ${r*.6},${r*.19} Z`,
-    "hr-cabinet-dustcap").setAttribute("data-part","dustcap");
+  // The flange is 210 units across, centered at (120, 19.5).
+  // Map its ends to the two existing baffle cut edges (+/-r).
+  const profile=set(a,"g",{transform:`rotate(-90) scale(${r/105}) translate(-120 -19.5)`,
+    "data-profile":"defined-roll"});
+  for(const [part,d,fill] of WOOFER_PROFILE)
+    set(profile,"path",{d,fill,"data-part":part});
+  set(profile,"path",{d:WOOFER_SURROUND,fill:"#5d6771",stroke:"#a0aab4",
+    "stroke-width":1.7,"stroke-linejoin":"round","data-part":"surround"});
 }
 function vPartition(g,x,top,bottom,holes=[]){
   let from=top;
