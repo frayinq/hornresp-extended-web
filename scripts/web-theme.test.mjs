@@ -44,3 +44,14 @@ test('dark default does not neutralize semantic warning, driver, port and trace 
  const colors=accentPresetValues('dark','default');
  for(const key of ['warning-bg','warning-ink','model-driver','model-port','topo-port-line','trace-1']) assert.equal(Object.hasOwn(colors,key),false);
 });
+
+// The theme studio and context menu must both consume the same palette.
+test('theme studio and right-click menus use shared theme tokens',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const studio=await readFile(new URL('../web-theme.css',import.meta.url),'utf8');
+  const context=await readFile(new URL('../web-context-menu.css',import.meta.url),'utf8');
+  assert.match(studio,/--studio-ink:var\(--hr-theme-ink\)/);
+  assert.match(studio,/--studio-muted:var\(--hr-theme-muted\)/);
+  for(const token of ['menu-bg','menu-ink','menu-muted','menu-hover','menu-line','menu-shadow'])
+    assert.ok(context.includes('var(--hr-theme-'+token),token);
+});

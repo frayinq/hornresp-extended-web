@@ -142,11 +142,11 @@ html[data-hr-theme] .hr-web-menubar :is(.hr-web-menu-title,.hr-web-menu-item):fo
   max-height:none;padding:.95rem;border:1px solid var(--studio-line);border-radius:.3rem;
   background:var(--studio-paper);color:var(--studio-ink);overflow:hidden;
 }
-html[data-hr-theme=dark] .hr-theme-dialog{
-  --studio-paper:var(--hr-theme-dialog);--studio-ink:#fff6f5;--studio-muted:#c6bcb7;--studio-line:var(--hr-theme-border);
-  --studio-hover:var(--hr-theme-button-hover);--studio-raised:var(--hr-theme-section-bar);--studio-focus:var(--hr-theme-focus);--studio-warning:#ffb5bb;
-  color-scheme:dark;
+html[data-hr-theme] .hr-theme-dialog{
+  --studio-paper:var(--hr-theme-dialog);--studio-ink:var(--hr-theme-ink);--studio-muted:var(--hr-theme-muted);--studio-line:var(--hr-theme-border);
+  --studio-hover:var(--hr-theme-button-hover);--studio-raised:var(--hr-theme-section-bar);--studio-focus:var(--hr-theme-focus);--studio-warning:var(--hr-theme-warning-ink);
 }
+html[data-hr-theme=dark] .hr-theme-dialog{color-scheme:dark}
 .hr-theme-dialog[open]{display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;gap:.55rem}
 .hr-theme-dialog::backdrop{background:#12243a80}
 html[data-hr-theme=dark] .hr-theme-dialog::backdrop{background:#0c0a09a0}
