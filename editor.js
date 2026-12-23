@@ -231,6 +231,29 @@ export function wizardRoute(model,family=model?.family){
   const sides=new Set((model?.params||[]).filter(p=>groupFor(p)==="chambers").map(p=>chamberSide(p,model)));
   return [0,1,2,3,...["throat","rear","other"].flatMap((side,i)=>sides.has(side)?[4+i]:[]),7,8];
 }
+// Keep each numbered cavity or duct together; use the native numbering even
+// when an intermediate port is absent (for example BPB has ports 1 and 3).
+export function directGeometryGroups(params) {
+  const blocks=new Map();
+  const add=(key,label,p)=>{if(!blocks.has(key))blocks.set(key,{key,label,items:[]});blocks.get(key).items.push(p);};
+  for(const p of params) {
+    let m=/^(?:Vc|Lc|Lo)(\d+)$/.exec(p.key);
+    if(m){add("chamber-"+m[1],"Chamber "+m[1],p);continue;}
+    if(["Vrc","Lrc","rear_kind","Fr","Tal"].includes(p.key)){add("chamber-rear","Rear chamber",p);continue;}
+    m=/^(?:Ap|Lp|Qp|Kp)(\d+)$/.exec(p.key);
+    if(m){add("port-"+m[1],"Port "+m[1],p);continue;}
+    if(p.portControl||["Ap","Lpt","Apt"].includes(p.key)){add("port-rear","Port",p);continue;}
+    if(/^(?:Sp\d+|Cmp|Mmp|Rmp|Added Mass)$/.test(p.key)){add("passive","Passive radiator",p);continue;}
+    if(groupFor(p)==="geometry"){add("frame","Baffle and frame",p);continue;}
+    add("details","Enclosure details",p);
+  }
+  const rank=key=>{
+    if(key.startsWith("chamber-"))return 10+(Number(key.slice(8))||0);
+    if(key.startsWith("port-"))return 30+(Number(key.slice(5))||0);
+    return {passive:50,frame:60,details:70}[key]??80;
+  };
+  return [...blocks.values()].sort((a,b)=>rank(a.key)-rank(b.key));
+}
 function matches(test, value) { return Array.isArray(test) ? test.includes(value) : test === value; }
 function showParam(p, values) {
   if (!p.showWhen) return true;
@@ -1008,23 +1031,15 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     pane.append(el("legend",null,"Enclosure geometry"));
     const controls=el("div","editor-direct-controls");
     pane.append(controls);wrapper.append(pane);
-    const groups=[
-      ["Chambers",p=>/^(?:Vrc|Lrc|rear_kind|Vc\d+|Lc\d+|Lo\d+)$/.test(p.key)],
-      ["Ports",p=>p.portControl||/^(?:Ap\d*|Lpt|Lp\d+)$/.test(p.key)],
-      ["Passive radiator",p=>/^(?:Sp\d+|Cmp|Mmp|Rmp|Added Mass)$/.test(p.key)],
-      ["Baffle and frame",p=>groupFor(p)==="geometry"],
-    ];
     function render(){
       dismissTooltip();controls.replaceChildren();
       const visible=all.filter(p=>showParam(p,record.values));
-      const shown=new Set();
       function group(label,items) {
         if(!items.length) return;
         const block=el("div","editor-direct-group");
         block.append(el("h4","editor-direct-heading",label));
         controls.append(block);
         for(const p of items){
-          shown.add(p.key);
           const row=el("div","editor-direct-setting");block.append(row);
           field(row,directSpec(p),record,k=>keepInPlace(controls,()=>{
             notify();if(dependsOn(model,k)) render();
@@ -1033,8 +1048,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             n.dataset.settingFocus=p.key+"-"+i;
         }
       }
-      for (const [name,match] of groups) group(name,visible.filter(match));
-      group("Enclosure details",visible.filter(p=>!shown.has(p.key)));
+      for(const {label,items} of directGeometryGroups(visible))group(label,items);
     }
     render();
     return pane;
