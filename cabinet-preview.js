@@ -10,59 +10,86 @@ const set=(parent,tag,attrs)=>parent.appendChild(svg(tag,attrs));
 const rect=(g,x,y,width,height,className)=>set(g,"rect",{x,y,width,height,class:className});
 const line=(g,x1,y1,x2,y2,className)=>set(g,"line",{x1,y1,x2,y2,class:className});
 const path=(g,d,className)=>set(g,"path",{d,class:className});
+const WALL=8;
+let clipSerial=0;
 const classes={
-  board:"hr-cabinet-board",line:"hr-cabinet-line",air:"hr-cabinet-air",airway:"hr-cabinet-airway",
-  trim:"hr-cabinet-trim",rail:"hr-cabinet-rail"
+  board:"hr-cabinet-board",line:"hr-cabinet-line",air:"hr-cabinet-air",airway:"hr-cabinet-airway"
 };
-function frame(g,x=68,y=48,w=464,h=188){
-  rect(g,x-3,y+7,w+6,h,classes.trim);
-  rect(g,x,y,w,h,classes.board);
-  // Face veneer and the fine exposed plywood edge are section features, not duct walls.
-  line(g,x+5,y+5,x+w-5,y+5,classes.line);
-  line(g,x+5,y+h-5,x+w-5,y+h-5,classes.line);
+function board(g,x,y,w,h){
+  return set(g,"rect",{x,y,width:w,height:h,class:classes.board,"data-wall-thickness":WALL});
+}
+function casing(g,x,y,w,h){
+  // Four panels measured from the same outside profile; no drop shadow or extra cap.
+  board(g,x,y,w,WALL);
+  board(g,x,y+h-WALL,w,WALL);
+  board(g,x,y+WALL,WALL,h-2*WALL);
+  board(g,x+w-WALL,y+WALL,WALL,h-2*WALL);
 }
 function box(g,x=68,y=48,w=464,h=188){
-  frame(g,x,y,w,h);
-  rect(g,x+10,y+10,w-20,h-20,classes.airway);
+  const interior=rect(g,x+WALL,y+WALL,w-2*WALL,h-2*WALL,classes.airway);
+  interior.setAttribute("style","stroke:none");
+  casing(g,x,y,w,h);
 }
 function driver(g,x,y,r=23,angle=0,{passive=false}={}){
-  // The diaphragm faces left; rotate for mounts in horizontal partitions.
+  // Section profile: the diaphragm faces left; the small end is the voice coil.
   const a=set(g,"g",{transform:`translate(${x} ${y}) rotate(${angle})`,
     "data-component":passive?"passive-radiator":"driver"});
-  rect(a,-3,-r-3,6,2*r+6,classes.rail);
-  path(a,`M-3,${-r} L${r*.71},${-r*.36} L${r*.71},${r*.36} L-3,${r} Z`,"hr-cabinet-cone");
-  path(a,`M-3,${-r*.45} Q${-r*.63},0 -3,${r*.45}`,"hr-cabinet-dustcap");
-  rect(a,r*.66,-r*.36,r*.44,r*.72,"hr-cabinet-motor");
-  if(!passive)rect(a,r*.96,-r*.55,r*.46,r*1.1,"hr-cabinet-motor");
-  for(const sign of [-1,1])path(a,`M0,${sign*r*.89} L${r*.88},${sign*r*.43}`,"hr-cabinet-basket");
+  for(const sign of [-1,1]){
+    const rim=path(a,`M${-WALL/2},${sign*r} H${WALL/2}`,"hr-cabinet-basket");
+    rim.setAttribute("style","stroke-width:2.35;stroke-linecap:round");
+  }
+  if(passive){
+    // A wide suspension and flat diaphragm, with no motor or struts behind it.
+    path(a,`M0,${-r*.91} Q${-r*.20},${-r*.73} ${-r*.10},${-r*.56}
+      V${r*.56} Q${-r*.20},${r*.73} 0,${r*.91}
+      Q${r*.22},${r*.72} ${r*.13},${r*.54} V${-r*.54}
+      Q${r*.22},${-r*.72} 0,${-r*.91} Z`,"hr-cabinet-cone")
+      .setAttribute("data-part","passive-diaphragm");
+    return;
+  }
+  for(const sign of [-1,1]){
+    path(a,`M${WALL/2},${sign*(r-2)} Q${r*.52},${sign*r*.72} ${r*.72},${sign*r*.39}`,
+      "hr-cabinet-basket").setAttribute("data-part","basket");
+  }
+  path(a,`M${r*.69},${-r*.36} H${r*.99} Q${r*1.2},${-r*.36} ${r*1.2},${-r*.17}
+    V${r*.17} Q${r*1.2},${r*.36} ${r*.99},${r*.36} H${r*.69} Z`,
+    "hr-cabinet-motor").setAttribute("data-part","magnet");
+  path(a,`M0,${-r*.88} Q${r*.23},${-r*.72} ${r*.63},${-r*.26}
+    L${r*.72},${-r*.23} V${r*.23} L${r*.63},${r*.26}
+    Q${r*.23},${r*.72} 0,${r*.88} Q${r*.32},${r*.43} ${r*.45},${r*.23}
+    V${-r*.23} Q${r*.32},${-r*.43} 0,${-r*.88} Z`,
+    "hr-cabinet-cone").setAttribute("data-part","cone");
+  path(a,`M${r*.46},${-r*.24} Q${r*.22},0 ${r*.46},${r*.24} Z`,
+    "hr-cabinet-dustcap").setAttribute("data-part","dustcap");
 }
 function vPartition(g,x,top,bottom,holes=[]){
   let from=top;
   for(const [a,b] of [...holes,[bottom,bottom]].sort((p,q)=>p[0]-q[0])){
-    if(a>from)rect(g,x-4,from,8,a-from,classes.board);
+    if(a>from)board(g,x-WALL/2,from,WALL,a-from);
     from=Math.max(from,b);
   }
 }
 function hPartition(g,y,left,right,holes=[]){
   let from=left;
   for(const [a,b] of [...holes,[right,right]].sort((p,q)=>p[0]-q[0])){
-    if(a>from)rect(g,from,y-4,a-from,8,classes.board);
+    if(a>from)board(g,from,y-WALL/2,a-from,WALL);
     from=Math.max(from,b);
   }
 }
-function port(g,x,y,depth,opening=20,angle=0){
+function port(g,x,y,depth,opening=20,angle=0,{outside=false}={}){
   const a=set(g,"g",{transform:`translate(${x} ${y}) rotate(${angle})`,"data-component":"port"});
-  rect(a,0,-opening/2,depth,opening,classes.air);
-  line(a,0,-opening/2,depth,-opening/2,classes.rail);
-  line(a,0,opening/2,depth,opening/2,classes.rail);
+  const passage=rect(a,outside?-WALL:0,-opening/2,depth+(outside?WALL:0),opening,
+    outside?classes.air:classes.airway);
+  passage.setAttribute("style","stroke:none");
+  // Both open ends have the same clear gap; vent walls are identical to the baffles.
+  board(a,0,-opening/2-WALL,depth,WALL);
+  board(a,0,opening/2,depth,WALL);
 }
 function mouth(g,x,y,w){
-  rect(g,x-8,y-w/2,16,w,classes.air);
-  line(g,x-7,y-w/2,x+7,y-w/2,classes.rail);
-  line(g,x-7,y+w/2,x+7,y+w/2,classes.rail);
+  rect(g,x-WALL-2,y-w/2,2*WALL+4,w,classes.air);
 }
 const gap=(x,r)=>[x-r,x+r];
-function duct(g,points){
+function duct(scene,points){
   // Sweep two walls around a tapered center path. Bevel the bends rather than drawing network links.
   const sides=sign=>points.map(([x,y,w],i)=>{
     const a=points[Math.max(0,i-1)], b=points[Math.min(points.length-1,i+1)];
@@ -70,61 +97,106 @@ function duct(g,points){
     return `${(x+sign*w*.5*dy/l).toFixed(1)},${(y-sign*w*.5*dx/l).toFixed(1)}`;
   });
   const a=sides(1),b=sides(-1).reverse();
-  const slot=path(g,`M${[...a,...b].join(" L")} Z`,classes.airway);
-  slot.dataset.component="horn-passage";
+  scene.voids.push({d:`M${[...a,...b].join(" L")} Z`,label:"horn-passage"});
 }
-function rearPocket(g,x,y,w,h){
-  const a=rect(g,x,y,w,h,classes.airway);
-  a.dataset.component="chamber";
+function rearPocket(scene,x,y,w,h){
+  scene.voids.push({d:`M${x},${y} h${w} v${h} h-${w} z`,label:"chamber"});
+}
+const hornFrame=(scene,x=68,y=48,w=464,h=188)=>{scene.bounds=[x,y,w,h];};
+const hornMouth=(scene,...args)=>{scene.openings.push(args);};
+const hornDriver=(scene,...args)=>{scene.drivers.push(args);};
+const hornStation=(scene,...args)=>{scene.stations.push(args);};
+function drawJunction(g,x,y,label,tx,ty){
+  const group=set(g,"g",{"data-component":"duct-junction","aria-label":label});
+  const leader=path(group,`M${x},${y} L${tx},${ty+(ty<y?5:-13)}`,classes.line);
+  leader.setAttribute("style","stroke:var(--cabinet-edge);stroke-width:1.2;opacity:.72");
+  set(group,"circle",{cx:x,cy:y,r:3.5,fill:"var(--cabinet-air)",stroke:"var(--cabinet-edge)","stroke-width":1.4});
+  group.append(svg("text",{x:tx,y:ty,"text-anchor":"middle","font-size":13,"font-weight":600,fill:"var(--ink)"},label));
+}
+function drawHorn(g,draw){
+  const scene={voids:[],bounds:[],openings:[],drivers:[],stations:[]};
+  draw(scene);
+  const [x,y,w,h]=scene.bounds;
+  const id="hr-cabinet-clip-"+(++clipSerial);
+  const defs=set(g,"defs",{});
+  const clip=set(defs,"clipPath",{id});
+  set(clip,"rect",{x,y,width:w,height:h});
+  const passage=set(g,"g",{"clip-path":`url(#${id})`,"data-wall-thickness":WALL});
+  // Paint each layer as a union. The void fill erases tee/overlap seams rather than
+  // leaving phantom blocking lines. Space outside the eight-unit panels stays empty.
+  const layers=[
+    [classes.board,`fill:var(--cabinet-edge);stroke:var(--cabinet-edge);stroke-width:${2*WALL+2};stroke-linejoin:round`],
+    [classes.board,`fill:var(--cabinet-board);stroke:var(--cabinet-board);stroke-width:${2*WALL};stroke-linejoin:round`],
+    [classes.airway,"stroke-width:2.5"],
+    [classes.airway,"stroke:none"]
+  ];
+  layers.forEach(([cls,style],i)=>{
+    for(const {d,label} of scene.voids){
+      const a=set(passage,"path",{d,class:cls,style});
+      if(i===layers.length-1)a.dataset.component=label;
+    }
+  });
+  for(const args of scene.openings)mouth(g,...args);
+  for(const args of scene.drivers)driver(g,...args);
+  for(const args of scene.stations)drawJunction(g,...args);
 }
 function loaded(g,rear){
-  frame(g);
-  const throat=rear?109:153;
+  hornFrame(g);
+  const throat=rear?78:153;
   if(!rear)rearPocket(g,80,158,67,65);
   duct(g,[[throat,185,22],[447,185,28],[490,158,40],[490,114,48],[449,91,52],[68,91,62]]);
-  mouth(g,68,91,62);
-  if(rear)mouth(g,68,185,42);
-  driver(g,rear?78:145,185,20,rear?0:180);
+  hornMouth(g,68,91,62);
+  if(rear)hornMouth(g,68,185,42);
+  hornDriver(g,rear?78:145,185,20,rear?0:180);
 }
 function tapped(g,closeTap){
-  frame(g);
+  hornFrame(g);
   duct(g,[[95,89,16],[438,89,27],[486,110,34],[488,159,40],[444,191,45],[68,191,65]]);
-  mouth(g,68,191,65);
+  hornMouth(g,68,191,65);
   const x=closeTap?225:299, lower=closeTap?181:126;
   duct(g,[[x,92,24],[x,136,27]]);
   duct(g,[[x,143,29],[lower,156,27],[lower,189,27]]);
-  driver(g,x,138,15,90);
+  hornDriver(g,x,138,15,90);
 }
 function offset(g,n){
-  frame(g);
+  hornFrame(g);
   duct(g,[[91,88,16],[441,88,23],[490,112,30],[488,163,44],[450,192,50],[68,192,62]]);
-  mouth(g,68,192,62);
+  hornMouth(g,68,192,62);
   const x=[179,271,367][n];
   rearPocket(g,x-24,114,48,46);
   duct(g,[[x,89,24],[x,119,25]]);
-  driver(g,x,120,16,90);
+  hornDriver(g,x,120,16,90);
 }
 function stubbed(g,n){
-  frame(g,68,62,464,158);
+  hornFrame(g,68,62,464,158);
   rearPocket(g,80,80,52,64);
-  duct(g,[[139,107,18],[260,104,24],[383,101,34],[532,99,52]]);
-  const x=[159,249,349,489][n];
-  duct(g,[[x,107,19],[x,178,22],[x-20,191,22]]);
-  mouth(g,532,99,52);
-  driver(g,132,110,19,180);
+  const main=[[139,107,18],[260,104,24],[383,101,34],[532,99,52]];
+  duct(g,main);
+  const x=[159,249,349,532][n];
+  const i=main.findIndex(p=>p[0]>=x);
+  const [a,b]=[main[i-1],main[i]];
+  const y=a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
+  // SH4 shares the mouth station: the closed leg slopes back into the box section.
+  duct(g,n===3?[[x,y,19],[505,156,22],[505,178,22],[485,191,22]]:
+    [[x,y,19],[x,178,22],[x-20,191,22]]);
+  hornMouth(g,532,99,52);
+  hornDriver(g,132,110,19,180);
+  hornStation(g,x,y,n===3?"S4 · stub / mouth":`S${n+1} · closed stub`,n===3?472:x,48);
 }
 function compound(g,n){
-  frame(g);
+  hornFrame(g);
   const x=n===0?290:n===1?306:n===2?286:303;
   duct(g,[[68,94,53],[187,94,34],[x,99,24],[x,136,24]]);
   duct(g,[[x,145,25],[x,183,26],[419,180,37],[532,179,54]]);
   if(n>0)duct(g,[[x,183,24],[x-62,183,20],[x-91,203,20]]);
   if(n>2)duct(g,[[x,100,24],[x+68,100,20],[x+91,77,19]]);
-  mouth(g,68,94,53);mouth(g,532,179,54);
-  driver(g,x,141,17,270);
+  hornMouth(g,68,94,53);hornMouth(g,532,179,54);
+  hornDriver(g,x,141,17,270);
+  if(n>0)hornStation(g,x,183,"S2 · front tee",x+29,248);
+  if(n===3)hornStation(g,x,100,"S4/S5 · rear tee",x+20,40);
 }
 function paraflex(g,n){
-  frame(g);
+  hornFrame(g);
   const reverse=n===2||n===4,p=reverse?377:220,q=reverse?220:377;
   const closed=reverse?506:91;
   duct(g,[[96,190,22],[280,190,33],[423,188,52],[532,188,65]]);
@@ -135,15 +207,25 @@ function paraflex(g,n){
     [[p,86,22],[p,mounted-3,24]]);
   duct(g,n===3?[[p,mounted+3,25],[p,140,22],[p,147,14],[p,156,25],[p,187,32]]:
     [[p,mounted+3,25],[p,187,32]]);
-  mouth(g,532,188,65);
-  driver(g,p,mounted,15,90);
+  hornMouth(g,532,188,65);
+  hornDriver(g,p,mounted,15,90);
+  const station=reverse?"S2":"S4";
+  hornStation(g,q,189,n<3?`${station}/S9 · loop return`:`${station} · H6 return`,q,246);
 }
 function ordinary(g,id){
   box(g,116,51,367,184);
-  mouth(g,116,143,63);driver(g,120,143,32);
-  if(id==="bass-reflex")port(g,482,180,57,24,180);
+  mouth(g,116,143,64);driver(g,120,143,32);
+  if(id==="bass-reflex")port(g,483,180,57,24,180,{outside:true});
   if(id==="passive-radiator"){
-    mouth(g,482,147,71);driver(g,480,147,35,180,{passive:true});
+    mouth(g,483,147,70);driver(g,479,147,35,180,{passive:true});
+    for(const [label,x,y,lead] of [
+      ["Powered driver",106,27,"M106,34 V125 L116,143"],
+      ["Passive radiator",494,27,"M494,34 V125 L484,147"]
+    ]){
+      const mark=path(g,lead,classes.line);
+      mark.setAttribute("style","stroke:var(--cabinet-edge);stroke-width:1.4;opacity:.7");
+      g.append(svg("text",{x,y,"text-anchor":"middle","font-size":14,"font-weight":600,fill:"var(--ink)"},label));
+    }
   }
 }
 function direct(g,id){
@@ -168,38 +250,38 @@ function direct(g,id){
 function basicBand(g,id){
   box(g,93,48,412,188);
   const mid=296, drive=139, p2=192;
-  vPartition(g,mid,58,226,[gap(drive,28),...(id==="bp6s"?[gap(p2,12)]:[])]);
+  vPartition(g,mid,48+WALL,236-WALL,[gap(drive,27),...(id==="bp6s"?[gap(p2,11)]:[])]);
   driver(g,mid,drive,27,180);
-  port(g,505,171,64,24,180);
-  if(id==="bp6p")port(g,93,179,60,24);
+  port(g,505,171,64,24,180,{outside:true});
+  if(id==="bp6p")port(g,93,179,60,24,0,{outside:true});
   if(id==="bp6s")port(g,mid-38,p2,79,22);
 }
 function stackedBand(g,id){
   box(g);
-  const upper=96, lower=185, mid=140, left=78, div=360, right=522, mount=222;
+  const upper=96, lower=185, mid=140, left=68+WALL, div=360, right=532-WALL, mount=222;
   const is8=id==="bp8s"||id==="bp8p", second=id==="bp8p", series=id==="bp8s";
-  vPartition(g,div,58,is8?226:mid,[gap(upper,11),...(second?[gap(lower,11)]:[])]);
-  hPartition(g,mid,left,is8?div:right,[gap(mount,29),...(series?[gap(304,12)]:[])]);
+  vPartition(g,div,48+WALL,is8?236-WALL:mid,[gap(upper,10),...(second?[gap(lower,10)]:[])]);
+  hPartition(g,mid,left,is8?div:right,[gap(mount,28),...(series?[gap(304,10)]:[])]);
   driver(g,mount,mid,28,90);
   port(g,div-34,upper,70,20);
   if(series)port(g,304,mid-24,48,20,90);
   if(second)port(g,div-34,lower,70,20);
-  port(g,532,is8?mid:upper,54,24,180);
-  if(id==="bpc")port(g,532,lower,54,22,180);
+  port(g,532,is8?mid:upper,54,24,180,{outside:true});
+  if(id==="bpc")port(g,532,lower,54,22,180,{outside:true});
 }
 function bandA(g){
   box(g);
-  hPartition(g,143,78,522,[gap(209,30),gap(357,14)]);
+  hPartition(g,143,68+WALL,532-WALL,[gap(209,28),gap(357,12.5)]);
   driver(g,209,143,28,90);
-  port(g,357,105,76,25,90);port(g,532,94,66,21,180);port(g,532,189,66,24,180);
+  port(g,357,105,76,25,90);port(g,532,94,66,21,180,{outside:true});port(g,532,189,66,24,180,{outside:true});
 }
 function dualReflex(g,id){
   box(g);
   const isAbc=id==="abc", mid=isAbc?331:307;
   mouth(g,68,127,65);driver(g,72,127,30);
-  vPartition(g,mid,58,226,[gap(178,12)]);
-  port(g,mid-39,178,78,22);port(g,532,178,61,25,180);
-  if(isAbc)port(g,204,236,54,22,-90);
+  vPartition(g,mid,48+WALL,236-WALL,[gap(178,11)]);
+  port(g,mid-39,178,78,22);port(g,532,178,61,25,180,{outside:true});
+  if(isAbc)port(g,204,236,54,22,-90,{outside:true});
 }
 const layouts={
   "front-loaded":[g=>loaded(g,false),"Folded horn in front of the driver; the rear face sits in a closed chamber."],
@@ -244,7 +326,7 @@ for(let i=0;i<4;i++){
 }
 export const cabinetPreviewIds=Object.freeze(Object.keys(layouts));
 export function renderCabinetPreview(template){
-  const data=layouts[template?.id];
+  const id=template?.id, data=Object.hasOwn(layouts,id)?layouts[id]:null;
   if(!data)return null;
   const [draw,description]=data;
   const figure=document.createElement("figure");
@@ -253,7 +335,9 @@ export function renderCabinetPreview(template){
   const title=(template.label||template.id)+" · illustrative cabinet cutaway";
   const cut=svg("svg",{viewBox:"0 0 600 280",class:"hr-cabinet-svg",role:"img","aria-label":title});
   cut.append(svg("title",{},title),svg("desc",{},description+" Not to scale."));
-  draw(cut);
+  if(/^(?:th1?|front-loaded|rear-loaded|od[12]?|sh[1-4]|ch[1-3]?|ph[1-4])$/.test(template.id))
+    drawHorn(cut,draw);
+  else draw(cut);
   const caption=document.createElement("figcaption");
   const note=document.createElement("strong");
   note.textContent="Example layout · not to scale";
