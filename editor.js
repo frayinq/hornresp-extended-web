@@ -2,8 +2,9 @@ import { ampPowerEstimate } from "./amp-power.js";
 /** Hornresp geometry editor and draft-only New Record wizard. */
 const { DRIVER_KEYS, renderDriverTable } = await import(new URL("./driver-table.js"+new URL(import.meta.url).search,import.meta.url));
 const diagramModule = (path) => new URL(path+new URL(import.meta.url).search,import.meta.url);
-const [{ renderTopologyDiagram }, { getTopologyDiagram }] = await Promise.all([
-  import(diagramModule("./topology-diagram.js")),import(diagramModule("./topology-diagram-data.js"))
+const [{ renderTopologyDiagram }, { getTopologyDiagram }, { renderCabinetPreview }] = await Promise.all([
+  import(diagramModule("./topology-diagram.js")),import(diagramModule("./topology-diagram-data.js")),
+  import(diagramModule("./cabinet-preview.js"))
 ]);
 import { arrangementAvailable, isIndependentTapModel, readArrangement,
   writeArrangement, writeLeadTapPair, physicalDriverCount, canShareMountChambers } from "./driver-arrangement-ui.js";
@@ -133,7 +134,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   const lastThroat=new WeakMap();
   const impedanceMinimums=new WeakMap();
   let updateActivePower=()=>{};
-  let draft = null, family = "horn", location = 2, step = 0, opener = null, compareId = "";
+  let draft = null, family = "horn", location = 2, step = 0, opener = null, compareId = "", previewView = "cabinet";
   const stages = ["Placement","System type","Topology","Geometry","Chambers","Driver","Review"];
 
   const template = (state) => T.get(state.id);
@@ -1063,7 +1064,18 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       if (available.length) {
         const comparison=el("div","editor-topology-compare-control");
         const diagrams=el("div","editor-topology-diagrams");
+        const previewTabs=el("div","editor-preview-views");
+        previewTabs.setAttribute("role","group");
+        previewTabs.setAttribute("aria-label","Enclosure preview view");
+        const previewButtons=new Map();
+        for(const [view,label] of [["cabinet","Cabinet preview"],["topology","System topology"]]){
+          const button=el("button",null,label);
+          button.type="button";
+          button.addEventListener("click",()=>{if(previewView!==view){previewView=view;renderDiagrams();}});
+          previewButtons.set(view,button);previewTabs.append(button);
+        }
         function renderDiagrams() {
+          for(const [view,button] of previewButtons)button.setAttribute("aria-pressed",String(previewView===view));
           diagrams.replaceChildren();
           const ids=compareId ? [draft.id,compareId] : [draft.id];
           diagrams.dataset.count=String(ids.length);
@@ -1073,8 +1085,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             const pane=el("section","editor-topology-diagram-pane");
             pane.setAttribute("aria-label",(i ? "Comparison: " : "Selected: ")+selected.label);
             pane.append(el("h3","editor-topology-diagram-title",selected.label));
-            if (data) pane.append(renderTopologyDiagram(data));
-            else pane.append(el("p","editor-topology-note",topologyNotes[id]||"No reference diagram is available for this layout."));
+            const visual=previewView==="cabinet" ? renderCabinetPreview(selected) :
+              data ? renderTopologyDiagram(data) : null;
+            if(visual) pane.append(visual);
+            else pane.append(el("p","editor-topology-note",previewView==="cabinet" ?
+              "No cabinet illustration is available for this layout. System topology may still be available." :
+              topologyNotes[id]||"No reference diagram is available for this layout."));
             diagrams.append(pane);
           }
         }
@@ -1091,12 +1107,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           renderDiagrams();
         }
         selectField(content,"Enclosure topology",available.map(t=>({value:t.id,label:t.label})),draft.id,
-          "Select the acoustic layout. The diagram shows how the driver connects to the chambers, branches and outlets.",
+          "Select an enclosure. Use the cabinet preview for its physical layout or the system topology for its acoustic connections.",
           id=>{pickDraft(id);updateComparison();});
-        content.append(comparison,diagrams,
+        content.append(previewTabs,comparison,diagrams,
           el("p","editor-muted",direct ?
-            "Acoustic layouts, not to scale. You can edit the template dimensions after creating the record." :
-            "Acoustic layouts, not to scale. Set the actual dimensions in Geometry."));
+            "Previews do not change the record. You can edit the template dimensions after creating it." :
+            "Previews do not change the record. Set the actual dimensions in Geometry."));
         updateComparison();
       }
       if (!available.length) content.append(el("p","editor-note","No supported topology matches that placement and system type. Go back to change a choice."));
@@ -1174,7 +1190,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   function newRecord() {
     opener=document.activeElement;
     draft=newEditorRecord(template(active)); family=template(active).family;
-    location=active.values.space ?? 2; step=0; compareId="";
+    location=active.values.space ?? 2; step=0; compareId=""; previewView="cabinet";
     wizard.hidden=false;
     if (dialog?.showModal && !dialog.open) dialog.showModal();
     renderWizard(true);

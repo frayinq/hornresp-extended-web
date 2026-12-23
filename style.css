@@ -122,6 +122,44 @@ legend{font-size:.88rem;font-weight:650;padding:0 .25rem}
 @media(max-width:1099px){.editor-topology-diagrams[data-count="2"]{grid-template-columns:minmax(0,1fr)} .editor-topology-diagram-pane{max-width:48rem;width:100%;justify-self:center}}
 .editor-topology-diagram-title{font-size:.875rem;margin:.05rem .2rem .15rem}
 
+/* Cabinet examples in the Fray chooser; never used for measured geometry. */
+.editor-preview-views{display:flex;flex-wrap:wrap;gap:.24rem;margin:.42rem 0}
+html .editor-preview-views button{padding:.23rem .48rem;min-height:1.65rem;font-size:.78rem}
+html .editor-preview-views button[aria-pressed=true]{
+  background:var(--hr-theme-plot-button-on,var(--desk-hover,#dcecf4));
+  color:var(--hr-theme-plot-button-ink,var(--ink,#172333));
+  border-color:var(--hr-theme-plot-button-line,var(--accent,#165a9d));
+}
+.hr-cabinet-preview{
+  --cabinet-edge:color-mix(in srgb,var(--ink) 71%,var(--paper));
+  --cabinet-board:color-mix(in srgb,var(--paper) 70%,#aa713c);
+  --cabinet-finish:color-mix(in srgb,var(--paper) 53%,#80644f);
+  --cabinet-interior:color-mix(in srgb,var(--paper) 87%,var(--accent));
+  --cabinet-air:var(--hr-theme-diagram-panel,#f9fbfd);
+  --cabinet-cone:color-mix(in srgb,var(--paper) 44%,var(--accent));
+  --cabinet-metal:color-mix(in srgb,var(--paper) 48%,var(--ink));
+  margin:0;color:var(--muted)
+}
+html[data-theme="dark"] .hr-cabinet-preview{
+  --cabinet-board:color-mix(in srgb,var(--paper) 70%,#bd976d);
+  --cabinet-finish:color-mix(in srgb,var(--paper) 81%,#c9a581);
+  --cabinet-air:var(--hr-theme-diagram-panel,#202e38);
+}
+.hr-cabinet-svg{display:block;width:min(100%,41rem);height:auto;margin:auto}
+.hr-cabinet-preview figcaption{display:flex;flex-wrap:wrap;justify-content:center;gap:.19rem .66rem;padding:.1rem .28rem .32rem;text-align:center;font-size:.82rem;line-height:1.35}
+.hr-cabinet-preview figcaption strong{color:var(--ink)}
+.hr-cabinet-board{fill:var(--cabinet-board);stroke:var(--cabinet-edge);stroke-width:1.8}
+.hr-cabinet-line{fill:none;stroke:var(--cabinet-edge);stroke-width:1;opacity:.48}
+.hr-cabinet-air{fill:var(--cabinet-air)}
+.hr-cabinet-airway{fill:var(--cabinet-interior);stroke:var(--cabinet-edge);stroke-width:1.7;stroke-linejoin:round}
+.hr-cabinet-trim{fill:var(--cabinet-finish);opacity:.5}
+.hr-cabinet-rail{fill:var(--cabinet-board);stroke:var(--cabinet-edge);stroke-width:2.35;stroke-linecap:round}
+.hr-cabinet-cone,.hr-cabinet-dustcap{fill:var(--cabinet-cone);stroke:var(--cabinet-edge);stroke-width:1.8;stroke-linejoin:round}
+.hr-cabinet-dustcap{fill:var(--cabinet-metal)}
+.hr-cabinet-motor{fill:var(--cabinet-metal);stroke:var(--cabinet-edge);stroke-width:1.8}
+.hr-cabinet-basket{fill:none;stroke:var(--cabinet-edge);stroke-width:1.4}
+.hr-cabinet-open-edge{stroke:var(--cabinet-edge);stroke-width:1.5;stroke-dasharray:4 6;opacity:.45}
+
 /* One 4:3 window. It does not grow on ultrawide displays or resize between steps. */
 #wizard[open]{
   --wizard-width:min(56rem,calc(100dvw - 1.25rem),calc((100dvh - 1.25rem) * 4 / 3));
