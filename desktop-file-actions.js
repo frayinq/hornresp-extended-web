@@ -2,8 +2,8 @@
  * Desktop-only File menu logic. Native dialogs, clipboard and actual file I/O
  * belong to the Windows host. Small record/driver libraries stay in this profile.
  */
-import { BUNDLED_DRIVERS } from "./bundled-drivers.js";
-import { cleanHornrespDriverData, hornrespDriverDownload } from "./hornresp-driver-file.js";
+const { BUNDLED_DRIVERS } = await import(new URL("./bundled-drivers.js"+new URL(import.meta.url).search,import.meta.url));
+const { cleanHornrespDriverData, hornrespDriverDownload } = await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 
 const STORE = {
   records: "hornresp.desktop.saved-records.v1",

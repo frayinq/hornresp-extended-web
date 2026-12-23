@@ -1,5 +1,5 @@
 /** Browser counterpart of the Windows File / Settings / Help menu. */
-import { DEFAULT_SHORTCUTS, shortcutBinding } from "./web-shortcuts.js";
+const { DEFAULT_SHORTCUTS, shortcutBinding } = await import(new URL("./web-shortcuts.js"+new URL(import.meta.url).search,import.meta.url));
 const MENU = [
   ["File",[
     {label:"New…",action:"new-record"},

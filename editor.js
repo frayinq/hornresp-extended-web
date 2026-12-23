@@ -1,4 +1,4 @@
-import { ampPowerEstimate } from "./amp-power.js";
+const { ampPowerEstimate } = await import(new URL("./amp-power.js"+new URL(import.meta.url).search,import.meta.url));
 /** Hornresp geometry editor and draft-only New Record wizard. */
 const { DRIVER_KEYS, renderDriverTable } = await import(new URL("./driver-table.js"+new URL(import.meta.url).search,import.meta.url));
 const diagramModule = (path) => new URL(path+new URL(import.meta.url).search,import.meta.url);
@@ -7,8 +7,8 @@ const [{ renderTopologyDiagram }, { getTopologyDiagram, hasThroatChamber, hasRea
   import(diagramModule("./topology-diagram.js")),import(diagramModule("./topology-diagram-data.js")),
   import(diagramModule("./cabinet-preview.js"))
 ]);
-import { arrangementAvailable, isIndependentTapModel, readArrangement,
-  writeArrangement, writeLeadTapPair, physicalDriverCount, canShareMountChambers } from "./driver-arrangement-ui.js";
+const { arrangementAvailable, isIndependentTapModel, readArrangement,
+  writeArrangement, writeLeadTapPair, physicalDriverCount, canShareMountChambers } = await import(new URL("./driver-arrangement-ui.js"+new URL(import.meta.url).search,import.meta.url));
 const isTS = (p) => groupFor(p) === "driver" && DRIVER_KEYS.includes(p.key);
 const connectionKeys = new Set(["stub_station","entry_station","front_entry_station","rear_entry_station"]);
 const isConnection = (p) => connectionKeys.has(p.key);
