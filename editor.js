@@ -2,7 +2,7 @@ import { ampPowerEstimate } from "./amp-power.js";
 /** Hornresp geometry editor and draft-only New Record wizard. */
 const { DRIVER_KEYS, renderDriverTable } = await import(new URL("./driver-table.js"+new URL(import.meta.url).search,import.meta.url));
 const diagramModule = (path) => new URL(path+new URL(import.meta.url).search,import.meta.url);
-const { relativeSliderValue, fineSliderValue, sliderPosition, sliderZeroStep, heldEdgeValue } = await import(diagramModule("./relative-slider.js"));
+const { relativeSliderValue, fineSliderValue, sliderPosition, sliderZeroStep, heldEdgeTick } = await import(diagramModule("./relative-slider.js"));
 const [{ renderTopologyDiagram }, { getTopologyDiagram, hasThroatChamber, hasRearChamber }, { renderCabinetPreview }] = await Promise.all([
   import(diagramModule("./topology-diagram.js")),import(diagramModule("./topology-diagram-data.js")),
   import(diagramModule("./cabinet-preview.js"))
@@ -567,14 +567,14 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         if(drag.edge===edge)return;
         stopEdge();
         if(!edge)return;
-        const gesture=drag,start=f(exact),started=performance.now();
+        const gesture=drag,started=performance.now();
         gesture.edge=edge;
         edgeTimer=setInterval(()=>{
           if(drag!==gesture||gesture.mode!=="normal"){stopEdge();return;}
           if(!slider.isConnected||document.hidden){cancelGesture();return;}
           const elapsed=performance.now()-started;
           if(elapsed<=250)return;
-          const next=heldEdgeValue(start,edge,elapsed,options);
+          const next=heldEdgeTick(f(exact),edge,options);
           setSliderValue(next);
           // Keep the thumb pinned. Rebase the direct portion at the edge, so
           // reversing or moving inward continues from the held value.
