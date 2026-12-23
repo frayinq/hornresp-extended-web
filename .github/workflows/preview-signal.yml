@@ -1,0 +1,10 @@
+name: Hornresp preview branch changed
+on:
+  push:
+    branches: [fray, aaron]
+permissions: {}
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Request the trusted main-branch Pages publisher."
