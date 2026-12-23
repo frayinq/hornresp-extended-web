@@ -586,7 +586,16 @@ export function createPlots(container,{editAxes}={}) {
     refreshDomain(points[cursor]);
   }
   render(null);
-  return {render,toggle:setVisibility,setAxes};
+  // The context menu/export uses chart data, not interpolated SVG coordinates.
+  function contextFor(id) {
+    const chart=charts.get(id);
+    if(!chart)return null;
+    const traces=chart.traces.filter(t=>!muted.has(id+':'+t.id));
+    return {id,label:chart.label,unit:chart.unit,traces,frequencies:points,charts:result?.charts??null,
+      visibleRange:[start,end],canEditAxes:!chart.axisButton.disabled,
+      hasManualAxis:Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.min) || Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.max)};
+  }
+  return {render,toggle:setVisibility,setAxes,contextFor};
 }
 
 const countN = value => Math.max(0, Number(value) || 0);

@@ -9,7 +9,7 @@ const el=(tag,cls,text)=>{
 };
 const titleFor=tab=>tab.name?.trim() || tab.defaultName?.trim() || (tab.kind==="comparison" ? "Compare" : "Untitled record");
 
-export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,onClose,onMeta}) {
+export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,onClose,onMeta,onCompareMode,onCompareRecord}) {
   const uid="hr-record-view-"+(++nextView);
   let nextTab=0, activeId=null, activeMetaId=null, order=[];
   const records=new Map();
@@ -23,7 +23,13 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
   plus.title="New record";
   plus.setAttribute("aria-label","New record");
   plus.addEventListener("click",()=>onNew());
-  strip.append(list,plus);
+  const compare=el("button","hr-record-compare-mode","Compare");
+  compare.type="button";
+  compare.setAttribute("aria-pressed","false");
+  compare.setAttribute("aria-controls","plots");
+  compare.title="Choose which open records appear in the graphs";
+  compare.addEventListener("click",()=>onCompareMode?.(compare.getAttribute("aria-pressed")!=="true"));
+  strip.append(compare,list,plus);
   tabsHost.replaceChildren(strip);
 
   const info=el("section","hr-record-info");
@@ -101,8 +107,15 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
       records.get(next)?.button.focus();
       if(next!==activeId) onSelect(next);
     });
-    item.append(button,close);
-    return {item,button,caption,marker,close};
+    const checkboxLabel=el("label","hr-record-tab-compare");
+    const checkbox=el("input","hr-record-tab-include");
+    checkbox.type="checkbox";
+    checkboxLabel.hidden=true;
+    checkbox.addEventListener("change",()=>onCompareRecord?.(id,checkbox.checked));
+    checkbox.addEventListener("focus",()=>reveal({item}));
+    checkboxLabel.append(checkbox);
+    item.append(checkboxLabel,button,close);
+    return {item,button,caption,marker,close,checkboxLabel,checkbox};
   }
   function reveal(record) {
     if(!record) return;
@@ -120,11 +133,14 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
       field.setSelectionRange(Math.min(selection[0],next.length),Math.min(selection[1],next.length),selection[2]||"none");
     }
   }
-  function render({tabs=[],activeId:selected=null}={}) {
+  function render({tabs=[],activeId:selected=null,compareEnabled=false,compareIds=[]}={}) {
     const oldId=activeId;
     const focus=document.activeElement;
     const hadTabFocus=list.contains(focus);
     const ids=new Set(tabs.map(tab=>tab.id));
+    const checked=new Set(compareIds);
+    compare.disabled=!tabs.some(tab=>tab.kind!=="comparison");
+    compare.setAttribute("aria-pressed",String(compareEnabled&&!compare.disabled));
     activeId=ids.has(selected)?selected:null;
     order=tabs.map(tab=>tab.id);
     for(const [id,node] of records) if(!ids.has(id)) {
@@ -143,6 +159,10 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
       const selected=tab.id===activeId;
       const label=titleFor(tab);
       const isComparison=tab.kind==="comparison";
+      node.checkboxLabel.hidden=!compareEnabled||isComparison;
+      node.checkbox.checked=checked.has(tab.id);
+      node.checkbox.setAttribute("aria-label","Include "+label+" in comparison");
+      node.checkboxLabel.title="Include "+label+" in comparison";
       if(isComparison && !compareHost) node.button.removeAttribute("aria-controls");
       else node.button.setAttribute("aria-controls",isComparison ? compareHost.id : infoHost.id);
       node.caption.textContent=label;

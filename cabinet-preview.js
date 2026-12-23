@@ -1,0 +1,464 @@
+/** Illustrative cabinets for the chooser. None of these coordinates are solver inputs. */
+const NS="http://www.w3.org/2000/svg";
+const svg=(tag,attrs={},text)=>{
+  const n=document.createElementNS(NS,tag);
+  for(const [key,value] of Object.entries(attrs)) n.setAttribute(key,value);
+  if(text!=null)n.textContent=text;
+  return n;
+};
+const set=(parent,tag,attrs)=>parent.appendChild(svg(tag,attrs));
+const rect=(g,x,y,width,height,className)=>set(g,"rect",{x,y,width,height,class:className});
+const line=(g,x1,y1,x2,y2,className)=>set(g,"line",{x1,y1,x2,y2,class:className});
+const path=(g,d,className)=>set(g,"path",{d,class:className});
+const WALL=8;
+const classes={
+  board:"hr-cabinet-board",line:"hr-cabinet-line",air:"hr-cabinet-air",airway:"hr-cabinet-airway"
+};
+function board(g,x,y,w,h){
+  return set(g,"rect",{x,y,width:w,height:h,class:classes.board,"data-wall-thickness":WALL});
+}
+// Create one silhouette of the structural boards, rather than outlining a
+// rectangle against its neighbor. Duct rails are separate parts, not in this union.
+function joinedStock(g,wood){
+  if(!wood.length)return;
+  const split=i=>[...new Set(wood.flatMap(r=>[r[i],r[i+2]]))].sort((a,b)=>a-b);
+  const xs=split(0),ys=split(1),nx=xs.length-1,ny=ys.length-1;
+  const grid=Array.from({length:ny},(_,y)=>Array.from({length:nx},(_,x)=>
+    wood.some(([l,t,r,b])=>xs[x]>=l&&xs[x+1]<=r&&ys[y]>=t&&ys[y+1]<=b)));
+  const edges=new Map();
+  const at=(x,y)=>y*xs.length+x;
+  const edge=(x,y,u,v,dir)=>{
+    const a=at(x,y),b=at(u,v);
+    if(!edges.has(a))edges.set(a,[]);
+    edges.get(a).push({b,dir});
+  };
+  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)if(grid[y][x]){
+    if(!grid[y-1]?.[x])edge(x,y,x+1,y,0);
+    if(!grid[y][x+1])edge(x+1,y,x+1,y+1,1);
+    if(!grid[y+1]?.[x])edge(x+1,y+1,x,y+1,2);
+    if(!grid[y][x-1])edge(x,y+1,x,y,3);
+  }
+  const xy=k=>[xs[k%xs.length],ys[Math.floor(k/xs.length)]];
+  const loops=[];
+  while(edges.size){
+    const start=edges.keys().next().value;
+    let p=start,dir=edges.get(p)[0].dir;
+    const loop=[];
+    do{
+      loop.push(xy(p));
+      const next=edges.get(p);
+      // Keep wood on the right even if two silhouettes touch at a single corner.
+      const pick=[1,0,3,2].map(turn=>next.find(e=>e.dir===(dir+turn)%4)).find(Boolean);
+      next.splice(next.indexOf(pick),1);if(!next.length)edges.delete(p);
+      p=pick.b;dir=pick.dir;
+    }while(p!==start);
+    const corners=loop.filter(([x,y],i)=>{
+      const [a,b]=loop.at(i-1),[c,d]=loop[(i+1)%loop.length];
+      return !(x===a&&x===c||y===b&&y===d);
+    });
+    loops.push('M'+corners.map(p=>p.join(',')).join(' L')+' Z');
+  }
+  set(g,"path",{d:loops.join(' '),class:classes.board,"fill-rule":"evenodd",
+    "data-component":"joined-direct-stock","data-wall-thickness":WALL});
+}
+function stock(wood,left,top,right,bottom){
+  if(left<right&&top<bottom)wood.push([left,top,right,bottom]);
+}
+function stockSpans(from,to,holes,draw){
+  let start=from;
+  for(const [l,r] of [...holes].sort((a,b)=>a[0]-b[0])){
+    if(l>start)draw(start,Math.min(l,to));
+    start=Math.max(start,r);
+  }
+  if(start<to)draw(start,to);
+}
+function vPartition(wood,x,top,bottom,holes=[]){
+  stockSpans(top,bottom,holes,(a,b)=>stock(wood,x-WALL/2,a,x+WALL/2,b));
+}
+function hPartition(wood,y,left,right,holes=[]){
+  stockSpans(left,right,holes,(a,b)=>stock(wood,a,y-WALL/2,b,y+WALL/2));
+}
+const DEFAULT_BOX=[68,48,464,188];
+function directBox(g,wood,[x,y,w,h]=DEFAULT_BOX,{left=[],right=[],top=[],bottom=[]}={}){
+  rect(g,x+WALL,y+WALL,w-2*WALL,h-2*WALL,classes.airway).setAttribute("style","stroke:none");
+  vPartition(wood,x+WALL/2,y,y+h,left);
+  vPartition(wood,x+w-WALL/2,y,y+h,right);
+  hPartition(wood,y+WALL/2,x,x+w,top);
+  hPartition(wood,y+h-WALL/2,x,x+w,bottom);
+}
+// Defined Roll (#3), authored in face-up coordinates. The basket openings
+// remain transparent. Keeping the exact profile here also preserves its contrast
+// at icon scale, independently of the cabinet's material/theme colors.
+const WOOFER_PROFILE=[
+  ["basket", 'M28 23h9l7 11c14 18 28 34 50 41h51c21-7 37-24 51-42l7-10h9l-8 15c-11 17-30 37-50 44H86c-20-7-39-27-50-44z', "#9aa3ac"],
+  ["mount-flange", 'M15 16h210v7H15z', "#9aa3ac"],
+  ["cone", 'M34 23h172L165 41l-26 11h-38L75 41z', "#5d6771"],
+  ["voice-coil", 'M112 26h16l-2 52h-12z', "#9aa3ac"],
+  ["magnet", 'M63 80h114v34H63z', "#9aa3ac"],
+  ["magnet-inset", 'M63 87h114v21H63z', "#5d6771"]
+];
+const WOOFER_SURROUND='M25 16c2-7 8-10 14-10h162c6 0 12 3 14 10z';
+function driver(g,x,y,r=23,angle=0,{passive=false}={}){
+  // Section profile: the flange sits on the baffle faces at both cut edges.
+  const a=set(g,"g",{transform:`translate(${x} ${y}) rotate(${angle})`,
+    "data-component":passive?"passive-radiator":"driver"});
+  if(passive){
+    for(const sign of [-1,1]){
+      const rim=path(a,`M${-WALL*.55},${sign*r} H${WALL*.52}`,"hr-cabinet-basket");
+      rim.setAttribute("style","stroke-width:2.7;stroke-linecap:round");
+      rim.setAttribute("data-part","mount-flange");
+    }
+    // The compliant surround runs all the way from the top flange to the bottom one.
+    path(a,`M0,${-r} C${-r*.29},${-r*.82} ${r*.03},${-r*.66} ${-r*.06},${-r*.55}
+      V${r*.55} C${r*.03},${r*.66} ${-r*.29},${r*.82} 0,${r}
+      C${r*.20},${r*.84} ${r*.28},${r*.69} ${r*.16},${r*.55} V${-r*.55}
+      C${r*.28},${-r*.69} ${r*.20},${-r*.84} 0,${-r} Z`,"hr-cabinet-cone")
+      .setAttribute("data-part","passive-diaphragm");
+    return;
+  }
+  // The flange is 210 units across, centered at (120, 19.5).
+  // Map its ends to the two existing baffle cut edges (+/-r).
+  const profile=set(a,"g",{transform:`rotate(-90) scale(${r/105}) translate(-120 -19.5)`,
+    "data-profile":"defined-roll"});
+  for(const [part,d,fill] of WOOFER_PROFILE)
+    set(profile,"path",{d,fill,"data-part":part});
+  set(profile,"path",{d:WOOFER_SURROUND,fill:"#5d6771",stroke:"#a0aab4",
+    "stroke-width":1.7,"stroke-linejoin":"round","data-part":"surround"});
+}
+function port(g,x,y,depth,opening=20,angle=0,{outside=false}={}){
+  const a=set(g,"g",{transform:`translate(${x} ${y}) rotate(${angle})`,"data-component":"port"});
+  const passage=rect(a,outside?-WALL:0,-opening/2,depth+(outside?WALL:0),opening,
+    outside?classes.air:classes.airway);
+  passage.setAttribute("style","stroke:none");
+  // Both open ends have the same clear gap; vent walls are identical to the baffles.
+  board(a,0,-opening/2-WALL,depth,WALL);
+  board(a,0,opening/2,depth,WALL);
+}
+const gap=(x,r)=>[x-r,x+r];
+function hornAir(scene,points){scene.air.push(points);}
+function hornPanel(scene,points,shared=false){scene.panels.push({points,shared});}
+const hornDriver=(scene,...args)=>{scene.drivers.push(args);};
+const hornStation=(scene,...args)=>{scene.stations.push(args);};
+function drawJunction(g,x,y,label,tx,ty){
+  const group=set(g,"g",{"data-component":"duct-junction","aria-label":label});
+  const leader=path(group,`M${x},${y} L${tx},${ty+(ty<y?5:-13)}`,classes.line);
+  leader.setAttribute("style","stroke:var(--cabinet-edge);stroke-width:1.2;opacity:.72");
+  set(group,"circle",{cx:x,cy:y,r:3.5,fill:"var(--cabinet-air)",stroke:"var(--cabinet-edge)","stroke-width":1.4});
+  group.append(svg("text",{x:tx,y:ty,"text-anchor":"middle","font-size":13,"font-weight":600,fill:"var(--ink)"},label));
+}
+function drawHorn(g,draw){
+  const scene={air:[],panels:[],drivers:[],stations:[]};
+  draw(scene);
+  const coords=points=>points.map(p=>p.map(n=>Number(n.toFixed(3))).join(",")).join(" ");
+  const profile=set(g,"g",{"data-component":"joined-cabinet"});
+  scene.air.forEach(points=>set(profile,"polygon",{points:coords(points),class:classes.airway,style:"stroke:none"}));
+  // Two passes join the ends and corners cleanly. Each inner divider exists once,
+  // as a single centerline with the same stock thickness as the rest of the cabinet.
+  for(const edge of [true,false]){
+    for(const {points,shared} of scene.panels) {
+      const attrs={points:coords(points),fill:"none",
+        stroke:edge?"var(--cabinet-edge)":"var(--cabinet-board)",
+        "stroke-width":WALL+(edge?1.8:0),"stroke-linejoin":"miter","stroke-linecap":"square"};
+      if(!edge){attrs["data-wall-thickness"]=WALL;if(shared)attrs["data-component"]="shared-partition";}
+      set(profile,"polyline",attrs);
+    }
+  }
+  for(const args of scene.drivers)driver(g,...args);
+  for(const args of scene.stations)drawJunction(g,...args);
+}
+// One straight shared board provides a steady flare in both directions of
+// travel around the square return. The loaded layouts drive the opposite run.
+const fold={left:90,right:540,top:56,bottom:224,tip:456};
+const foldSlope=35/(fold.tip-fold.left);
+const foldTop=[[fold.left,fold.top],[fold.right,fold.top],[fold.right,fold.bottom],[fold.left,fold.bottom]];
+function foldDividerY(x,fromBottom=false){
+  const y=100+(x-fold.left)*foldSlope;
+  return fromBottom?fold.top+fold.bottom-y:y;
+}
+function foldAir(g){hornAir(g,foldTop);}
+function foldWalls(g){hornPanel(g,foldTop);}
+function foldDivider(g,{mount,fromBottom=false}={}){
+  const at=x=>[x,foldDividerY(x,fromBottom)];
+  const start=at(fold.left),end=at(fold.tip);
+  if(!mount)hornPanel(g,[start,end],true);
+  else{
+    const [x,r]=mount;
+    const span=r/Math.hypot(1,foldSlope);
+    hornPanel(g,[start,at(x-span)],true);
+    hornPanel(g,[at(x+span),end],true);
+  }
+}
+function loaded(g,rear){
+  foldAir(g);foldWalls(g);foldDivider(g,{fromBottom:true});
+  const r=18,y=202;
+  const {left,bottom}=fold;
+  const deck=x=>foldDividerY(x,true);
+  if(rear){
+    hornPanel(g,[[left,deck(left)],[left,y-r]]);
+    hornPanel(g,[[left,y+r],[left,bottom]]);
+    hornDriver(g,left,y,r);
+  }else{
+    const partition=184;
+    hornPanel(g,[[left,deck(left)],[left,bottom]]);
+    hornPanel(g,[[partition,deck(partition)],[partition,y-r]],true);
+    hornPanel(g,[[partition,y+r],[partition,bottom]],true);
+    hornDriver(g,partition,y,r,180);
+  }
+}
+function tapped(g,closeTap){
+  foldAir(g);foldWalls(g);hornPanel(g,[[fold.left,fold.top],[fold.left,foldDividerY(fold.left)]]);
+  const x=closeTap?231:323, r=17;
+  foldDivider(g,{mount:[x,r]});
+  hornDriver(g,x,foldDividerY(x),r,90+Math.atan(foldSlope)*180/Math.PI);
+}
+function offset(g,n){
+  foldAir(g);
+  const {left:start,top}=fold;
+  const x=[177,281,386][n], r=17, left=x-33,right=x+34;
+  hornAir(g,[[left,22],[right,22],[right,top],[left,top]]);
+  hornPanel(g,[[start,top],[x-r,top]],true);
+  hornPanel(g,[[x+r,top],...foldTop.slice(1)],true);
+  hornPanel(g,[[left,top],[left,22],[right,22],[right,top]]);
+  hornPanel(g,[[start,top],[start,foldDividerY(start)]]);
+  foldDivider(g);
+  hornDriver(g,x,top,r,270);
+}
+function stubbed(g,n){
+  const throat=135,mouth=532,center=110,driveRadius=21;
+  const half=x=>driveRadius+(x-throat)*(37/(mouth-throat));
+  const lower=x=>center+half(x),upper=x=>center-half(x);
+  const station=[163,272,390,mouth][n], atMouth=n===3;
+  const left=atMouth?mouth-30:station-15, right=atMouth?mouth:station+15;
+  const cap=lower(station)+62, ly=lower(left), ry=lower(right);
+  const throatTop=[throat,upper(throat)], throatBottom=[throat,lower(throat)];
+  const mouthTop=[mouth,upper(mouth)], mouthBottom=[mouth,lower(mouth)];
+  const backTop=[79,77],backBottom=[79,143];
+  hornAir(g,[backTop,throatTop,mouthTop,mouthBottom,throatBottom,backBottom]);
+  hornAir(g,[[left,ly],[right,ry],[right,cap],[left,cap]]);
+  hornPanel(g,[throatTop,mouthTop]);
+  hornPanel(g,[throatBottom,[left,ly]],true);
+  if(!atMouth)hornPanel(g,[[right,ry],mouthBottom],true);
+  // No board across the entrance. SH4's exterior stub rail ends on the
+  // same plane as the open main mouth, rather than implying a fifth station.
+  hornPanel(g,[[left,ly],[left,cap],[right,cap],[right,ry]]);
+  hornPanel(g,[throatTop,backTop,backBottom,throatBottom]);
+  hornDriver(g,throat,center,driveRadius,180);
+  hornStation(g,station,atMouth?center:lower(station),
+    atMouth?"S4 · stub / mouth":`S${n+1} · closed stub`,atMouth?477:station,262);
+}
+function compound(scene,n){
+  // Back-to-back passages on opposite faces of one common baffle. Each
+  // closed leg is part of its horn's air volume, not a second wall at the tee.
+  const y=140, drive=[298,300,290,304][n], r=22;
+  const frontStart=n===0?drive-31:n===1?207:n===2?184:172;
+  const rearEnd=n===3?423:drive+32;
+  const left=65, right=535;
+  // Each main path has a single, straight taper. The offset closed legs
+  // remain distinct from the widening run they tee into.
+  const rearMouth=[left,n>=2?62:64],rearThroat=[drive,n===3?105:n===2?107:110];
+  const rearOutline=[rearMouth,rearThroat,[rearEnd,rearThroat[1]]];
+  const frontThroat=[drive,n===0?169:n===3?180:175],frontMouth=[right,n===0||n===1?223:229];
+  const frontOutline=[[frontStart,frontThroat[1]],frontThroat,frontMouth];
+  hornAir(scene,[[left,y],...rearOutline,[rearEnd,y]]);
+  hornAir(scene,[[frontStart,y],...frontOutline,[right,y]]);
+  hornPanel(scene,[...rearOutline,[rearEnd,y]]);
+  hornPanel(scene,[[frontStart,y],...frontOutline]);
+  // A single physical rail over the whole layout, split only at the driver
+  // aperture and at the two transitions between exterior and shared board.
+  hornPanel(scene,[[left,y],[frontStart,y]]);
+  hornPanel(scene,[[frontStart,y],[drive-r,y]],true);
+  hornPanel(scene,[[drive+r,y],[rearEnd,y]],true);
+  hornPanel(scene,[[rearEnd,y],[right,y]]);
+  hornDriver(scene,drive,y,r,270);
+  if(n>0)hornStation(scene,drive,y+18,"S2 · front entry",drive-66,249);
+  if(n===3)hornStation(scene,drive,y-16,"S4/S5 · rear entry",drive+72,42);
+}
+function paraflex(scene,n){
+  // The main and return are cut against the SAME roof/floor. Apertures in
+  // that board are either occupied by the driver or open at the return.
+  const left=78,right=532,y=139,r=19;
+  const reversed=n===2||n===4;
+  const drive=reversed?373:220, merge=reversed?217:379;
+  const mountY=n===3?111:n===4?165:y;
+  const mergeGap=18;
+  const loopMin=reversed?merge-mergeGap:106;
+  const loopMax=reversed?494:merge+mergeGap;
+  const neck=n>2?[
+    [drive-42,y],[drive-30,mountY],[drive+30,mountY],[drive+42,y]
+  ]:[];
+  // Split the center profile at both real openings. One continuous panel
+  // borders the neighboring passages; no unused slot follows the divider.
+  const partial=[...neck,[left,y],[right,y],[loopMin,y],[loopMax,y]].sort((a,b)=>a[0]-b[0]);
+  const roofAt=x=>{
+    const rightIndex=partial.findIndex(p=>p[0]>=x);
+    if(rightIndex<=0)return partial[0][1];
+    const [a,b]=partial.slice(rightIndex-1,rightIndex+1);
+    return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
+  };
+  const stops=[...new Set([...partial.map(p=>p[0]),drive-r,drive+r,merge-mergeGap,merge+mergeGap])].sort((a,b)=>a-b);
+  const roof=stops.map(x=>[x,roofAt(x)]);
+  // Linear widening on the main and return runs; the local H7 neck
+  // deliberately remains a separate feature in PH3 and PH4.
+  const base=[[left,175],[right,228]];
+  const loopTop=reversed?[[loopMin,61],[loopMax,101]]:[[loopMin,101],[loopMax,61]];
+  hornAir(scene,[...roof,...base.slice().reverse()]);
+  const loopFloor=roof.filter(([x])=>x>=loopMin&&x<=loopMax);
+  hornAir(scene,[...loopTop,...loopFloor.slice().reverse()]);
+  hornPanel(scene,[[left,y],...base]);
+  hornPanel(scene,[[loopMin,y],...loopTop,[loopMax,y]]);
+  for(let i=1;i<roof.length;i++){
+    const [a,b]=[roof[i-1],roof[i]], middle=(a[0]+b[0])/2;
+    if(Math.abs(middle-drive)<r||Math.abs(middle-merge)<mergeGap)continue;
+    hornPanel(scene,[a,b],middle>loopMin&&middle<loopMax);
+  }
+  hornDriver(scene,drive,mountY,r,90);
+  const station=reversed?"S2":"S4";
+  hornStation(scene,merge,y,n<3?`${station}/S9 · loop return`:`${station} · H6 return`,
+    merge,251);
+}
+function ordinary(g,id){
+  const wood=[];
+  const right=id==="bass-reflex"?[gap(180,12)]:id==="passive-radiator"?[gap(147,35)]:[];
+  directBox(g,wood,[116,51,367,184],{left:[gap(143,32)],right});
+  joinedStock(g,wood);
+  driver(g,120,143,32);
+  if(id==="bass-reflex")port(g,483,180,57,24,180,{outside:true});
+  if(id==="passive-radiator"){
+    driver(g,479,147,35,180,{passive:true});
+    for(const [label,x,y,lead] of [
+      ["Powered driver",106,27,"M106,34 V125 L116,143"],
+      ["Passive radiator",494,27,"M494,34 V125 L484,147"]
+    ]){
+      const mark=path(g,lead,classes.line);
+      mark.setAttribute("style","stroke:var(--cabinet-edge);stroke-width:1.4;opacity:.7");
+      g.append(svg("text",{x,y,"text-anchor":"middle","font-size":14,"font-weight":600,fill:"var(--ink)"},label));
+    }
+  }
+}
+function direct(g,id){
+  const wood=[],y=139,r=35;
+  const left=145, top=62, bottom=216, hFrame=id==="h_frame", uFrame=id==="u_frame";
+  const right=hFrame?423:302;
+  const x=hFrame?(left+right)/2:298;
+  if(hFrame||uFrame){
+    rect(g,left,top+WALL,right-left,bottom-top-2*WALL,classes.air);
+    hPartition(wood,top+WALL/2,left,right);
+    hPartition(wood,bottom-WALL/2,left,right);
+    vPartition(wood,x,top,bottom,[gap(y,r)]);
+    joinedStock(g,wood);
+    line(g,left,top+WALL,left,bottom-WALL,"hr-cabinet-open-edge");
+    if(hFrame)line(g,right,top+WALL,right,bottom-WALL,"hr-cabinet-open-edge");
+  }else if(id!=="unbaffled"){
+    const t=id==="infinite_baffle"?34:59,b=id==="infinite_baffle"?245:219;
+    vPartition(wood,x,t,b,[gap(y,r)]);
+    joinedStock(g,wood);
+    if(id==="infinite_baffle"){
+      line(g,x-18,t+7,x+18,t-4,classes.line);
+      line(g,x-18,b+4,x+18,b-7,classes.line);
+    }
+  }
+  driver(g,x,y,r);
+}
+function basicBand(g,id){
+  const wood=[], mid=296, drive=139, p2=192;
+  directBox(g,wood,[93,48,412,188],{left:id==="bp6p"?[gap(179,12)]:[],right:[gap(171,12)]});
+  vPartition(wood,mid,48+WALL,236-WALL,[gap(drive,27),...(id==="bp6s"?[gap(p2,11)]:[])]);
+  joinedStock(g,wood);
+  driver(g,mid,drive,27,180);
+  port(g,505,171,64,24,180,{outside:true});
+  if(id==="bp6p")port(g,93,179,60,24,0,{outside:true});
+  if(id==="bp6s")port(g,mid-38,p2,79,22);
+}
+function stackedBand(g,id){
+  const wood=[],upper=96, lower=185, mid=140, left=68+WALL, div=360, right=532-WALL, mount=222;
+  const is8=id==="bp8s"||id==="bp8p", second=id==="bp8p", series=id==="bp8s";
+  directBox(g,wood,DEFAULT_BOX,{right:[gap(is8?mid:upper,12),...(id==="bpc"?[gap(lower,11)]:[])]});
+  vPartition(wood,div,48+WALL,is8?236-WALL:mid,[gap(upper,10),...(second?[gap(lower,10)]:[])]);
+  hPartition(wood,mid,left,is8?div:right,[gap(mount,28),...(series?[gap(304,10)]:[])]);
+  joinedStock(g,wood);
+  driver(g,mount,mid,28,90);
+  port(g,div-34,upper,70,20);
+  if(series)port(g,304,mid-24,48,20,90);
+  if(second)port(g,div-34,lower,70,20);
+  port(g,532,is8?mid:upper,54,24,180,{outside:true});
+  if(id==="bpc")port(g,532,lower,54,22,180,{outside:true});
+}
+function bandA(g){
+  const wood=[];
+  directBox(g,wood,DEFAULT_BOX,{right:[gap(94,10.5),gap(189,12)]});
+  hPartition(wood,143,68+WALL,532-WALL,[gap(209,28),gap(357,12.5)]);
+  joinedStock(g,wood);
+  driver(g,209,143,28,90);
+  port(g,357,105,76,25,90);port(g,532,94,66,21,180,{outside:true});port(g,532,189,66,24,180,{outside:true});
+}
+function dualReflex(g,id){
+  const wood=[], isAbc=id==="abc", mid=isAbc?331:307;
+  directBox(g,wood,DEFAULT_BOX,{left:[gap(127,30)],right:[gap(178,12.5)],bottom:isAbc?[gap(204,11)]:[]});
+  vPartition(wood,mid,48+WALL,236-WALL,[gap(178,11)]);
+  joinedStock(g,wood);
+  driver(g,72,127,30);
+  port(g,mid-39,178,78,22);port(g,532,178,61,25,180,{outside:true});
+  if(isAbc)port(g,204,236,54,22,-90,{outside:true});
+}
+const layouts={
+  "front-loaded":[g=>loaded(g,false),"Folded horn in front of the driver; the rear face sits in a closed chamber."],
+  "rear-loaded":[g=>loaded(g,true),"The exposed driver radiates directly; its rear face feeds a folded horn."],
+  th:[g=>tapped(g,false),"A single driver bridges two points of the same folded horn."],
+  th1:[g=>tapped(g,true),"The second tap sits closer to the first along the folded horn."],
+  sealed:[g=>ordinary(g,"sealed"),"One airtight volume behind the driver, with no port or passive diaphragm."],
+  "bass-reflex":[g=>ordinary(g,"bass-reflex"),"A duct vents the cavity behind the driver."],
+  "passive-radiator":[g=>ordinary(g,"passive-radiator"),"An unpowered diaphragm sits on the opposite cabinet wall."],
+  unbaffled:[g=>direct(g,"unbaffled"),"Both faces of the exposed driver radiate without a cabinet."],
+  flat_baffle:[g=>direct(g,"flat_baffle"),"The driver is mounted in a finite plate, open at both sides."],
+  infinite_baffle:[g=>direct(g,"infinite_baffle"),"An extended divider isolates the rear radiation; no box is implied."],
+  h_frame:[g=>direct(g,"h_frame"),"The driver is mounted between two open ducts."],
+  u_frame:[g=>direct(g,"u_frame"),"A rear duct surrounds the driver; the front is open."],
+  bp4:[g=>basicBand(g,"bp4"),"The driver separates a sealed chamber from a chamber with one outside vent."],
+  bp6s:[g=>basicBand(g,"bp6s"),"An internal duct couples two chambers; only one chamber vents outside."],
+  bp6p:[g=>basicBand(g,"bp6p"),"The two chambers have separate outside vents."],
+  bp8s:[g=>stackedBand(g,"bp8s"),"Two tuning ducts feed successive chambers before the single outside vent."],
+  bp8p:[g=>stackedBand(g,"bp8p"),"Separate upper and lower chambers feed the same outlet chamber."],
+  bpa:[bandA,"An internal duct joins two chambers that also have separate outside vents."],
+  bpb:[g=>stackedBand(g,"bpb"),"The upper chambers vent in series, while the lower chamber stays sealed."],
+  bpc:[g=>stackedBand(g,"bpc"),"The upper chambers vent in series, with a separate outside vent below."],
+  dbr:[g=>dualReflex(g,"dbr"),"The front driver radiates directly; the chambers behind it vent in series."],
+  abc:[g=>dualReflex(g,"abc"),"The two rear chambers are internally coupled and each has an outside vent."]
+};
+["od","od1","od2"].forEach((id,i)=>layouts[id]=[g=>offset(g,i),
+  `The driver feeds internal station S${i+2}, with a closed horn leg upstream.`]);
+for(let i=0;i<4;i++){
+  layouts["sh"+(i+1)]=[g=>stubbed(g,i),`A closed side duct meets the main horn at S${i+1}.`];
+  layouts[i===0?"ch":"ch"+i]=[g=>compound(g,i),[
+    "Two independent horns load opposite faces of a single driver.",
+    "The front path has an offset driver entry and a closed leg.",
+    "The offset front horn and separate rear horn radiate from opposite outlets.",
+    "Both horn entries are offset; there is a closed leg on each side."
+  ][i]];
+  layouts["ph"+(i+1)]=[g=>paraflex(g,i+1),[
+    "The driver couples to the closed-side tap; the return turns toward the mouth.",
+    "The driver couples to the mouth-side tap; the return turns toward the closed end.",
+    "The narrow driver-side neck leads into the main horn below the driver.",
+    "The narrow neck is above the driver; the separate return joins the main horn."
+  ][i]];
+}
+export const cabinetPreviewIds=Object.freeze(Object.keys(layouts));
+export function renderCabinetPreview(template){
+  const id=template?.id, data=Object.hasOwn(layouts,id)?layouts[id]:null;
+  if(!data)return null;
+  const [draw,description]=data;
+  const figure=document.createElement("figure");
+  figure.className="hr-cabinet-preview";
+  figure.dataset.enclosure=template.id;
+  const title=(template.label||template.id)+" · illustrative cabinet cutaway";
+  const cut=svg("svg",{viewBox:"0 0 600 280",class:"hr-cabinet-svg",role:"img","aria-label":title});
+  cut.append(svg("title",{},title),svg("desc",{},description+" Not to scale."));
+  if(/^(?:th1?|front-loaded|rear-loaded|od[12]?|sh[1-4]|ch[1-3]?|ph[1-4])$/.test(template.id))
+    drawHorn(cut,draw);
+  else draw(cut);
+  const caption=document.createElement("figcaption");
+  const note=document.createElement("strong");
+  note.textContent="Example layout · not to scale";
+  caption.append(note,document.createTextNode(description));
+  figure.append(cut,caption);
+  return figure;
+}
