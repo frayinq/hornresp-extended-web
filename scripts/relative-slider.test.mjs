@@ -69,3 +69,27 @@ test('thumb rests at a real bound and moves immediately inward on next drag',()=
   assert.deepEqual(sliderGesturePosition(1,.5),{visual:1,relative:0});
   assert.deepEqual(sliderGesturePosition(0,.5),{visual:.5,relative:.5});
 });
+
+test('nearby physical bounds occupy the full half-track rather than clamping early',()=>{
+  const min=0,max=2000/28.316846592,base=41.6,options={min,max,imperial:true};
+  let previous=base;
+  for(let i=1;i<100;i++){
+    const v=value(base,i/100,options);
+    assert.ok(v>=previous && v<max, 'no premature upper limit at '+i+'%');
+    previous=v;
+  }
+  assert.equal(value(base,1,options),max);
+  assert.ok(Math.abs(value(base,.5,options)-Math.sqrt(base*max))<.1);
+  previous=10;
+  for(let i=1;i<100;i++){
+    const v=value(10,-i/100,{min:7,max:100});
+    assert.ok(v<=previous && v>7,'no premature lower limit at '+i+'%');
+    previous=v;
+  }
+  assert.equal(value(10,-1,{min:7,max:100}),7);
+  assert.equal(value(0,.5,{min:0,max:3,zeroStep:50,imperial:true}),1.5);
+  assert.ok(value(3,.99,{integer:true,min:0,max:5})<5);
+  assert.equal(value(3,1,{integer:true,min:0,max:5}),5);
+  assert.ok(value(5,-.99,{integer:true,min:3,max:10})>3);
+  assert.equal(value(5,-1,{integer:true,min:3,max:10}),3);
+});
