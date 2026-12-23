@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {relativeSliderValue as value,fineSliderValue as fine,sliderPosition,sliderZeroStep,heldEdgeValue} from '../relative-slider.js';
+import {relativeSliderValue as value,fineSliderValue as fine,sliderPosition,sliderZeroStep,heldEdgeTick,heldEdgeIncrement} from '../relative-slider.js';
 test('spring-centred slider endpoints divide by three or triple the gesture baseline without rounding the endpoints',()=>{
   for(const start of [200,331,.125,7,-3,1234.56]){
     assert.equal(value(start,-1),Number((start/3).toPrecision(14)));
@@ -45,14 +45,16 @@ test('a zero geometry slider starts at 50 cm, 100 cm² or 50 L even in imperial 
   assert.equal(sliderZeroStep("",1,.01),.01);
 });
 
-test('hold either edge to continue scaling without another grab',()=>{
-  assert.equal(heldEdgeValue(240,1,240),240);
-  assert.equal(heldEdgeValue(240,1,1750),720);
-  assert.equal(heldEdgeValue(240,1,3250),2160);
-  assert.equal(heldEdgeValue(240,-1,1750),80);
-  assert.equal(heldEdgeValue(240,-1,3250),26.6666666667);
-  assert.equal(heldEdgeValue(240,1,3250,{max:500}),500);
-  assert.equal(heldEdgeValue(240,-1,3250,{min:50}),50);
-  assert.equal(heldEdgeValue(0,-1,3250,{min:0}),0);
-  assert.equal(heldEdgeValue(2,1,1750,{integer:true}),6);
+test('edge holds add consistent deltas without snapping fractional values',()=>{
+  let v=247.43;assert.equal(heldEdgeIncrement(v),10);
+  v=heldEdgeTick(v,1);assert.equal(v,257.43);
+  v=heldEdgeTick(v,1);assert.equal(v,267.43);
+  assert.equal(heldEdgeTick(v,-1),257.43);
+  assert.equal(heldEdgeIncrement(410),20);
+  assert.equal(heldEdgeIncrement(.247),.01);
+  assert.equal(heldEdgeTick(.247,-1),.237);
+  assert.equal(heldEdgeTick(247.43,1,{max:250}),250);
+  assert.equal(heldEdgeTick(10,-1,{min:9.8}),9.8);
+  assert.equal(heldEdgeTick(0,-1,{min:0}),0);
+  assert.equal(heldEdgeTick(2,1,{integer:true}),3);
 });
