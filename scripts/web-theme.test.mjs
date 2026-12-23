@@ -30,3 +30,12 @@ test('default restores original dark surfaces; light presets leave surfaces alon
     assert.equal(Object.hasOwn(accentPresetValues('light',id),'pane'),false);
   }
 });
+
+test('dark Default keeps gray surfaces and controls instead of a warm cast',()=>{
+  const colors=accentPresetValues('dark','default');
+  for(const key of ['page','pane','top-bar','accent','focus','link','plot-button-on','plot-button-ink','menu-hover']){
+    const [r,g,b]=colors[key].slice(1).match(/../g);
+    assert.equal(r,g,key);
+    assert.equal(g,b,key);
+  }
+});
