@@ -435,6 +435,7 @@ export function createPlots(container,{editAxes}={}) {
       const auto=id==='power'&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
         id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:targetTicks<5?[-180,0,180]:[-180,-90,0,90,180]} :
         yAxis(traces,targetTicks,start,end);
+      const xmax=id==="excursion"&&unit==="mm"&&isNum(result?.xmaxMm)&&result.xmaxMm>0?result.xmaxMm:null;
       const axis=applyManualAxis(auto,axisConfig.vertical[id]?.[unit],targetTicks);
       const l = Math.max(34,Math.min(78,Math.max(...axis.ticks.map(n=>pretty(n).length))*6 + 12));
       const r = 12, t = 11, b = 23;
@@ -490,7 +491,23 @@ export function createPlots(container,{editAxes}={}) {
       const clipped=svg('g',{'clip-path':`url(#${chart.clipId})`});
       draw.append(defs,clipped);
       if (unit) draw.append(svg('text',{x:3,y:h-6,class:'hr-chart-label hr-axis-unit'},unit==='deg'?'°':unit));
+      if(xmax!==null&&xmax>=axis.low&&xmax<=axis.high){
+        const yy=y(xmax),line=svg("line",{x1:l,x2:l+innerW,y1:yy,y2:yy,class:"hr-chart-xmax", "pointer-events":"none"});
+        line.append(svg("title",{},`Xmax: ${pretty(xmax)} mm peak, per cone`));
+        clipped.append(line);
+        clipped.append(svg("text",{x:l+innerW-5,y:yy>t+15?yy-4:yy+13,"text-anchor":"end",class:"hr-chart-xmax-label","pointer-events":"none"},`Xmax ${pretty(xmax)} mm`));
+      }
 
+      const limitBand=result?.driveLimit;
+      if(limitBand&&Number.isFinite(limitBand.min)&&Number.isFinite(limitBand.max)){
+        const a=Math.max(lo,limitBand.min),b=Math.min(hi,limitBand.max);
+        if(b>a){
+          const band=svg("rect",{x:chart.xScale(a),y:t,width:chart.xScale(b)-chart.xScale(a),height:innerH,
+            class:"hr-drive-limit-band","pointer-events":"none"});
+          band.append(svg("title",{},`User-selected Xmax band: ${pretty(limitBand.min)}–${pretty(limitBand.max)} Hz`));
+          clipped.append(band);
+        }
+      }
       chart.marks = [];
       for (const {trace,valueNode,color,dash,traceColor} of visible) {
         const path = [];

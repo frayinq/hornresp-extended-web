@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cabinetPreviewIds, renderCabinetPreview } from "../cabinet-preview.js";
-import { topologyDiagrams } from "../topology-diagram-data.js";
+import { getTopologyDiagram, hasRearChamber, topologyDiagrams } from "../topology-diagram-data.js";
+import { renderTopologyDiagram } from "../topology-diagram.js";
 
 class Element {
   constructor(tag){this.tag=tag;this.attrs={};this.dataset={};this.children=[];}
@@ -113,6 +114,53 @@ test("each existing topology has a distinct finite cabinet cutaway",()=>{
     assert.equal(renderCabinetPreview({id:"unsupported"}),null);
     assert.equal(renderCabinetPreview({id:"__proto__"}),null);
   }finally{
+    if(before===undefined)delete globalThis.document;
+    else globalThis.document=before;
+  }
+});
+
+test("offset and stubbed cabinet and topology previews agree on the optional rear chamber",()=>{
+  const before=globalThis.document;
+  globalThis.document=documentStub;
+  try{
+    for(const id of ["od","od1","od2","sh1","sh2","sh3","sh4"]){
+      const keyValues={rear_kind:"lined",Vrc:10,Lrc:15};
+      const template={id,params:Object.entries(keyValues).map(([key,value])=>({key,value}))};
+      const enabled={values:keyValues};
+      const disabled={values:{...keyValues,rear_kind:"none"}};
+      const zero={values:{...keyValues,Vrc:0,Lrc:0}};
+      assert.equal(hasRearChamber(template),true,id);
+      assert.equal(hasRearChamber(template,disabled),false,id);
+      assert.equal(hasRearChamber(template,zero),false,id);
+      const on=getTopologyDiagram(template,enabled),off=getTopologyDiagram(template,disabled);
+      assert.equal(on.nodes.filter(n=>n.id==="rear"&&n.kind==="chamber").length,1,id);
+      assert.ok(on.edges.some(e=>e.from==="d"&&e.to==="rear"),id);
+      assert.ok(!off.nodes.some(n=>n.id==="rear"),id);
+      assert.deepEqual(off.edges,topologyDiagrams[id].edges,id+" retains the original horn connections");
+      assert.equal(on.edges.length,off.edges.length+1,id);
+      assert.ok(on.nodes.some(n=>n.kind==="closed"),id+" retains its closed horn branch");
+      assert.equal(getTopologyDiagram(template,enabled),on,id+" stable render cache");
+      assert.equal(getTopologyDiagram(template,zero),off,id+" zero dimensions disable the chamber");
+      for(const diagram of [on,off]){
+        const rendered=elements(renderTopologyDiagram(diagram));
+        const root=rendered.find(n=>n.tag==="svg");
+        const [, , width,height]=root.attrs.viewBox.split(" ").map(Number);
+        for(const node of rendered.filter(n=>n.attrs["data-label-box"])){
+          const [l,t,r,b]=node.attrs["data-label-box"].split(" ").map(Number);
+          assert.ok(l>=0&&t>=0&&r<=width&&b<=height,id+" topology labels stay inside the figure");
+        }
+        assert.equal(rendered.filter(n=>n.attrs["data-node"]==="rear").length,diagram===on?1:0,id);
+      }
+      const cabinetOn=elements(renderCabinetPreview(template,enabled));
+      const cabinetOff=elements(renderCabinetPreview(template,disabled));
+      assert.equal(cabinetOn.filter(n=>n.tag==="polygon").length,cabinetOff.filter(n=>n.tag==="polygon").length+1,id+" draws one extra chamber");
+      assert.equal(cabinetOn.filter(n=>n.tag==="polyline").length,cabinetOff.filter(n=>n.tag==="polyline").length+2,id+" only adds the chamber walls");
+      assert.equal(cabinetOn.find(n=>n.attrs["data-component"]==="driver").attrs.transform,
+        cabinetOff.find(n=>n.attrs["data-component"]==="driver").attrs.transform,id+" preserves the driver position");
+      assert.match(cabinetOn.find(n=>n.tag==="desc").textContent,/Rear chamber enabled/);
+      assert.match(cabinetOff.find(n=>n.tag==="desc").textContent,/Rear chamber disabled/);
+    }
+  } finally {
     if(before===undefined)delete globalThis.document;
     else globalThis.document=before;
   }

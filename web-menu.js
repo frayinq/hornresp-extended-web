@@ -34,7 +34,8 @@ const MENU = [
     {label:"Graph Axes…",action:"graph-axes"}
   ]],
   ["Signal",[
-    {label:"EQ and delay…",action:"signal",when:"hasEditableRecord"}
+    {label:"Filters, EQ and delay…",action:"signal",when:"hasEditableRecord"},
+    {label:"Set drive level to Xmax…",action:"xmax-drive",when:"hasEditableRecord"}
   ]],
   ["Help",[
     {label:"Credits",action:"about"},

@@ -1,0 +1,46 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {relativeSliderValue as value,fineSliderValue as fine,sliderPosition,sliderZeroStep} from '../relative-slider.js';
+test('spring-centred slider endpoints divide by three or triple the gesture baseline without rounding the endpoints',()=>{
+  for(const start of [200,331,.125,7,-3,1234.56]){
+    assert.equal(value(start,-1),Number((start/3).toPrecision(14)));
+    assert.equal(value(start,1),Number((start*3).toPrecision(14)));
+    assert.equal(value(start,0),start);
+  }
+  assert.equal(value(value(200,1),1),1800);
+  assert.ok(Math.abs(value(value(200,-1),1)-200)<1e-10);
+  assert.equal(value(200,.5),346);
+  assert.equal(value(200,-.5),115);
+});
+test('physical bounds, integer and zero cases are handled without invalid values',()=>{
+  assert.equal(value(150,1,{max:170}),170);
+  assert.equal(value(10,-1,{min:7}),7);
+  assert.equal(value(3,-1,{integer:true}),1);
+  assert.equal(value(0,1,{min:0,zeroStep:.1}),.1);
+  assert.equal(value(0,-1,{min:0,zeroStep:.1}),0);
+  assert.equal(value(0,-1,{min:-10,zeroStep:1}),-1);
+  assert.ok(Math.abs(value(.005,-1)-.005/3)<1e-14);
+  assert.equal(value(10,.5,{imperial:true}),17.3);
+});
+test('live fine adjustment and pointer mapping preserve precision and clamp the ends',()=>{
+  assert.equal(fine(200,1),200.1);
+  assert.equal(fine(200,1,{fineStep:.01}),200.01);
+  assert.equal(fine(.1,-2,{min:0}),0);
+  assert.equal(sliderPosition(100,100,100),-1);
+  assert.equal(sliderPosition(150,100,100),0);
+  assert.equal(sliderPosition(200,100,100),1);
+  assert.equal(sliderPosition(400,100,100),1);
+});
+
+test('a zero geometry slider starts at 50 cm, 100 cm² or 50 L even in imperial display',()=>{
+  for(const [unit,factor,expected] of [["cm",1,50],["cm2",1,100],["L",1,50],["cm3",.001,50],["cm",1/2.54,50/2.54],["cm2",1/2.54**2,100/2.54**2],["L",1/28.316846592,50/28.316846592]]){
+    const step=sliderZeroStep(unit,factor,.1);
+    assert.ok(Math.abs(step-expected)<1e-12);
+    const initial=value(0,1,{min:0,zeroStep:step});
+    assert.ok(Math.abs(initial-expected)<1e-12);
+    assert.equal(value(0,-1,{min:0,zeroStep:step}),0);
+    assert.ok(Math.abs(value(initial,1)-3*expected)<1e-10);
+  }
+  assert.equal(value(0,1,{min:0,max:3,zeroStep:sliderZeroStep("cm")}),3);
+  assert.equal(sliderZeroStep("",1,.01),.01);
+});

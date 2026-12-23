@@ -1,3 +1,4 @@
+const {cleanHighpass,renderHighpassControls}=await import(new URL("./highpass.js"+new URL(import.meta.url).search,import.meta.url));
 const blank=()=>({delayMs:0,filters:[]});
 const bounds={hz:[1,40000],db:[-24,24],q:[.05,50],delayMs:[0,10000]};
 const maxBands=64;
@@ -12,12 +13,13 @@ function channel(c){
   if(!plain(c))throw new Error('Invalid Signal channel.');
   const delayMs=value('delayMs',c.delayMs??0), list=c.filters??[];
   if(!Array.isArray(list)||list.length>maxBands)throw new Error('Use up to 64 EQ bands per channel.');
-  return {delayMs,filters:list.map(b=>{
+  const highpass=cleanHighpass(c.highpass);
+  return {delayMs,...(highpass?{highpass}:{}),filters:list.map(b=>{
     if(!plain(b)||(own(b,'enabled')&&typeof b.enabled!=='boolean'))throw new Error('Invalid EQ band.');
     return {hz:value('hz',b.hz),db:value('db',b.db),q:value('q',b.q),enabled:b.enabled!==false};
   })};
 }
-const empty=c=>c.delayMs===0&&!c.filters.length;
+const empty=c=>c.delayMs===0&&!c.filters.length&&!c.highpass;
 export function cleanSignal(raw,count){
   if(raw==null)return undefined;
   if(!plain(raw)||(own(raw,'independent')&&typeof raw.independent!=='boolean'))throw new Error('Invalid Signal settings.');
@@ -49,7 +51,7 @@ export function showSignal(dialog,{record,apply}){
   let target='system';
   dialog.replaceChildren();
   const form=el('form',null,'hr-signal-form');
-  const title=el('h2','Signal · EQ and delay');
+  const title=el('h2','Signal · Filters and delay');
   title.id='hr-signal-title';
   const hint=el('p','Parametric peaking EQ changes both gain and phase. Settings are saved with this record.');
   const address=el('label','Apply to ');
@@ -98,6 +100,7 @@ export function showSignal(dialog,{record,apply}){
     const withUnit=(input,unit)=>{const wrap=el('span',null,'hr-unit-entry');wrap.append(input,el('span',unit,'hr-input-unit'));return wrap;};
     const delay=num('delayMs',c.delayMs,'Delay (ms)',v=>c.delayMs=v,'0.1');
     delayLabel.append(withUnit(delay,'ms'));content.append(delayLabel);
+    renderHighpassControls(content,{initial:c.highpass,onChange:hp=>{if(hp)c.highpass=hp;else delete c.highpass;}});
     if(c.filters.length){
       const table=el('table',null,'hr-signal-table');
       const headings=table.createTHead().insertRow();

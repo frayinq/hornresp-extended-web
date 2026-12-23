@@ -1,4 +1,5 @@
 /** Illustrative cabinets for the chooser. None of these coordinates are solver inputs. */
+const {chamberPreviewState}=await import(new URL("./topology-diagram-data.js"+new URL(import.meta.url).search,import.meta.url));
 const NS="http://www.w3.org/2000/svg";
 const svg=(tag,attrs={},text)=>{
   const n=document.createElementNS(NS,tag);
@@ -135,7 +136,7 @@ function port(g,x,y,depth,opening=20,angle=0,{outside=false}={}){
   board(a,0,opening/2,depth,WALL);
 }
 const gap=(x,r)=>[x-r,x+r];
-function hornAir(scene,points){scene.air.push(points);}
+function hornAir(scene,points,kind=""){scene.air.push({points,kind});}
 function hornPanel(scene,points,shared=false){scene.panels.push({points,shared});}
 const hornDriver=(scene,...args)=>{scene.drivers.push(args);};
 const hornStation=(scene,...args)=>{scene.stations.push(args);};
@@ -146,12 +147,19 @@ function drawJunction(g,x,y,label,tx,ty){
   set(group,"circle",{cx:x,cy:y,r:3.5,fill:"var(--cabinet-air)",stroke:"var(--cabinet-edge)","stroke-width":1.4});
   group.append(svg("text",{x:tx,y:ty,"text-anchor":"middle","font-size":13,"font-weight":600,fill:"var(--ink)"},label));
 }
-function drawHorn(g,draw){
+function drawHorn(g,draw,config){
   const scene={air:[],panels:[],drivers:[],stations:[]};
   draw(scene);
   const coords=points=>points.map(p=>p.map(n=>Number(n.toFixed(3))).join(",")).join(" ");
   const profile=set(g,"g",{"data-component":"joined-cabinet"});
-  scene.air.forEach(points=>set(profile,"polygon",{points:coords(points),class:classes.airway,style:"stroke:none"}));
+  scene.air.forEach(({points,kind})=>{
+    const lined=kind==="rear-chamber"&&config.rearKind==="lined";
+    const fill=kind?"color-mix(in srgb,var(--cabinet-interior) 70%,var(--accent))":
+      config.stuffing?"color-mix(in srgb,var(--cabinet-interior) 65%,#888)":"var(--cabinet-interior)";
+    set(profile,"polygon",{points:coords(points),class:classes.airway,
+      style:"fill:"+fill+";"+(lined?"stroke:var(--accent);stroke-width:2;stroke-dasharray:3 4":"stroke:none"),
+      ...(kind?{"data-component":kind}: {})});
+  });
   // Two passes join the ends and corners cleanly. Each inner divider exists once,
   // as a single centerline with the same stock thickness as the rest of the cabinet.
   for(const edge of [true,false]){
@@ -188,65 +196,100 @@ function foldDivider(g,{mount,fromBottom=false}={}){
     hornPanel(g,[at(x+span),end],true);
   }
 }
-function loaded(g,rear){
+// An inline chamber is an open-ended pocket at the driver connection,
+// not a second sealed box. Its physical dimensions are illustrative only.
+function inlineChamber(scene,x,y,r,angle,side,{duct=false,depth=24,kind="throat-chamber"}={}){
+  const a=angle*Math.PI/180;
+  const xy=(u,v)=>[x+u*Math.cos(a)-v*Math.sin(a),y+u*Math.sin(a)+v*Math.cos(a)];
+  const at=(u,v)=>xy(side*u,v),wide=r,narrow=duct?Math.max(7,r*.48):wide;
+  const end=depth+(duct?8:0);
+  const points=[at(0,-r),at(depth,-wide),at(end,-narrow),at(end,narrow),at(depth,wide),at(0,r)];
+  hornAir(scene,points,kind);
+  hornPanel(scene,[at(0,-r),at(depth,-wide),at(end,-narrow)]);
+  hornPanel(scene,[at(0,r),at(depth,wide),at(end,narrow)]);
+}
+function loaded(g,rear,c){
+
   foldAir(g);foldWalls(g);foldDivider(g,{fromBottom:true});
   const r=18,y=202;
   const {left,bottom}=fold;
   const deck=x=>foldDividerY(x,true);
-  if(rear){
-    hornPanel(g,[[left,deck(left)],[left,y-r]]);
-    hornPanel(g,[[left,y+r],[left,bottom]]);
-    hornDriver(g,left,y,r);
-  }else{
-    const partition=184;
-    hornPanel(g,[[left,deck(left)],[left,bottom]]);
-    hornPanel(g,[[partition,deck(partition)],[partition,y-r]],true);
-    hornPanel(g,[[partition,y+r],[partition,bottom]],true);
-    hornDriver(g,partition,y,r,180);
+  // The optional closed/vented rear volume must not remain when disabled.
+  hornPanel(g,[[left,deck(left)],[left,y-r]]);
+  hornPanel(g,[[left,y+r],[left,bottom]]);
+  const angle=rear?0:180;
+  if(!rear&&c.rear){
+    const back=22,top=deck(left),low=bottom,portTop=193,portBottom=208;
+    hornAir(g,[[back,top],[left,top],[left,low],[back,low]],"rear-chamber");
+    if(c.rearKind==="vented"&&c.rearDuct){
+      hornPanel(g,[[left,top],[back,top],[back,portTop]]);
+      hornPanel(g,[[back,portBottom],[back,low],[left,low]]);
+      hornAir(g,[[back,portTop],[2,portTop],[2,portBottom],[back,portBottom]]);
+      hornPanel(g,[[back,portTop],[2,portTop]]);
+      hornPanel(g,[[back,portBottom],[2,portBottom]]);
+    } else hornPanel(g,[[left,top],[back,top],[back,low],[left,low]]);
   }
+  if(c.front)inlineChamber(g,left,y,r,angle,rear?1:-1,{duct:c.frontDuct,depth:24});
+  hornDriver(g,left,y,r,angle);
+
 }
-function tapped(g,closeTap){
+function tapped(g,closeTap,c){
   foldAir(g);foldWalls(g);hornPanel(g,[[fold.left,fold.top],[fold.left,foldDividerY(fold.left)]]);
   const x=closeTap?231:323, r=17;
   foldDivider(g,{mount:[x,r]});
-  hornDriver(g,x,foldDividerY(x),r,90+Math.atan(foldSlope)*180/Math.PI);
+  const y=foldDividerY(x),angle=90+Math.atan(foldSlope)*180/Math.PI;
+  if(c.front)inlineChamber(g,x,y,r,angle,-1,{duct:c.frontDuct,depth:20});
+  if(c.rear)inlineChamber(g,x,y,r,angle,1,{duct:c.rearDuct,depth:24,kind:"rear-chamber"});
+  hornDriver(g,x,y,r,angle);
 }
-function offset(g,n){
+function offset(g,n,c){
+  const rear=c.rear;
   foldAir(g);
   const {left:start,top}=fold;
-  const x=[177,281,386][n], r=17, left=x-33,right=x+34;
-  hornAir(g,[[left,22],[right,22],[right,top],[left,top]]);
+  const x=c.mainCount&&c.entry?Math.max(137,Math.min(420,fold.left+(fold.tip-fold.left)*(c.entry-1)/c.mainCount)):[177,281,386][n],r=17,left=x-33,right=x+34,driveY=c.front?top-20:top,cap=driveY-30;
+  if(rear)hornAir(g,[[left,cap],[right,cap],[right,driveY],[left,driveY]],"rear-chamber");
   hornPanel(g,[[start,top],[x-r,top]],true);
   hornPanel(g,[[x+r,top],...foldTop.slice(1)],true);
-  hornPanel(g,[[left,top],[left,22],[right,22],[right,top]]);
+  if(rear)hornPanel(g,[[left,driveY],[left,cap],[right,cap],[right,driveY]]);
+  if(rear&&c.front){hornPanel(g,[[left,driveY],[x-r,driveY]]);hornPanel(g,[[x+r,driveY],[right,driveY]]);}
   hornPanel(g,[[start,top],[start,foldDividerY(start)]]);
   foldDivider(g);
-  hornDriver(g,x,top,r,270);
+  if(c.front)inlineChamber(g,x,driveY,r,270,-1,{depth:20});
+  hornDriver(g,x,driveY,r,270);
 }
-function stubbed(g,n){
+function stubbed(g,n,c){
+  const rear=c.rear;
   const throat=135,mouth=532,center=110,driveRadius=21;
   const half=x=>driveRadius+(x-throat)*(37/(mouth-throat));
   const lower=x=>center+half(x),upper=x=>center-half(x);
-  const station=[163,272,390,mouth][n], atMouth=n===3;
-  const left=atMouth?mouth-30:station-15, right=atMouth?mouth:station+15;
+  const actual=c.mainCount&&Number.isInteger(c.stub);
+  const station=actual?throat+(mouth-throat)*(c.stub-1)/c.mainCount:[163,272,390,mouth][n];
+  const atMouth=actual?c.stub===c.mainCount+1:n===3;
+  const left=atMouth?mouth-30:Math.max(throat,station-15),right=atMouth?mouth:Math.min(mouth,Math.max(throat+30,station+15));
   const cap=lower(station)+62, ly=lower(left), ry=lower(right);
   const throatTop=[throat,upper(throat)], throatBottom=[throat,lower(throat)];
   const mouthTop=[mouth,upper(mouth)], mouthBottom=[mouth,lower(mouth)];
-  const backTop=[79,77],backBottom=[79,143];
-  hornAir(g,[backTop,throatTop,mouthTop,mouthBottom,throatBottom,backBottom]);
+  const driveX=c.front?throat-30:throat;
+  const driveTop=[driveX,center-driveRadius],driveBottom=[driveX,center+driveRadius];
+  const backTop=[driveX-56,77],backBottom=[driveX-56,143];
+  hornAir(g,[throatTop,mouthTop,mouthBottom,throatBottom]);
   hornAir(g,[[left,ly],[right,ry],[right,cap],[left,cap]]);
   hornPanel(g,[throatTop,mouthTop]);
-  hornPanel(g,[throatBottom,[left,ly]],true);
+  if(left>throat)hornPanel(g,[throatBottom,[left,ly]],true);
   if(!atMouth)hornPanel(g,[[right,ry],mouthBottom],true);
   // No board across the entrance. SH4's exterior stub rail ends on the
   // same plane as the open main mouth, rather than implying a fifth station.
   hornPanel(g,[[left,ly],[left,cap],[right,cap],[right,ry]]);
-  hornPanel(g,[throatTop,backTop,backBottom,throatBottom]);
-  hornDriver(g,throat,center,driveRadius,180);
+  if(rear){
+    hornAir(g,[backTop,driveTop,driveBottom,backBottom],"rear-chamber");
+    hornPanel(g,[driveTop,backTop,backBottom,driveBottom]);
+  }
+  if(c.front)inlineChamber(g,driveX,center,driveRadius,180,-1,{depth:30});
+  hornDriver(g,driveX,center,driveRadius,180);
   hornStation(g,station,atMouth?center:lower(station),
-    atMouth?"S4 · stub / mouth":`S${n+1} · closed stub`,atMouth?477:station,262);
+    `S${actual?c.stub:n+1} · ${atMouth?"stub / mouth":"closed stub"}`,atMouth?477:station,262);
 }
-function compound(scene,n){
+function compound(scene,n,c){
   // Back-to-back passages on opposite faces of one common baffle. Each
   // closed leg is part of its horn's air volume, not a second wall at the tee.
   const y=140, drive=[298,300,290,304][n], r=22;
@@ -269,6 +312,8 @@ function compound(scene,n){
   hornPanel(scene,[[frontStart,y],[drive-r,y]],true);
   hornPanel(scene,[[drive+r,y],[rearEnd,y]],true);
   hornPanel(scene,[[rearEnd,y],[right,y]]);
+  if(c.front)inlineChamber(scene,drive,y,r,270,-1,{depth:19});
+  if(c.rear)inlineChamber(scene,drive,y,r,270,1,{depth:18,kind:"rear-chamber"});
   hornDriver(scene,drive,y,r,270);
   if(n>0)hornStation(scene,drive,y+18,"S2 · front entry",drive-66,249);
   if(n===3)hornStation(scene,drive,y-16,"S4/S5 · rear entry",drive+72,42);
@@ -401,10 +446,10 @@ function dualReflex(g,id){
   if(isAbc)port(g,204,236,54,22,-90,{outside:true});
 }
 const layouts={
-  "front-loaded":[g=>loaded(g,false),"Folded horn in front of the driver; the rear face sits in a closed chamber."],
-  "rear-loaded":[g=>loaded(g,true),"The exposed driver radiates directly; its rear face feeds a folded horn."],
-  th:[g=>tapped(g,false),"A single driver bridges two points of the same folded horn."],
-  th1:[g=>tapped(g,true),"The second tap sits closer to the first along the folded horn."],
+  "front-loaded":[(g,c)=>loaded(g,false,c),"Folded horn in front of the driver."],
+  "rear-loaded":[(g,c)=>loaded(g,true,c),"The exposed driver radiates directly; its rear face feeds a folded horn."],
+  th:[(g,c)=>tapped(g,false,c),"A single driver bridges two points of the same folded horn."],
+  th1:[(g,c)=>tapped(g,true,c),"The second tap sits closer to the first along the folded horn."],
   sealed:[g=>ordinary(g,"sealed"),"One airtight volume behind the driver, with no port or passive diaphragm."],
   "bass-reflex":[g=>ordinary(g,"bass-reflex"),"A duct vents the cavity behind the driver."],
   "passive-radiator":[g=>ordinary(g,"passive-radiator"),"An unpowered diaphragm sits on the opposite cabinet wall."],
@@ -424,11 +469,11 @@ const layouts={
   dbr:[g=>dualReflex(g,"dbr"),"The front driver radiates directly; the chambers behind it vent in series."],
   abc:[g=>dualReflex(g,"abc"),"The two rear chambers are internally coupled and each has an outside vent."]
 };
-["od","od1","od2"].forEach((id,i)=>layouts[id]=[g=>offset(g,i),
+["od","od1","od2"].forEach((id,i)=>layouts[id]=[(g,c)=>offset(g,i,c),
   `The driver feeds internal station S${i+2}, with a closed horn leg upstream.`]);
 for(let i=0;i<4;i++){
-  layouts["sh"+(i+1)]=[g=>stubbed(g,i),`A closed side duct meets the main horn at S${i+1}.`];
-  layouts[i===0?"ch":"ch"+i]=[g=>compound(g,i),[
+  layouts["sh"+(i+1)]=[(g,c)=>stubbed(g,i,c),`A closed side duct meets the main horn at S${i+1}.`];
+  layouts[i===0?"ch":"ch"+i]=[(g,c)=>compound(g,i,c),[
     "Two independent horns load opposite faces of a single driver.",
     "The front path has an offset driver entry and a closed leg.",
     "The offset front horn and separate rear horn radiate from opposite outlets.",
@@ -442,10 +487,19 @@ for(let i=0;i<4;i++){
   ][i]];
 }
 export const cabinetPreviewIds=Object.freeze(Object.keys(layouts));
-export function renderCabinetPreview(template){
+export function renderCabinetPreview(template,state){
   const id=template?.id, data=Object.hasOwn(layouts,id)?layouts[id]:null;
   if(!data)return null;
-  const [draw,description]=data;
+  const [draw,baseDescription]=data;
+  const config={...chamberPreviewState(template,state),mainCount:state?.sections?.main?.length,entry:state?.values?.entry_station,stub:state?.values?.stub_station};
+  const optional=/^(?:front-loaded|rear-loaded|th1?|od[12]?|sh[1-4]|ch[1-3]?)$/.test(id);
+  const currentDescription=/^od[12]?$/.test(id)&&config.entry? `The driver feeds internal station S${config.entry}, with a closed horn leg upstream.`:
+    /^sh[1-4]$/.test(id)&&config.stub?`A closed side duct meets the main horn at S${config.stub}.`:baseDescription;
+  const description=currentDescription+(optional?
+    " Throat chamber "+(config.front?"enabled.":"disabled.")+
+    (id==="rear-loaded"?"":" Rear chamber "+(config.rear?(config.rearKind==="vented"?"vented.":config.rearKind==="lined"?"enabled (lined).":"enabled."):"disabled."))+
+    (config.stuffing?" Horn stuffing enabled.":""):"");
+  // Optional chamber colouring is distinct from the constant horn passage.
   const figure=document.createElement("figure");
   figure.className="hr-cabinet-preview";
   figure.dataset.enclosure=template.id;
@@ -453,7 +507,7 @@ export function renderCabinetPreview(template){
   const cut=svg("svg",{viewBox:"0 0 600 280",class:"hr-cabinet-svg",role:"img","aria-label":title});
   cut.append(svg("title",{},title),svg("desc",{},description+" Not to scale."));
   if(/^(?:th1?|front-loaded|rear-loaded|od[12]?|sh[1-4]|ch[1-3]?|ph[1-4])$/.test(template.id))
-    drawHorn(cut,draw);
+    drawHorn(cut,scene=>draw(scene,config),config);
   else draw(cut);
   const caption=document.createElement("figcaption");
   const note=document.createElement("strong");

@@ -2,11 +2,12 @@ import { cleanDriverArrangement } from "./driver-arrangement.js";
 const { createThemeSettings } = await import(new URL("./web-theme.js"+new URL(import.meta.url).search,import.meta.url));
 import { createWebMenu } from "./web-menu.js";
 import { createDesktopFileActions } from './desktop-file-actions.js?v=0f262d1db28bbf17';
-import { cleanHornrespDriverData, parseHornrespDriver } from './hornresp-driver-file.js';
+const {cleanHornrespDriverData,parseHornrespDriver,driverXmax}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
 const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
+const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
   import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
 ]);
@@ -88,7 +89,7 @@ function cleanState(state) {
   if(typeof state.values!=='object' || !state.values || typeof state.sections!=='object' || !state.sections)
     throw new Error('The record is missing its parameters or geometry.');
   for(const p of template.params || []) {
-    const v = Object.hasOwn(state.values,p.key) ? state.values[p.key] : p.value;
+    const v = Object.hasOwn(state.values,p.key) ? state.values[p.key] : (p.nativeValue??p.value);
     if(!["number","string","boolean"].includes(typeof v) || (typeof v==='number' && !Number.isFinite(v)))
       throw new Error('Invalid value for '+p.label+'.');
     if(p.choices && !p.choices.some(o => (typeof o==='object'?o.value:o)===v))
@@ -123,12 +124,13 @@ function cleanState(state) {
   }
   const signal=cleanSignal(state.signal,drivers?.rows.length??1);
   const hornrespDriver=cleanHornrespDriverData(state.hornrespDriver);
-  return {id:template.id,values,sections,...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
+  const driveLimit=cleanDriveLimit(state.driveLimit,drivers?.rows.length??1);
+  return {id:template.id,values,sections,...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
 }
 function updateSchematic() {
   if(!current || current.stockReadOnly || !renderSchematic) return;
   const template=chooseTemplate(current);
-  const data=getTopologyDiagram(template);
+  const data=getTopologyDiagram(template,current);
   const showTopology=modelView==='topology'&&!!data;
   $('model-topology').disabled=!data;
   $('model-topology').setAttribute('aria-pressed',String(showTopology));
@@ -271,6 +273,8 @@ async function solveRecord(tab,key,band){
     if(!Array.isArray(result?.freq)||!result.freq.length||!result.charts)
       throw new Error('No response was returned.');
     roomOverlay(result,gain??null);
+    const xmax=driverXmax(record);if(xmax!==undefined)result.xmaxMm=xmax;
+    if(record.driveLimit&&record.driveLimit.rangeEnabled!==false)result.driveLimit={min:record.driveLimit.min,max:record.driveLimit.max};
     if(tabs.includes(tab)&&(tab.generation||0)===generation&&key===bandKey())rememberResult(tab,result,key);
     return result;
   })();
@@ -605,7 +609,9 @@ function ensureCurrent() {
 function projectPayload() {
   ensureCurrent();
   const tab=activeTab(),info=recordMeta(tab);
-  const version=current.signal?4:current.drivers?.sharedChambers||current.drivers?.rows.some(r=>r.coilWiring)?3:current.drivers?2:1;
+  const hasHP=current.signal?.system?.highpass||Object.values(current.signal?.mounts||{}).some(c=>c.highpass);
+  const hasPortOptions=chooseTemplate(current)?.params?.some(p=>p.portControl&&current.values[p.key]!==p.nativeValue);
+  const version=hasPortOptions?6:current.driveLimit||hasHP?5:current.signal?4:current.drivers?.sharedChambers||current.drivers?.rows.some(r=>r.coilWiring)?3:current.drivers?2:1;
   return {text:JSON.stringify({format:'hornresp-gui',version,record:current,
     ...(info.name||info.comments?{info}:{}),...(roomGain?{roomGain}:{})},null,2)+'\n',
     suggestedName:visibleTabName(tab).replace(/\.hrgui\.json$/i,'')+'.hrgui.json'};
@@ -618,7 +624,7 @@ async function handleSharedAction(action,payload={}) {
   if(action==='new-record')return startNewRecord();
   if(action==='open-project'){
     const data=JSON.parse(String(payload.text||'').replace(/^\uFEFF/,''));
-    if(data.format!=='hornresp-gui'||![1,2,3,4].includes(data.version))throw new Error('Choose a Hornresp Extended .hrgui.json project.');
+    if(data.format!=='hornresp-gui'||![1,2,3,4,5,6].includes(data.version))throw new Error('Choose a Hornresp Extended .hrgui.json project.');
     const defaultName=String(payload.name||'').replace(/\.hrgui\.json$/i,'').slice(0,120)||undefined;
     addRecordTab(data.record,{...recordMeta(data.info),defaultName,roomGain:validateProfile(data.roomGain)});
     rememberRecord();
@@ -735,7 +741,41 @@ function download(result) {
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   return name;
 }
+function openXmaxDrive() {
+  ensureCurrent();
+  if(current.stockReadOnly)throw new Error("An editable record is required.");
+  const tab=activeTab(),record=structuredClone(current),generation=tab.generation||0;
+  const count=record.drivers?.rows.length??1;
+  const valid=()=>activeTab()===tab&&(tab.generation||0)===generation;
+  showXmaxDrive($("web-xmax"),{record,
+    estimate:async(settings,highpass)=>{
+      if(!valid())throw new Error("The active record changed; reopen the drive tool.");
+      if(record.driverInputs?.missing?.length||record.driverInputs?.errors?.length)throw new Error("Check the driver parameters first.");
+      const raw=structuredClone(record.signal??{system:{delayMs:0,filters:[]},independent:false,mounts:{}});
+      if(highpass)raw.system.highpass=highpass;else delete raw.system.highpass;
+      const signal=cleanSignal(raw,count);
+      const input={...record,values:{...record.values,Eg:1},signal};
+      const inBand=await workerCall("solve",{...input,displayBand:{min:settings.min,max:settings.max}});
+      const {limit}=limitingDrive(inBand,settings,count);
+      let outside=null,outsideError=false;
+      if(settings.min>1||settings.max<40000){
+        try {
+          const broad=await workerCall("solve",{...input,displayBand:{min:1,max:40000}});
+          outside=limitingDrive(broad,settings,count,{outside:true});
+        }catch{outsideError=true;}
+      }
+      if(!valid())throw new Error("The active record changed; reopen the drive tool.");
+      return {limit,outside,outsideError,settings,signal,independent:!!signal?.independent};
+    },
+    apply:result=>{
+      if(!valid())throw new Error("The active record changed; reopen the drive tool.");
+      editor.setDriveLimit(result.settings,Number(result.limit.voltage.toFixed(2)),result.signal);
+    },
+    clear:()=>{if(valid())editor.setDriveLimit(undefined);}
+  });
+}
 async function browserRun(action,payload={}) {
+  if(action==="xmax-drive"){openXmaxDrive();return;}
   if(action==='signal'){
     ensureCurrent();
     if(current.stockReadOnly)throw new Error('Signal settings require an editable record.');
@@ -956,7 +996,7 @@ async function initialize() {
     renderSchematic=visuals.renderSchematic;
     catalog=await workerCall('catalog');
     if(!Array.isArray(catalog?.templates)||!catalog.templates.length) throw new Error(catalog?.error||'No enclosure templates are available.');
-    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),catalog,changed,setStatus:status});
+    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),catalog,changed,setStatus:status,openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
     editor.setUnits($('units').value);
     compareUI=compareView.createRecordCompare({host:$('record-compare'),onSelection:changeComparison});
     recordTabUI=tabViews.createRecordTabs({
@@ -989,12 +1029,13 @@ async function initialize() {
     webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status,shortcuts:shortcutSettings});
     const initial=catalog.templates.find(t=>t.id===catalog.defaultId)
       || catalog.templates.find(t=>t.taps) || catalog.templates[0];
-    const starter=cleanState(ui.newEditorRecord(initial));
+    const starter=cleanState(ui.newEditorRecord(initial,$('units').value));
+    const originalStarter=cleanState(ui.newEditorRecord(initial));
     const isOriginalStarter=(r,record)=>r.id==='record-1'&&!r.name&&!r.comments&&!r.dirty
       &&r.defaultName===initial.label&&record.id===starter.id&&!record.drivers&&!record.stockReadOnly
-      &&JSON.stringify(record.sections)===JSON.stringify(starter.sections)
-      &&JSON.stringify(record.taps)===JSON.stringify(starter.taps)
-      &&Object.entries(starter.values).every(([key,value])=>typeof value==='number'
+      &&JSON.stringify(record.sections)===JSON.stringify(originalStarter.sections)
+      &&JSON.stringify(record.taps)===JSON.stringify(originalStarter.taps)
+      &&Object.entries(originalStarter.values).every(([key,value])=>typeof value==='number'
         ?Math.abs(record.values[key]-value)<=Math.max(Math.abs(value),.00001)*1e-8
         :record.values[key]===value);
     let restored=false;

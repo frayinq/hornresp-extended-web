@@ -38,10 +38,11 @@ export function enableDesktopWheel(root=document) {
     const horizontal=Math.abs(event.deltaX)>Math.abs(event.deltaY);
     const delta=horizontal && event.shiftKey ? event.deltaX : event.deltaY;
     if(!delta || (horizontal&&!event.shiftKey))return;
-    // A range input rounds to its native ticks. Use its linked numeric field
-    // for fine edits so the exact value survives without changing drag steps.
-    const peer=event.shiftKey && el.type==="range"
-      ? el.closest(".editor-row")?.querySelector("input[type='number'][step='any']") : null;
+    // Spring-centred ranges represent relative offsets, not physical values.
+    // Wheel edits target the linked numeric field so the thumb stays centred.
+    const relative=el.type==="range"&&el.dataset.relativeSlider==="true";
+    const peer=el.type==="range" && (relative||event.shiftKey)
+      ? el.closest(".editor-row")?.querySelector(relative?"input[type='number']":"input[type='number'][step='any']") : null;
     const target=peer&&!peer.disabled&&!peer.readOnly?peer:el;
     const step=wheelNext(target,delta>0?1:-1,{fine:event.shiftKey,base:increment(el)});
     // Consume wheel at the end of a control too, so a fast sweep cannot scroll the wizard underneath it.

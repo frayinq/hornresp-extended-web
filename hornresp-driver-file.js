@@ -24,6 +24,20 @@ export function cleanHornrespDriverData(data) {
   return name||Object.keys(extra).length ? {name,extra} : undefined;
 }
 
+/** Xmax is optional one-way peak displacement (mm), not a T/S inference. */
+export function driverXmax(state) {
+  const n=state?.hornrespDriver?.extra?.Xmax;
+  return Number.isFinite(n)&&n>0?n:undefined;
+}
+export function setDriverXmax(state,value) {
+  const data=cleanHornrespDriverData(state.hornrespDriver)??{name:"",extra:{}};
+  if(value==null||value==="")delete data.extra.Xmax;
+  else if(Number.isFinite(value)&&value>0)data.extra.Xmax=value;
+  else throw new Error("Xmax must be a positive one-way excursion in mm.");
+  const next=cleanHornrespDriverData(data);
+  if(next)state.hornrespDriver=next;else delete state.hornrespDriver;
+  return state;
+}
 export function parseHornrespDriver(text) {
   if(typeof text!=="string") throw new Error("Choose a Hornresp driver text file.");
   const lines=text.replace(/^\uFEFF/,"").split(/\r\n|\n|\r/).map(s=>s.trim()).filter(Boolean);
