@@ -1,5 +1,7 @@
 # Hornresp Extended Web
 
+**Open in browser:** [Main](https://frayinq.github.io/hornresp-extended-web/) · [Fray preview](https://frayinq.github.io/hornresp-extended-web/preview/fray/) · [Aaron preview](https://frayinq.github.io/hornresp-extended-web/preview/aaron/)
+
 A browser-based loudspeaker enclosure simulator with extended horn geometry. Add horn sections beyond the stock Hornresp limit, choose custom tap points on supported designs, and compare acoustic and electrical responses across records.
 
 This repository contains the **HTML/JavaScript web edition**, not a Windows installer or the original Hornresp executable. The bundled Python solver runs in a browser worker through Pyodide.
