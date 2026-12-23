@@ -18,9 +18,11 @@
 .hr-record-tabstrip :is(.hr-record-tab,.hr-record-tab-close,.hr-record-tab-new){
   border:0;min-height:1.8rem;color:var(--ink,#172333);background:transparent
 }
-.hr-record-tabstrip :is(.hr-record-tab,.hr-record-tab-close,.hr-record-tab-new):hover{
+.hr-record-tab-item:hover:not(:has(.hr-record-tab-close:hover)),
+.hr-record-tabstrip :is(.hr-record-tab-close,.hr-record-tab-new):hover{
   background:var(--hr-theme-button-hover,var(--desk-hover,#dbe9f8))
 }
+.hr-record-tabstrip .hr-record-tab:hover{background:transparent}
 .hr-record-tabstrip :is(.hr-record-tab,.hr-record-tab-close,.hr-record-tab-new):focus-visible{outline-offset:-2px}
 .hr-record-tab{
   display:flex;align-items:center;gap:.4rem;text-align:left;min-width:0;max-width:100%;
@@ -58,7 +60,7 @@
 
 /* The compare mode stays pinned while the horizontally scrollable tabs move. */
 .hr-record-tabstrip > .hr-record-compare-mode{
-  flex:none;align-self:stretch;padding:.24rem .60rem;border:1px solid var(--line,#b8c4d2);
+  flex:none;align-self:stretch;margin-inline-end:.35rem;padding:.24rem .60rem;border:1px solid var(--line,#b8c4d2);
   border-radius:.28rem;min-height:2rem;
   color:var(--ink,#172333);background:var(--hr-theme-raised,var(--panel,#fff));font-weight:600
 }
