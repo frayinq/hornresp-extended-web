@@ -32,7 +32,7 @@ test("each existing topology has a distinct finite cabinet cutaway",()=>{
       assert.match(caption.children[0].textContent,/not to scale/i);
       assert.equal(elements(picture).filter(part=>part.attrs["data-component"]==="driver").length,1,id);
       const shapes=picture.children.filter(child=>!["title","desc","defs"].includes(child.tag));
-      const body=JSON.stringify(shapes).replace(/hr-cabinet-clip-\d+/g,"hr-cabinet-clip");
+      const body=JSON.stringify(shapes);
       assert.ok(!/NaN|Infinity|undefined/.test(body),id);
       drawings.add(body);
       for(const piece of elements(picture).filter(n=>n.attrs["data-wall-thickness"]!=null)){
@@ -43,8 +43,10 @@ test("each existing topology has a distinct finite cabinet cutaway",()=>{
         assert.equal(vent.children.filter(n=>n.attrs.height==="8").length,2,id);
       }
       if(/^(?:th1?|front-loaded|rear-loaded|od[12]?|sh[1-4]|ch[1-3]?|ph[1-4])$/.test(id)){
-        assert.ok(picture.children.every(n=>n.tag!=="rect"||n.attrs["data-wall-thickness"]==null),
-          id+" lacks a fictitious outer box");
+        const profile=elements(picture).find(n=>n.attrs["data-component"]==="joined-cabinet");
+        assert.ok(profile,id+" draws joined physical panels");
+        assert.ok(!elements(profile).some(n=>n.tag==="rect"),id+" lacks a fictitious outer box");
+        assert.ok(elements(profile).some(n=>n.attrs["data-component"]==="shared-partition"),id+" has a shared internal partition");
       }
       const tees=elements(picture).filter(n=>n.attrs["data-component"]==="duct-junction");
       if(id==="sh4"){
@@ -56,7 +58,10 @@ test("each existing topology has a distinct finite cabinet cutaway",()=>{
       if(/^ph[1-4]$/.test(id))assert.equal(tees.length,1);
       if(id==="passive-radiator"){
         const p=elements(picture).find(n=>n.attrs["data-component"]==="passive-radiator");
-        assert.ok(elements(p).some(n=>n.attrs["data-part"]==="passive-diaphragm"));
+        const diaphragm=elements(p).find(n=>n.attrs["data-part"]==="passive-diaphragm");
+        assert.match(diaphragm.attrs.d,/M0,-35[\s\S]*0,35/, "passive diaphragm meets both baffle edges");
+        assert.equal(elements(p).filter(n=>n.attrs["data-part"]==="mount-flange").length,2);
+        assert.ok(elements(picture).some(n=>n.attrs["fill-rule"]==="evenodd"),"outer cabinet has one continuous profile");
         assert.ok(!elements(p).some(n=>["magnet","basket"].includes(n.attrs["data-part"])));
         assert.ok(elements(picture).some(n=>n.tag==="text"&&n.textContent==="Passive radiator"));
         assert.ok(elements(picture).some(n=>n.tag==="text"&&n.textContent==="Powered driver"));
