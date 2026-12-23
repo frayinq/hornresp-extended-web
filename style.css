@@ -500,3 +500,6 @@ html[data-theme] select.hr-desktop-library-list{appearance:none;background-image
   .editor-numeric-field:not(.editor-numeric-table-field)>.editor-label {grid-column:1}
   .editor-numeric-field:not(.editor-numeric-table-field)>.editor-row {grid-column:1}
 }
+
+/* Live graph/label changes must not move a control being edited. */
+.editor-pane,.editor-step,.editor-geometry-scroll{overflow-anchor:none}
