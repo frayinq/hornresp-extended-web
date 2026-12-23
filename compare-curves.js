@@ -49,10 +49,13 @@ export function buildComparisonResult(items) {
   const charts=Object.create(null), warnings=[];
   for (const {id,name,grid,result,index} of records) {
     const sourceCharts={...result.charts};
-    if (!sourceCharts['driver-power']?.length && Array.isArray(sourceCharts.power)) {
-      const watts=sourceCharts.power.find(t=>t?.id==='electrical-watts' && t.unit==='W');
-      if (watts) sourceCharts['driver-power']=[{...watts,label:'Electrical input (all drivers)',defaultVisible:true}];
-    }
+    // Preserve both watt traces in comparison, just as the single-record
+    // graph does. The solver normally places them in the power response.
+    const existingWatts=Array.isArray(sourceCharts['driver-power'])?sourceCharts['driver-power']:[];
+    const watts=(Array.isArray(sourceCharts.power)?sourceCharts.power:[])
+      .filter(t=>['electrical-watts','acoustic-watts'].includes(t?.id)&&t.unit==='W'&&!existingWatts.some(x=>x?.id===t.id))
+      .map(t=>({...t,label:t.id==='electrical-watts'?'Electrical input (all drivers)':'Acoustic output',defaultVisible:true}));
+    if(watts.length)sourceCharts['driver-power']=[...existingWatts,...watts];
     for (const [panel,curves] of Object.entries(sourceCharts)) {
       if (!Array.isArray(curves)) continue;
       const occurrences=new Map(), unitCounts=new Map();
