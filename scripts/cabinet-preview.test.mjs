@@ -48,6 +48,24 @@ test("each existing topology has a distinct finite cabinet cutaway",()=>{
         assert.ok(!elements(profile).some(n=>n.tag==="rect"),id+" lacks a fictitious outer box");
         assert.ok(elements(profile).some(n=>n.attrs["data-component"]==="shared-partition"),id+" has a shared internal partition");
       }
+      if(id==="h_frame"||id==="u_frame"){
+        const stock=elements(picture).filter(n=>n.attrs["data-component"]==="joined-direct-stock");
+        const driver=elements(picture).find(n=>n.attrs["data-component"]==="driver");
+        assert.equal(stock.length,1,id+" uses one outlined silhouette");
+        const loops=stock[0].attrs.d.split(" Z").filter(Boolean);
+        assert.equal(loops.length,2,"only the driver aperture divides the upper and lower joined stock");
+        const bounds=loops.map(d=>{
+          const x=[...d.matchAll(/[ML]([\d.]+),/g)].map(m=>Number(m[1]));
+          return [Math.min(...x),Math.max(...x)];
+        });
+        const center=Number(driver.attrs.transform.match(/translate\((\d+) /)[1]);
+        if(id==="h_frame"){
+          assert.deepEqual(bounds,[[145,423],[145,423]]);
+          assert.equal(center,(145+423)/2,"equal duct depths around the central baffle");
+        }else{
+          assert.deepEqual(bounds,[[145,center+4],[145,center+4]],"the rails end flush with the outer face of the 8-unit baffle");
+        }
+      }
       const tees=elements(picture).filter(n=>n.attrs["data-component"]==="duct-junction");
       if(id==="sh4"){
         assert.equal(tees.length,1);

@@ -17,16 +17,74 @@ const classes={
 function board(g,x,y,w,h){
   return set(g,"rect",{x,y,width:w,height:h,class:classes.board,"data-wall-thickness":WALL});
 }
-function casing(g,x,y,w,h){
-  // One continuous ring: corners read as joined cabinet walls, not stacked strips.
-  const d=`M${x},${y} h${w} v${h} h-${w} z M${x+WALL},${y+WALL}
-    h${w-2*WALL} v${h-2*WALL} h-${w-2*WALL} z`;
-  set(g,"path",{d,class:classes.board,"fill-rule":"evenodd","data-wall-thickness":WALL});
+// Create one silhouette of the structural boards, rather than outlining a
+// rectangle against its neighbor. Duct rails are separate parts, not in this union.
+function joinedStock(g,wood){
+  if(!wood.length)return;
+  const split=i=>[...new Set(wood.flatMap(r=>[r[i],r[i+2]]))].sort((a,b)=>a-b);
+  const xs=split(0),ys=split(1),nx=xs.length-1,ny=ys.length-1;
+  const grid=Array.from({length:ny},(_,y)=>Array.from({length:nx},(_,x)=>
+    wood.some(([l,t,r,b])=>xs[x]>=l&&xs[x+1]<=r&&ys[y]>=t&&ys[y+1]<=b)));
+  const edges=new Map();
+  const at=(x,y)=>y*xs.length+x;
+  const edge=(x,y,u,v,dir)=>{
+    const a=at(x,y),b=at(u,v);
+    if(!edges.has(a))edges.set(a,[]);
+    edges.get(a).push({b,dir});
+  };
+  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)if(grid[y][x]){
+    if(!grid[y-1]?.[x])edge(x,y,x+1,y,0);
+    if(!grid[y][x+1])edge(x+1,y,x+1,y+1,1);
+    if(!grid[y+1]?.[x])edge(x+1,y+1,x,y+1,2);
+    if(!grid[y][x-1])edge(x,y+1,x,y,3);
+  }
+  const xy=k=>[xs[k%xs.length],ys[Math.floor(k/xs.length)]];
+  const loops=[];
+  while(edges.size){
+    const start=edges.keys().next().value;
+    let p=start,dir=edges.get(p)[0].dir;
+    const loop=[];
+    do{
+      loop.push(xy(p));
+      const next=edges.get(p);
+      // Keep wood on the right even if two silhouettes touch at a single corner.
+      const pick=[1,0,3,2].map(turn=>next.find(e=>e.dir===(dir+turn)%4)).find(Boolean);
+      next.splice(next.indexOf(pick),1);if(!next.length)edges.delete(p);
+      p=pick.b;dir=pick.dir;
+    }while(p!==start);
+    const corners=loop.filter(([x,y],i)=>{
+      const [a,b]=loop.at(i-1),[c,d]=loop[(i+1)%loop.length];
+      return !(x===a&&x===c||y===b&&y===d);
+    });
+    loops.push('M'+corners.map(p=>p.join(',')).join(' L')+' Z');
+  }
+  set(g,"path",{d:loops.join(' '),class:classes.board,"fill-rule":"evenodd",
+    "data-component":"joined-direct-stock","data-wall-thickness":WALL});
 }
-function box(g,x=68,y=48,w=464,h=188){
-  const interior=rect(g,x+WALL,y+WALL,w-2*WALL,h-2*WALL,classes.airway);
-  interior.setAttribute("style","stroke:none");
-  casing(g,x,y,w,h);
+function stock(wood,left,top,right,bottom){
+  if(left<right&&top<bottom)wood.push([left,top,right,bottom]);
+}
+function stockSpans(from,to,holes,draw){
+  let start=from;
+  for(const [l,r] of [...holes].sort((a,b)=>a[0]-b[0])){
+    if(l>start)draw(start,Math.min(l,to));
+    start=Math.max(start,r);
+  }
+  if(start<to)draw(start,to);
+}
+function vPartition(wood,x,top,bottom,holes=[]){
+  stockSpans(top,bottom,holes,(a,b)=>stock(wood,x-WALL/2,a,x+WALL/2,b));
+}
+function hPartition(wood,y,left,right,holes=[]){
+  stockSpans(left,right,holes,(a,b)=>stock(wood,a,y-WALL/2,b,y+WALL/2));
+}
+const DEFAULT_BOX=[68,48,464,188];
+function directBox(g,wood,[x,y,w,h]=DEFAULT_BOX,{left=[],right=[],top=[],bottom=[]}={}){
+  rect(g,x+WALL,y+WALL,w-2*WALL,h-2*WALL,classes.airway).setAttribute("style","stroke:none");
+  vPartition(wood,x+WALL/2,y,y+h,left);
+  vPartition(wood,x+w-WALL/2,y,y+h,right);
+  hPartition(wood,y+WALL/2,x,x+w,top);
+  hPartition(wood,y+h-WALL/2,x,x+w,bottom);
 }
 // Defined Roll (#3), authored in face-up coordinates. The basket openings
 // remain transparent. Keeping the exact profile here also preserves its contrast
@@ -67,20 +125,6 @@ function driver(g,x,y,r=23,angle=0,{passive=false}={}){
   set(profile,"path",{d:WOOFER_SURROUND,fill:"#5d6771",stroke:"#a0aab4",
     "stroke-width":1.7,"stroke-linejoin":"round","data-part":"surround"});
 }
-function vPartition(g,x,top,bottom,holes=[]){
-  let from=top;
-  for(const [a,b] of [...holes,[bottom,bottom]].sort((p,q)=>p[0]-q[0])){
-    if(a>from)board(g,x-WALL/2,from,WALL,a-from);
-    from=Math.max(from,b);
-  }
-}
-function hPartition(g,y,left,right,holes=[]){
-  let from=left;
-  for(const [a,b] of [...holes,[right,right]].sort((p,q)=>p[0]-q[0])){
-    if(a>from)board(g,from,y-WALL/2,a-from,WALL);
-    from=Math.max(from,b);
-  }
-}
 function port(g,x,y,depth,opening=20,angle=0,{outside=false}={}){
   const a=set(g,"g",{transform:`translate(${x} ${y}) rotate(${angle})`,"data-component":"port"});
   const passage=rect(a,outside?-WALL:0,-opening/2,depth+(outside?WALL:0),opening,
@@ -89,9 +133,6 @@ function port(g,x,y,depth,opening=20,angle=0,{outside=false}={}){
   // Both open ends have the same clear gap; vent walls are identical to the baffles.
   board(a,0,-opening/2-WALL,depth,WALL);
   board(a,0,opening/2,depth,WALL);
-}
-function mouth(g,x,y,w){
-  rect(g,x-WALL-2,y-w/2,2*WALL+4,w,classes.air);
 }
 const gap=(x,r)=>[x-r,x+r];
 function hornAir(scene,points){scene.air.push(points);}
@@ -258,11 +299,14 @@ function paraflex(scene,n){
     merge,251);
 }
 function ordinary(g,id){
-  box(g,116,51,367,184);
-  mouth(g,116,143,64);driver(g,120,143,32);
+  const wood=[];
+  const right=id==="bass-reflex"?[gap(180,12)]:id==="passive-radiator"?[gap(147,35)]:[];
+  directBox(g,wood,[116,51,367,184],{left:[gap(143,32)],right});
+  joinedStock(g,wood);
+  driver(g,120,143,32);
   if(id==="bass-reflex")port(g,483,180,57,24,180,{outside:true});
   if(id==="passive-radiator"){
-    mouth(g,483,147,70);driver(g,479,147,35,180,{passive:true});
+    driver(g,479,147,35,180,{passive:true});
     for(const [label,x,y,lead] of [
       ["Powered driver",106,27,"M106,34 V125 L116,143"],
       ["Passive radiator",494,27,"M494,34 V125 L484,147"]
@@ -274,39 +318,46 @@ function ordinary(g,id){
   }
 }
 function direct(g,id){
-  const x=298,y=139;
-  if(id==="h_frame"||id==="u_frame"){
-    const right=id==="h_frame"?423:309;
-    rect(g,145,65,right-145,150,classes.air);
-    hPartition(g,66,145,right);hPartition(g,212,145,right);
-    vPartition(g,x,64,214,[gap(y,37)]);
-    line(g,145,69,145,207,"hr-cabinet-open-edge");
-    if(id==="h_frame")line(g,right,69,right,207,"hr-cabinet-open-edge");
+  const wood=[],y=139,r=35;
+  const left=145, top=62, bottom=216, hFrame=id==="h_frame", uFrame=id==="u_frame";
+  const right=hFrame?423:302;
+  const x=hFrame?(left+right)/2:298;
+  if(hFrame||uFrame){
+    rect(g,left,top+WALL,right-left,bottom-top-2*WALL,classes.air);
+    hPartition(wood,top+WALL/2,left,right);
+    hPartition(wood,bottom-WALL/2,left,right);
+    vPartition(wood,x,top,bottom,[gap(y,r)]);
+    joinedStock(g,wood);
+    line(g,left,top+WALL,left,bottom-WALL,"hr-cabinet-open-edge");
+    if(hFrame)line(g,right,top+WALL,right,bottom-WALL,"hr-cabinet-open-edge");
   }else if(id!=="unbaffled"){
     const t=id==="infinite_baffle"?34:59,b=id==="infinite_baffle"?245:219;
-    vPartition(g,x,t,b,[gap(y,36)]);
+    vPartition(wood,x,t,b,[gap(y,r)]);
+    joinedStock(g,wood);
     if(id==="infinite_baffle"){
       line(g,x-18,t+7,x+18,t-4,classes.line);
       line(g,x-18,b+4,x+18,b-7,classes.line);
     }
   }
-  driver(g,x,y,35);
+  driver(g,x,y,r);
 }
 function basicBand(g,id){
-  box(g,93,48,412,188);
-  const mid=296, drive=139, p2=192;
-  vPartition(g,mid,48+WALL,236-WALL,[gap(drive,27),...(id==="bp6s"?[gap(p2,11)]:[])]);
+  const wood=[], mid=296, drive=139, p2=192;
+  directBox(g,wood,[93,48,412,188],{left:id==="bp6p"?[gap(179,12)]:[],right:[gap(171,12)]});
+  vPartition(wood,mid,48+WALL,236-WALL,[gap(drive,27),...(id==="bp6s"?[gap(p2,11)]:[])]);
+  joinedStock(g,wood);
   driver(g,mid,drive,27,180);
   port(g,505,171,64,24,180,{outside:true});
   if(id==="bp6p")port(g,93,179,60,24,0,{outside:true});
   if(id==="bp6s")port(g,mid-38,p2,79,22);
 }
 function stackedBand(g,id){
-  box(g);
-  const upper=96, lower=185, mid=140, left=68+WALL, div=360, right=532-WALL, mount=222;
+  const wood=[],upper=96, lower=185, mid=140, left=68+WALL, div=360, right=532-WALL, mount=222;
   const is8=id==="bp8s"||id==="bp8p", second=id==="bp8p", series=id==="bp8s";
-  vPartition(g,div,48+WALL,is8?236-WALL:mid,[gap(upper,10),...(second?[gap(lower,10)]:[])]);
-  hPartition(g,mid,left,is8?div:right,[gap(mount,28),...(series?[gap(304,10)]:[])]);
+  directBox(g,wood,DEFAULT_BOX,{right:[gap(is8?mid:upper,12),...(id==="bpc"?[gap(lower,11)]:[])]});
+  vPartition(wood,div,48+WALL,is8?236-WALL:mid,[gap(upper,10),...(second?[gap(lower,10)]:[])]);
+  hPartition(wood,mid,left,is8?div:right,[gap(mount,28),...(series?[gap(304,10)]:[])]);
+  joinedStock(g,wood);
   driver(g,mount,mid,28,90);
   port(g,div-34,upper,70,20);
   if(series)port(g,304,mid-24,48,20,90);
@@ -315,16 +366,19 @@ function stackedBand(g,id){
   if(id==="bpc")port(g,532,lower,54,22,180,{outside:true});
 }
 function bandA(g){
-  box(g);
-  hPartition(g,143,68+WALL,532-WALL,[gap(209,28),gap(357,12.5)]);
+  const wood=[];
+  directBox(g,wood,DEFAULT_BOX,{right:[gap(94,10.5),gap(189,12)]});
+  hPartition(wood,143,68+WALL,532-WALL,[gap(209,28),gap(357,12.5)]);
+  joinedStock(g,wood);
   driver(g,209,143,28,90);
   port(g,357,105,76,25,90);port(g,532,94,66,21,180,{outside:true});port(g,532,189,66,24,180,{outside:true});
 }
 function dualReflex(g,id){
-  box(g);
-  const isAbc=id==="abc", mid=isAbc?331:307;
-  mouth(g,68,127,65);driver(g,72,127,30);
-  vPartition(g,mid,48+WALL,236-WALL,[gap(178,11)]);
+  const wood=[], isAbc=id==="abc", mid=isAbc?331:307;
+  directBox(g,wood,DEFAULT_BOX,{left:[gap(127,30)],right:[gap(178,12.5)],bottom:isAbc?[gap(204,11)]:[]});
+  vPartition(wood,mid,48+WALL,236-WALL,[gap(178,11)]);
+  joinedStock(g,wood);
+  driver(g,72,127,30);
   port(g,mid-39,178,78,22);port(g,532,178,61,25,180,{outside:true});
   if(isAbc)port(g,204,236,54,22,-90,{outside:true});
 }
