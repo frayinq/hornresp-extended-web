@@ -82,10 +82,16 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
     const caption=el("span","hr-record-tab-caption");
     const marker=el("span","hr-record-tab-dirty","●");
     marker.setAttribute("aria-hidden","true");
-    button.append(caption,marker);
+    const checkbox=el("span","hr-record-tab-include");
+    checkbox.hidden=true;
+    checkbox.setAttribute("aria-hidden","true");
+    button.append(checkbox,caption,marker);
     const close=el("button","hr-record-tab-close","×");
     close.type="button";
-    button.addEventListener("click",()=>onSelect(id));
+    button.addEventListener("click",()=>{
+      if(!checkbox.hidden)onCompareRecord?.(id,checkbox.dataset.checked!=="true");
+      else onSelect(id);
+    });
     close.addEventListener("click",()=>onClose(id));
     button.addEventListener("keydown",event=>{
       const i=order.indexOf(id);
@@ -105,17 +111,10 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
       event.preventDefault();
       const next=order[j];
       records.get(next)?.button.focus();
-      if(next!==activeId) onSelect(next);
+      if(next!==activeId && compare.getAttribute("aria-pressed")!=="true") onSelect(next);
     });
-    const checkboxLabel=el("label","hr-record-tab-compare");
-    const checkbox=el("input","hr-record-tab-include");
-    checkbox.type="checkbox";
-    checkboxLabel.hidden=true;
-    checkbox.addEventListener("change",()=>onCompareRecord?.(id,checkbox.checked));
-    checkbox.addEventListener("focus",()=>reveal({item}));
-    checkboxLabel.append(checkbox);
-    item.append(checkboxLabel,button,close);
-    return {item,button,caption,marker,close,checkboxLabel,checkbox};
+    item.append(button,close);
+    return {item,button,caption,marker,close,checkbox};
   }
   function reveal(record) {
     if(!record) return;
@@ -141,6 +140,7 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
     const checked=new Set(compareIds);
     compare.disabled=!tabs.some(tab=>tab.kind!=="comparison");
     compare.setAttribute("aria-pressed",String(compareEnabled&&!compare.disabled));
+    list.setAttribute("role",compareEnabled?"group":"tablist");
     activeId=ids.has(selected)?selected:null;
     order=tabs.map(tab=>tab.id);
     for(const [id,node] of records) if(!ids.has(id)) {
@@ -159,19 +159,26 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
       const selected=tab.id===activeId;
       const label=titleFor(tab);
       const isComparison=tab.kind==="comparison";
-      node.checkboxLabel.hidden=!compareEnabled||isComparison;
-      node.checkbox.checked=checked.has(tab.id);
-      node.checkbox.setAttribute("aria-label","Include "+label+" in comparison");
-      node.checkboxLabel.title="Include "+label+" in comparison";
+      node.checkbox.hidden=!compareEnabled||isComparison;
+      node.checkbox.dataset.checked=String(checked.has(tab.id));
       if(isComparison && !compareHost) node.button.removeAttribute("aria-controls");
       else node.button.setAttribute("aria-controls",isComparison ? compareHost.id : infoHost.id);
       node.caption.textContent=label;
       node.marker.hidden=!tab.dirty;
       node.item.dataset.selected=String(selected);
-      node.button.tabIndex=selected || (activeId==null && tab.id===order[0]) ? 0 : -1;
-      node.button.setAttribute("aria-selected",String(selected));
-      node.button.setAttribute("aria-label",label+(tab.dirty ? ", unsaved changes" : ""));
-      node.button.title=label+(tab.dirty ? " (unsaved changes)" : "");
+      const toggles=!node.checkbox.hidden;
+      const included=checked.has(tab.id);
+      node.button.tabIndex=toggles || selected || (activeId==null && tab.id===order[0]) ? 0 : -1;
+      node.button.setAttribute("role",toggles?"button":"tab");
+      if(toggles){
+        node.button.removeAttribute("aria-selected");
+        node.button.setAttribute("aria-pressed",String(included));
+      }else{
+        node.button.removeAttribute("aria-pressed");
+        node.button.setAttribute("aria-selected",String(selected));
+      }
+      node.button.setAttribute("aria-label",(toggles?(included?"Exclude ":"Include "):"")+label+(tab.dirty ? ", unsaved changes" : ""));
+      node.button.title=(toggles?(included?"Exclude ":"Include "):"")+label+(tab.dirty ? " (unsaved changes)" : "");
       node.close.tabIndex=selected ? 0 : -1;
       node.close.setAttribute("aria-label","Close "+label);
       node.close.title="Close "+label;
