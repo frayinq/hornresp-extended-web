@@ -25,7 +25,7 @@ test('saved drivers override a matching bundled name; removing override restores
   ]);
 });
 test('a bundled SLE preset can be pasted without replacing enclosure geometry',()=>{
-  const {driver}=BUNDLED_DRIVERS.find(x=>x.name==='Dayton UMII-8 D2 (Series) - [SLE]');
+  const {driver}=BUNDLED_DRIVERS.find(x=>x.name==='Dayton UMII-8 D2 (Series)');
   const sections={main:[{a:2,b:3,l:15}]};
   const r=applyDriverToRecord({id:'tapped',values:{S1:2,Re:8},sections},driver);
   assert.equal(r.values.Re,4.04);

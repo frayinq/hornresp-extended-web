@@ -1,4 +1,4 @@
-const {driverXmax,setDriverXmax,driverPmax,setDriverPmax,driverDimensions,setDriverDimension}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
+const {driverXmax,setDriverXmax,driverPmax,setDriverPmax,driverDimensions,setDriverDimension,hasSemiInductanceParameters}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 const {unitOptions,resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 /**
  * Focused E-M / Thiele-Small editor. Native metric numbers are maintained in
@@ -659,6 +659,7 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   }
   function refresh(notify) {
     const derived=deriveDriver(source,nativeSpecs);
+    derived.errors.push(...semiValidation());
     for(const k of DRIVER_KEYS) {
       if(own(derived.values,k)) state.values[k]=derived.values[k];
       else delete state.values[k];
@@ -675,9 +676,70 @@ export function renderDriverTable({container,state,template,units="metric",onUni
     setDriverXmax(state,null);xmaxInput.value="";xmaxInput.setCustomValidity("");paintXmax();
     setDriverPmax(state,null);pmaxInput.value="";pmaxInput.setCustomValidity("");paintPmax();
     for(const [key,{input,paint}] of Object.entries(dimInputs)){setDriverDimension(state,key,null);input.value="";input.setCustomValidity("");paint();}
+    for(const [key,input] of semiInputs){delete extras[key]; input.value=""; if(state.hornrespDriver?.extra)delete state.hornrespDriver.extra[key];}
+    if(state.hornrespDriver?.extra)state.hornrespDriver.extra.SemiInductance=0;
+    semiEnabled.checked=false;semiGrid.hidden=true;
     for(const row of Object.values(rows)) row.input.value="";
     refresh(true); rows.Sd.input.focus();
   });
+  // Store the five Hornresp file measurements with the driver; basic Le is independent.
+  const semi=el("details","hr-driver-semi");
+  const summary=el("summary",null,"Semi-inductance");
+  const semiLabel=el("label",null,"Use semi-inductance ");
+  const semiEnabled=el("input");semiEnabled.type="checkbox";semiLabel.prepend(semiEnabled);
+  const semiNote=el("p","hr-driver-note","Enter the five advanced parameters from Hornresp. This circuit replaces the simple Re/Le voice-coil model when enabled.");
+  const semiGrid=el("div","hr-driver-semi-grid");
+  const extras={...(state.hornrespDriver?.extra||{})}, semiInputs=new Map();
+  semiEnabled.checked=extras.SemiInductance===1;
+  semi.open=semiEnabled.checked;
+  semiGrid.hidden=!semiEnabled.checked;
+  semi.append(summary,semiLabel,semiNote,semiGrid);
+  panel.insertBefore(semi,status);
+  const semiSpecs=[
+    ["rePrime","Re′","Ω",false,"Series resistance of the advanced voice-coil circuit."],
+    ["Leb","Leb","mH",false,"Series inductance of the advanced voice-coil circuit."],
+    ["semiLe","Le","mH",true,"Inductance in the parallel branch. This is not the basic Le above."],
+    ["Ke","Ke","Ω·s½",true,"Semi-inductance coefficient in the frequency-dependent branch."],
+    ["Rss","Rss","Ω",true,"Resistance in the parallel branch."]
+  ];
+  for(const [key,name,unit,positive,help] of semiSpecs) {
+    const row=el("label","hr-driver-semi-row",name);
+    const field=el("span","hr-unit-entry");
+    const input=el("input","editor-number");
+    input.type="number";input.step="any";input.min="0";input.inputMode="decimal";
+    input.title=help+" "+(positive?"Must be greater than zero.":"Use zero or a positive number.");
+    input.setAttribute("aria-label",name+" ("+unit+") semi-inductance");
+    input.value=finite(extras[key])?String(extras[key]):"";
+    field.append(input,el("span","hr-input-unit",unit));row.append(field);semiGrid.append(row);
+    semiInputs.set(key,input);
+    input.addEventListener("input",()=>{
+      if(finite(input.valueAsNumber)&&input.valueAsNumber>=0)extras[key]=input.valueAsNumber;
+      else delete extras[key];
+      saveSemi();
+    });
+  }
+  function saveSemi(){
+    const extra={...(state.hornrespDriver?.extra||{}),SemiInductance:semiEnabled.checked?1:0};
+    for(const [key] of semiSpecs){if(finite(extras[key]))extra[key]=extras[key];else delete extra[key];}
+    if(semiEnabled.checked)extra.LossyLe=0;
+    state.hornrespDriver={...(state.hornrespDriver||{}),extra};
+    refresh(true);
+  }
+  semiEnabled.addEventListener("change",()=>{semiGrid.hidden=!semiEnabled.checked;saveSemi();});
+  function semiValidation() {
+    if(!semiEnabled.checked){
+      for(const input of semiInputs.values())input.removeAttribute("aria-invalid");
+      return [];
+    }
+    const invalid=semiSpecs.filter(([key,, ,positive])=>{
+      const input=semiInputs.get(key);
+      const v=extras[key];
+      const bad=input.validity.badInput||!finite(v)||v<0||(positive&&v===0);
+      if(bad)input.setAttribute("aria-invalid","true");else input.removeAttribute("aria-invalid");
+      return bad;
+    });
+    return !hasSemiInductanceParameters(extras)||invalid.length?["Enter valid semi-inductance values for "+invalid.map(x=>x[1]).join(", ")+"."]:[];
+  }
   container.append(panel);
   refresh(false);
   return panel;

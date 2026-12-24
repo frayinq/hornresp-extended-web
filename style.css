@@ -937,3 +937,25 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 .editor-maximum-option input{margin:0;flex:none}
 .editor-maximum-option:has(input:disabled){opacity:.6;cursor:default}
 .editor-maximum-output .editor-muted{margin:.1rem 0 0}
+
+.hr-driver-semi{margin:.55rem 0 .35rem;padding:.32rem .45rem;border:1px solid var(--line)}
+.hr-driver-semi summary{cursor:pointer;font-size:.87rem;font-weight:650}
+.hr-driver-semi>label{display:flex;align-items:center;gap:.35rem;margin-block:.42rem;font-size:.84rem}
+.hr-driver-semi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.2rem,1fr));max-width:31rem;gap:.24rem .5rem}
+.hr-driver-semi-row{display:flex;align-items:center;gap:.3rem;font-size:.84rem}
+.hr-driver-semi-row .hr-unit-entry{margin-inline-start:auto}
+.hr-driver-semi-row input{width:5.3rem}
+
+/* Explicit driver rows allow a real semi-inductance badge, unlike native options
+   which only support one unstyled text label. The badge never shrinks. */
+.hr-driver-database-dialog{width:min(31rem,calc(100vw - 1.5rem))!important}
+.hr-driver-picker-wrap{display:grid;gap:.35rem;min-width:0}
+.hr-driver-picker-list{position:relative;box-sizing:border-box;width:100%;min-width:0;height:9.55rem;max-height:clamp(6rem,calc(100dvh - 14rem),16rem);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border:1px solid var(--line-strong);border-radius:3px;background:var(--hr-theme-input,var(--paper));color:var(--hr-theme-input-text,var(--ink));font-size:.875rem}
+.hr-driver-picker-option{display:flex;align-items:center;gap:.4rem;padding:.14rem .45rem;min-height:1.35rem;min-width:0;cursor:default}
+.hr-driver-picker-option:hover{background:var(--hr-theme-button-hover,var(--surface))}
+.hr-driver-picker-option[aria-selected=true]{background:var(--hr-theme-plot-button-on,var(--surface));box-shadow:inset 2px 0 var(--accent)}
+.hr-driver-picker-name{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr-driver-picker-sle{flex:0 0 auto;white-space:nowrap;padding:.06rem .28rem;border:1px solid #779d97;border-radius:3px;background:#e0f0ec;color:#28584f;font-size:.67rem;line-height:1.1;font-weight:750;letter-spacing:.025em}
+
+html[data-hr-theme=dark] .hr-driver-picker-sle{border-color:#658e85;background:#24453f;color:#c0e6dc}
+@media(forced-colors:active){.hr-driver-picker-sle{border-color:ButtonText;color:ButtonText;background:ButtonFace}}

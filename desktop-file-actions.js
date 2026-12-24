@@ -4,7 +4,8 @@
  */
 const {recordLibraryLink,createLocalRecordCopy}=await import(new URL("./record-library.js"+new URL(import.meta.url).search,import.meta.url));
 const { BUNDLED_DRIVERS } = await import(new URL("./bundled-drivers.js"+new URL(import.meta.url).search,import.meta.url));
-const { cleanHornrespDriverData, hornrespDriverDownload } = await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
+const {createDriverPickerList}=await import(new URL("./driver-picker-list.js"+new URL(import.meta.url).search,import.meta.url));
+const { cleanHornrespDriverData, hornrespDriverDownload, prepareSelectedDriver, driverPickerLabel, driverPickerMatchesQuery } = await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 
 const STORE = {
   records: "hornresp.desktop.saved-records.v1",
@@ -140,7 +141,7 @@ export function applyDriverToRecord(state, clipboard) {
   const driver = checkedClipboard(clipboard), next = copy(state);
   for (const key of NATIVE) delete next.values[key];
   Object.assign(next.values, driver.values);
-  if(driver.hornrespDriver)next.hornrespDriver=driver.hornrespDriver;
+  if(driver.hornrespDriver)next.hornrespDriver=prepareSelectedDriver(driver.hornrespDriver);
   else delete next.hornrespDriver;
   if (driver.provided) {
     // The editor recalculates inferred/missing values for this enclosure. Retain
@@ -424,7 +425,10 @@ export function createDesktopFileActions({
   const priorUse=storedObject(storage,STORE.driverUse,{});
   const driverUse=new Map(plain(priorUse)?Object.entries(priorUse)
     .filter(([key,value])=>key.length<=200 && timestamp(value)):[]);
-  const driverRecency=entry=>Math.max(timestamp(entry.updated),timestamp(driverUse.get(driverUseKey(entry))));
+  // Read the old bundled recency keys for exactly the four renamed presets.
+  const renamedBundled=new Set(["Dayton MX15 D2 (Series)","Dayton UMII-8 D2 (Series)","Sundown Ev3 12 D2 (Series)","Sundown Xv3 15 D2 (Series)"]);
+  const driverRecency=entry=>Math.max(timestamp(entry.updated),timestamp(driverUse.get(driverUseKey(entry))),
+    entry.builtIn&&renamedBundled.has(entry.name)?timestamp(driverUse.get(driverUseKey({...entry,name:entry.name+" - [SLE]"}))):0);
   const recordRecency=entry=>Math.max(timestamp(entry.updated),timestamp(entry.lastUsed));
   function markDriverUsed(entry) {
     if(entry.current)return;
@@ -523,7 +527,7 @@ export function createDesktopFileActions({
     ensureDialogAvailable();
     const driver=imported||driverClipboardRecord(getState());
     const s=dialogShell(imported?"Import Hornresp driver":"Copy driver to database",imported
-      ?"Save this driver to your browser’s database. Power/excursion limits and advanced inductance and damping settings are kept for export but are not used by the simulator."
+      ?"Save this driver to your browser’s database. Complete semi-inductance measurements will be enabled when the driver is pasted into a record. The imported file metadata is retained for export."
       :"Save these driver parameters in this app. The enclosure is not included.");
     const name=labeledInput(s.content,"Driver name");
     name.value=driver.hornrespDriver?.name||"";
@@ -562,7 +566,7 @@ export function createDesktopFileActions({
     let shown=[],downloadButton;
     function refresh(){
       shown=updatePickerList(list,shown,sortedEntries(entries.filter(sorting.matches),sorting.order(),driverRecency),
-        entry=>entry.current?"Current record: "+entry.name:entry.name);
+        entry=>(entry.current?"Current record: ":"")+driverPickerLabel(entry));
       if(downloadButton)downloadButton.disabled=!shown.length;
       s.report(shown.length?"":"No drivers match this filter.");
     }
@@ -583,22 +587,24 @@ export function createDesktopFileActions({
     ensureDialogAvailable();
     if(!isDesign(getState())||getState().stockReadOnly) throw new Error("Open or create an editable enclosure before pasting a driver.");
     const s=dialogShell("Paste driver from database","Select a bundled or saved driver to replace the current record's driver parameters.");
+    s.modal.classList.add("hr-driver-database-dialog");
     const search=labeledInput(s.content,"Search driver names","search");
     const sorting=createPickerSort(s.content,{storage,purpose:"paste-driver-from-db",refresh,report:s.report});
-    const list=selectList(s.content,"Stored drivers");
+    const picker=createDriverPickerList(s.content,"Stored drivers"),list=picker.element;
     let entries=availableDrivers(storage);
     let shown=[],pending=null,pasteButton,removeButton;
     function refresh(){
       const needle=search.value.trim().toLocaleLowerCase();
-      const next=sortedEntries(entries.filter(x=>sorting.matches(x)&&x.name.toLocaleLowerCase().includes(needle)),sorting.order(),driverRecency);
-      shown=updatePickerList(list,shown,next,x=>x.name);
+      const next=sortedEntries(entries.filter(x=>sorting.matches(x)&&driverPickerMatchesQuery(x,needle)),sorting.order(),driverRecency);
+      const selected=shown[picker.selectedIndex];
+      shown=next;picker.setRows(shown,shown.indexOf(selected));
       pending=null;
       if(pasteButton) pasteButton.disabled=!shown.length;
-      if(removeButton) removeButton.disabled=!shown.length || shown[list.selectedIndex]?.builtIn!==false;
+      if(removeButton) removeButton.disabled=!shown.length || shown[picker.selectedIndex]?.builtIn!==false;
       s.report(shown.length?"":entries.length?"No matching drivers.":"No drivers in the local database yet.");
     }
     const paste=async()=>{
-      const selected=shown[list.selectedIndex];
+      const selected=shown[picker.selectedIndex];
       if(!selected)return;
       await replaceDriver(selected.driver);
       markDriverUsed(selected);
@@ -606,7 +612,7 @@ export function createDesktopFileActions({
       s.dismiss();
     };
     removeButton=s.button("Remove local driver",()=>{
-      const selected=shown[list.selectedIndex];
+      const selected=shown[picker.selectedIndex];
       if(!selected || selected.builtIn)return;
       if(pending!==selected){pending=selected;s.report("Press Remove local driver again to remove "+selected.name+".");return;}
       const next=removeLocalDriverEntries(localDriverEntries(storage),selected);
@@ -614,7 +620,7 @@ export function createDesktopFileActions({
     });
     s.button("Cancel",()=>s.dismiss());
     pasteButton=s.button("Paste selected",paste);
-    list.addEventListener("change",()=>{ pending=null; removeButton.disabled=shown[list.selectedIndex]?.builtIn!==false; });
+    list.addEventListener("change",()=>{ pending=null; removeButton.disabled=shown[picker.selectedIndex]?.builtIn!==false; });
     list.addEventListener("dblclick",()=>paste().catch(error=>s.report(error.message)));
     list.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();paste().catch(error=>s.report(error.message));}});
     search.addEventListener("input",()=>{pending=null;refresh();});

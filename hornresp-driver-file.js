@@ -30,6 +30,40 @@ export function cleanHornrespDriverData(data) {
     ? {name,extra,...(Object.keys(dimensionsCm).length?{dimensionsCm}:{})} : undefined;
 }
 
+/** Availability is determined by the five measured circuit values, not the
+ * stored checkbox flag or a name suffix. Zero is allowed only for Re′ / Leb. */
+export function hasSemiInductanceParameters(extra) {
+  return ["rePrime","Leb","semiLe","Ke","Rss"].every(key=>{
+    const v=extra?.[key];
+    return Number.isFinite(v)&&(key==="rePrime"||key==="Leb"?v>=0:v>0);
+  });
+}
+
+/** A replacement driver is a new selection. Default to its complete advanced
+ * circuit, independent of the source file's enabled flag. Do not call this
+ * during ordinary record loading/rendering, which preserves the user toggle. */
+export function prepareSelectedDriver(data) {
+  const next=cleanHornrespDriverData(data);
+  if(!next)return undefined;
+  if(hasSemiInductanceParameters(next.extra)){
+    next.extra.SemiInductance=1;next.extra.LossyLe=0;
+  }else if(next.extra.SemiInductance===1)next.extra.SemiInductance=0;
+  return next;
+}
+
+/** Show the stored display name honestly. SLE availability is separate metadata. */
+export function driverPickerDisplayName(entry) {
+  return String(entry?.name??"");
+}
+export function driverPickerLabel(entry) {
+  return driverPickerDisplayName(entry)+(hasSemiInductanceParameters(entry?.driver?.hornrespDriver?.extra)?" · SLE":"");
+}
+export function driverPickerMatchesQuery(entry,query) {
+  const needle=String(query??"").trim().toLocaleLowerCase();
+  if(needle==="sle"||needle==="[sle]")return hasSemiInductanceParameters(entry?.driver?.hornrespDriver?.extra);
+  return driverPickerLabel(entry).toLocaleLowerCase().includes(needle);
+}
+
 /** Xmax is optional one-way peak displacement (mm), not a T/S inference. */
 export function driverXmax(state) {
   const n=state?.hornrespDriver?.extra?.Xmax;

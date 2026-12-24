@@ -496,7 +496,7 @@ export const BUNDLED_DRIVERS = [
     }
   },
   {
-    "name": "Dayton MX15 D2 (Series) - [SLE]",
+    "name": "Dayton MX15 D2 (Series)",
     "driver": {
       "format": "hornresp-driver",
       "version": 1,
@@ -510,7 +510,7 @@ export const BUNDLED_DRIVERS = [
         "Re": 3.99
       },
       "hornrespDriver": {
-        "name": "Dayton MX15 D2 (Series) - [SLE]",
+        "name": "Dayton MX15 D2 (Series)",
         "extra": {
           "Pmax": 800,
           "Xmax": 19,
@@ -1288,7 +1288,7 @@ export const BUNDLED_DRIVERS = [
     }
   },
   {
-    "name": "Dayton UMII-8 D2 (Series) - [SLE]",
+    "name": "Dayton UMII-8 D2 (Series)",
     "driver": {
       "format": "hornresp-driver",
       "version": 1,
@@ -1302,7 +1302,7 @@ export const BUNDLED_DRIVERS = [
         "Re": 4.04
       },
       "hornrespDriver": {
-        "name": "Dayton UMII-8 D2 (Series) - [SLE]",
+        "name": "Dayton UMII-8 D2 (Series)",
         "extra": {
           "Pmax": 400,
           "Xmax": 13.5,
@@ -2938,7 +2938,7 @@ export const BUNDLED_DRIVERS = [
     }
   },
   {
-    "name": "Sundown Ev3 12 D2 (Series) - [SLE]",
+    "name": "Sundown Ev3 12 D2 (Series)",
     "driver": {
       "format": "hornresp-driver",
       "version": 1,
@@ -2952,7 +2952,7 @@ export const BUNDLED_DRIVERS = [
         "Re": 6.66
       },
       "hornrespDriver": {
-        "name": "Sundown Ev3 12 D2 (Series) - [SLE]",
+        "name": "Sundown Ev3 12 D2 (Series)",
         "extra": {
           "Pmax": 2500,
           "Xmax": 30,
@@ -3004,7 +3004,7 @@ export const BUNDLED_DRIVERS = [
     }
   },
   {
-    "name": "Sundown Xv3 15 D2 (Series) - [SLE]",
+    "name": "Sundown Xv3 15 D2 (Series)",
     "driver": {
       "format": "hornresp-driver",
       "version": 1,
@@ -3018,7 +3018,7 @@ export const BUNDLED_DRIVERS = [
         "Re": 3.45
       },
       "hornrespDriver": {
-        "name": "Sundown Xv3 15 D2 (Series) - [SLE]",
+        "name": "Sundown Xv3 15 D2 (Series)",
         "extra": {
           "Pmax": 2500,
           "Xmax": 30,
