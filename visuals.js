@@ -150,7 +150,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
   container.classList.add('hr-plot-dashboard');
   container.replaceChildren(toolbar, grid, emptyGrid);
   const charts = new Map();
-  const visibility = new Set(panels.map(([id]) => id).filter(id=>Array.isArray(initialVisibility)?initialVisibility.includes(id):id!=='driver-power'));
+  const visibility = new Set(panels.map(([id]) => id).filter(id=>Array.isArray(initialVisibility)?initialVisibility.includes(id):true));
   const muted = new Set();
   const seenTraces = new Set();
   const unitsByPanel = new Map();
