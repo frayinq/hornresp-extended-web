@@ -11,7 +11,7 @@ function csvValue(value) {
   return '"'+(/^\s*[=+@-]/.test(label)?"'":"")+label.replaceAll('"','""')+'"';
 }
 
-function graphCsv(graph) {
+export function graphCsv(graph) {
   const {frequencies,traces,visibleRange:[start,end],unit}=graph;
   const rows=[['Frequency (Hz)', ...traces.map(t=>csvValue(t.label+(unit?' ('+unit+')':'')))].join(',')];
   for(let i=start;i<=end;i++) {
@@ -30,7 +30,7 @@ function graphCsv(graph) {
 export function createWebContextMenu({
   doc=document, run=()=>{}, setStatus=()=>{}, workspaceState=()=>({}),
   describeGraph=()=>null, editGraphAxes=()=>{}, resetGraphAxis=()=>{}, hideGraph=()=>{},
-  canSendToRew=()=>false, sendToRew=()=>{}
+  canSendToRew=()=>false, sendToRew=()=>{}, canExportCurve=()=>false, exportCurve=()=>{}, downloadGraphCsv=()=>{}
 }={}) {
   const win=doc.defaultView;
   const menu=doc.createElement('div');
@@ -164,6 +164,16 @@ export function createWebContextMenu({
       if(!live||!canSendToRew(panel,live))throw new Error('Run a simulation to open this graph in REW.');
       return sendToRew(panel,live);
     }));
+    if(graph&&canExportCurve(graph))rows.push(make(graph.id==='impedance'?'Export impedance (.zma)':'Export frequency response (.frd)',()=>{
+      const live=describeGraph(panel);
+      if(!live||!canExportCurve(live))throw new Error('Calculate compatible curves before exporting.');
+      return exportCurve(live);
+    }));
+    if(graph?.traces?.length&&graph.visibleRange[0]>=0)rows.push(make('Export '+name.toLowerCase()+' (.csv)',()=>{
+      const live=describeGraph(panel), csv=live&&graphCsv(live);
+      if(!csv)throw new Error('No visible graph data is available to export.');
+      return downloadGraphCsv(live,csv);
+    }));
     rows.push(line,make('Hide this graph',()=>hideGraph(panel)));
     return [name,rows];
   }
@@ -270,7 +280,7 @@ export function createWebContextMenu({
     menu.style.left=clamp(x,left+pad,left+w-box.width-pad)+'px';
     menu.style.top=clamp(y,top+pad,top+h-box.height-pad)+'px';
   }
-  function open(el,x,y) {
+  function open(el,x,y,keyboard=false) {
     close();
     if(!el?.isConnected||menu.contains(el))return;
     host=currentDialog(el)||doc.body;
@@ -297,7 +307,7 @@ export function createWebContextMenu({
     }
     host.append(menu);menu.hidden=false;
     try {menu.showPopover?.();}catch{}
-    position(x,y);focus(options()[0]||menu);
+    position(x,y);focus(keyboard?(options()[0]||menu):menu);
   }
   function keydown(event) {
     if(!menu.hidden) {
@@ -317,7 +327,7 @@ export function createWebContextMenu({
       event.preventDefault();event.stopPropagation();
       const target=(!menu.hidden&&origin?.isConnected?origin:doc.activeElement)||doc.body;
       const box=target.getBoundingClientRect();
-      open(target,Math.max(0,box.left),Math.max(0,Math.min(box.bottom,win.innerHeight)));
+      open(target,Math.max(0,box.left),Math.max(0,Math.min(box.bottom,win.innerHeight)),true);
     }
   }
   function contextmenu(event) {

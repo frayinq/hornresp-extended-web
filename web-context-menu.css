@@ -1,4 +1,5 @@
 .hr-context[hidden]{display:none}
+.hr-context:focus{outline:none}
 .hr-context {
   position:fixed; inset:auto; margin:0; z-index:1250;
   display:grid; align-content:start; gap:.13rem;
