@@ -857,10 +857,7 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
   gap:.4rem;align-content:stretch;grid-auto-flow:row dense;min-width:0;
   container:hr-dashboard/inline-size;
 }
-.independent-model-workspace:is([data-item-count="0"],[data-item-count="1"],[data-item-count="2"]){--hr-tile-rows:1}
-.independent-model-workspace:is([data-item-count="3"],[data-item-count="4"]){--hr-tile-rows:2}
-.independent-model-workspace:is([data-item-count="5"],[data-item-count="6"]){--hr-tile-rows:3}
-.independent-model-workspace:is([data-item-count="7"],[data-item-count="8"]){--hr-tile-rows:4}
+.independent-model-workspace{--hr-tile-rows:var(--hr-tile-rows-two,1)}
 .independent-model-workspace .charts-pane,
 .independent-model-workspace #plots.hr-plot-dashboard,
 .independent-model-workspace .hr-plot-grid{display:contents}
@@ -895,13 +892,14 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
   .chart-workspace.independent-model-workspace{overflow:auto;scrollbar-gutter:stable;min-height:0}
   .workspace[data-layout-priority=controls] .independent-model-workspace{--hr-tile-row:minmax(15.5rem,1fr)}
   .workspace[data-layout-priority=graphs] .independent-model-workspace{--hr-tile-row:minmax(9rem,1fr)}
+  .workspace[data-layout-priority=graphs] .independent-model-workspace[data-many-tiles=true]{--hr-tile-row:minmax(13rem,1fr)}
   .independent-model-workspace #response-controls{position:sticky;top:0;z-index:6}
   .independent-model-workspace #system-model-pane{scroll-margin-top:.2rem}
 }
 @media(min-width:1700px) and (min-height:650px){
-  .workspace[data-layout-priority=graphs] .independent-model-workspace:is([data-item-count="6"],[data-item-count="7"],[data-item-count="8"]){grid-template-columns:repeat(3,minmax(0,1fr))}
-  .workspace[data-layout-priority=graphs] .independent-model-workspace[data-item-count="6"]{--hr-tile-rows:2}
-  .workspace[data-layout-priority=graphs] .independent-model-workspace:is([data-item-count="7"],[data-item-count="8"]){--hr-tile-rows:3}
+  .workspace[data-layout-priority=graphs] .independent-model-workspace[data-dense-tiles=true]{
+    grid-template-columns:repeat(3,minmax(0,1fr));--hr-tile-rows:var(--hr-tile-rows-three,1)
+  }
 }
 @media(max-width:1000px),(max-height:649px){
   .chart-workspace.independent-model-workspace{display:flex;flex-direction:column}
@@ -932,3 +930,4 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 .spec-summary-notes{display:flex;align-items:center;gap:.4rem;margin:.6rem 0}
 .spec-summary-status{font-size:.85rem;min-height:1.2em;margin:.25rem 0;color:var(--muted)}
 .spec-summary-actions{display:flex;justify-content:flex-end;gap:.4rem;flex-wrap:wrap}
+

@@ -368,7 +368,14 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const count=visibility.size+Number(hasModel);
     grid.dataset.count=String(count);
     grid.dataset.modelVisible=String(hasModel);
-    if(workspace){workspace.dataset.itemCount=String(count);workspace.dataset.modelVisible=String(hasModel);}
+    if(workspace){
+      workspace.dataset.itemCount=String(count);
+      workspace.dataset.modelVisible=String(hasModel);
+      workspace.dataset.denseTiles=String(count>=6);
+      workspace.dataset.manyTiles=String(count>=9);
+      workspace.style.setProperty('--hr-tile-rows-two',String(Math.max(1,Math.ceil(count/2))));
+      workspace.style.setProperty('--hr-tile-rows-three',String(Math.max(1,Math.ceil(count/3))));
+    }
     grid.hidden=visibility.size===0;
     emptyGrid.hidden=visibility.size!==0;
   }
