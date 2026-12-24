@@ -1,4 +1,5 @@
 const { ampPowerEstimate } = await import(new URL("./amp-power.js"+new URL(import.meta.url).search,import.meta.url));
+const {unitOptions,resolveUnit,normalizeUnitProfile}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 /** Hornresp geometry editor and draft-only New Record wizard. */
 const { DRIVER_KEYS, renderDriverTable } = await import(new URL("./driver-table.js"+new URL(import.meta.url).search,import.meta.url));
 const diagramModule = (path) => new URL(path+new URL(import.meta.url).search,import.meta.url);
@@ -162,16 +163,7 @@ const choices = (a) => (a || []).map((x) => Array.isArray(x) ? {value:x[0],label
   (typeof x === "object" && x !== null) ? x : {value:x,label:String(x)});
 const fmt = (v, sig = 9) => Number.isFinite(Number(v)) ? String(Number(Number(v).toPrecision(sig))) : "";
 /** Convert only display units; all state remains in the schema's original units. */
-export function editorUnits(unit, system) {
-  const u = (unit || "").toLowerCase().replace(/[\s^]/g, "").replaceAll("³","3").replaceAll("²","2");
-  const imperial = system === "imperial";
-  if (["cm2","sqcm","cm²"].includes(u)) return [imperial ? NS.area : 1, imperial ? "in²" : "cm²"];
-  if (["cm"].includes(u)) return [imperial ? NS.length : 1, imperial ? "in" : "cm"];
-  if (["mm"].includes(u)) return [imperial ? NS.length / 10 : 1, imperial ? "in" : "mm"];
-  if (["l","litres","liters","litre","liter","dm3"].includes(u)) return [imperial ? NS.volume : 1, imperial ? "ft³" : "L"];
-  if (["cm3","cc"].includes(u)) return [imperial ? NS.volume / 1000 : 0.001, imperial ? "ft³" : "L"];
-  return [1, unit || ""];
-}
+export function editorUnits(unit,system,key) {return resolveUnit(unit,system,key);}
 const defaults = (t) => {
   const p = Object.fromEntries((t.params || []).map(({key,value}) => [key,value]));
   const s = Object.fromEntries((t.sections || []).map(({group,items}) => [group,copy(items || [])]));
@@ -180,15 +172,15 @@ const defaults = (t) => {
 };
 // Round fresh enclosure dimensions in the chosen display units, then convert
 // once to native metric. Never quantize values while loading or switching units.
-const dimensionUnits=new Set(["cm²","cm","mm","L","in²","in","ft³"]);
+const dimensionUnits=new Set(["cm²","mm²","in²","ft²","cm","mm","in","ft","L","cm³","in³","ft³"]);
 function dimensionPrecision(value, standard) {
   // A small positive chamber/duct must never be presented or initialized as zero.
   const size=Math.abs(value);
   return size>0&&size<10**(-standard)
     ? Math.max(standard,Math.min(12,Math.ceil(-Math.log10(size)))) : standard;
 }
-function roundStartingDimension(value, unit, system, min=-Infinity, max=Infinity) {
-  const [factor,label]=editorUnits(unit,system);
+function roundStartingDimension(value, unit, system, min=-Infinity, max=Infinity,key) {
+  const [factor,label]=editorUnits(unit,system,key);
   if(typeof value!=="number"||!Number.isFinite(value)||!dimensionUnits.has(label)||value===0) return value;
   const display=value*factor;
   const precision=dimensionPrecision(display,label==="cm²"?0:1);
@@ -201,7 +193,7 @@ export function newEditorRecord(template, system="metric") {
   const record=defaults(template);
   for(const p of template.params||[]){
     if(p.group==="driver"||p.choices)continue;
-    record.values[p.key]=roundStartingDimension(record.values[p.key],p.unit,system,p.min??-Infinity,p.max??Infinity);
+    record.values[p.key]=roundStartingDimension(record.values[p.key],p.unit,system,p.min??-Infinity,p.max??Infinity,"param:"+p.key);
   }
   for(const rows of Object.values(record.sections)){
     for(const row of rows){
@@ -328,7 +320,7 @@ function showParam(p, values) {
   return Object.entries(p.showWhen).every(([k,v]) => matches(v,values[k]));
 }
 
-export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {} }) {
+export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {}, onUnitChange = () => {} }) {
   const T = new Map((catalog?.templates || []).map((t) => [t.id,t]));
   if (!T.size) throw new Error("No Hornresp templates were supplied.");
   if (!container || !wizard) throw new Error("The record editor and wizard need a container.");
@@ -474,12 +466,13 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     parent.append(field);
   }
   function numeric(parent, p, value, commit, useRange) {
-    const [factor, displayUnit] = editorUnits(p.unit,units);
+    const key=p.unitKey??(p.key?"param:"+p.key:"field:"+p.label);
+    const [factor, displayUnit] = editorUnits(p.unit,units,key);
     const unit = /^(n\/?a|unitless|none|1|—|-)$/i.test(displayUnit) ? "" : displayUnit;
     const f = (n) => Number(n) * factor;
-    const imperialDimension = units === "imperial" && ["in","in²","ft³"].includes(unit);
+    const imperialDimension = ["in","in²","in³","ft","ft²","ft³","oz","lb"].includes(unit);
     const formatDisplay = (value) => imperialDimension ? value.toFixed(dimensionPrecision(value,1)) : fmt(value,14);
-    const int = p.type === "integer" || p.type === "int";
+    const int = (p.type === "integer" || p.type === "int") && factor===1;
     const min = p.min == null ? undefined : Number(p.min);
     const max = p.max == null ? undefined : Number(p.max);
     const bounds = [
@@ -686,8 +679,18 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     n.addEventListener("change",fromNumber);
     n.addEventListener("keydown", (e)=>{ if (e.key === "Enter") { e.preventDefault(); fromNumber(); } });
     pair.append(n);
-    const unitSlot=el("span","hr-input-unit",unit);
-    if(!unit)unitSlot.setAttribute("aria-hidden","true");
+    const alternatives=unitOptions(p.unit);
+    const unitSlot=alternatives.length>1?el("select","hr-input-unit hr-unit-select"):el("span","hr-input-unit",unit);
+    if(alternatives.length>1){
+      unitSlot.setAttribute("aria-label",p.label+" units");
+      unitSlot.title="Change display units without changing the value. Set the scope in the Units menu.";
+      unitSlot.dataset.unitKey=key;
+      for(const choice of alternatives){
+        const option=el("option",null,choice.label);option.value=choice.label;unitSlot.append(option);
+      }
+      unitSlot.value=unit;
+      unitSlot.addEventListener("change",()=>onUnitChange(p.unit,key,unitSlot.value));
+    }else if(!unit)unitSlot.setAttribute("aria-hidden","true");
     pair.append(unitSlot);
     box.row.append(pair); box.end();
     return (raw) => {
@@ -857,7 +860,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         const td=el("td","editor-geometry-area");
         const [i,side]=n.refs[0];
         const a=list[i][side];
-        n.sync=numeric(td,{label:n.label+" · Area",unit:"cm2",min:.0001,max:1e7,table:true,
+        n.sync=numeric(td,{label:n.label+" · Area",unit:"cm2",unitKey:"geometry:"+path.group+":"+n.label+":area",min:.0001,max:1e7,table:true,
           rangeMax:Math.min(1e7,Math.max(a*3,1)),tip:n.tip},a,(v)=>{setArea(n,v);onEdit();},true);
         row.append(td);
       }
@@ -876,7 +879,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         addArea(row,start[i]);
         rowLabel(row,label,"segment");
         const lengthCell=el("td","editor-geometry-length");
-        numeric(lengthCell,{label:label+" · Length",unit:"cm",min:.0001,max:1e7,table:true,
+        numeric(lengthCell,{label:label+" · Length",unit:"cm",unitKey:"geometry:"+path.group+":"+label+":length",min:.0001,max:1e7,table:true,
           rangeMax:Math.min(1e7,Math.max(segment.l*3,1)),tip:"Length along the acoustic path between the two stations."},
           segment.l,(n)=>{segment.l=n;onEdit();},true);
         row.append(lengthCell);
@@ -1347,7 +1350,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       section.append(el("legend",null,"Driver / T-S parameters"));
       const controls=el("div","editor-driver-table");
       section.append(controls);parent.append(section);
-      renderDriverTable({container:controls,state,template:model,units,changed:edited,setStatus});
+      renderDriverTable({container:controls,state,template:model,units,changed:edited,setStatus,onUnitChange});
     }
     const drive=driver.filter(p=>!isTS(p));
     if (drive.length) {
@@ -1711,9 +1714,16 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     renderEditor();notify();
   }
   function setUnits(value) {
-    if (value !== "metric" && value !== "imperial") throw new Error("Unknown display unit system");
-    if (units === value) return;
-    units=value;renderEditor();if (draft) renderWizard();
+    const next=normalizeUnitProfile(value);
+    if (JSON.stringify(normalizeUnitProfile(units))===JSON.stringify(next)) return;
+    const scroller=container.closest(".editor-pane"), top=scroller?.scrollTop;
+    const focused=document.activeElement?.dataset?.unitKey;
+    units=next;renderEditor();if (draft) renderWizard();
+    if(scroller)scroller.scrollTop=top;
+    if(focused){
+      const host=draft?wizard:container;
+      [...host.querySelectorAll("[data-unit-key]")].find(e=>e.dataset.unitKey===focused)?.focus({preventScroll:true});
+    }
   }
   renderEditor();
   return {load,setUnits,newRecord,getState:()=>copy(active),setSignal(signal){

@@ -1,4 +1,5 @@
 const {driverXmax,setDriverXmax,driverDimensions,setDriverDimension}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
+const {unitOptions,resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 /**
  * Focused E-M / Thiele-Small editor. Native metric numbers are maintained in
  * state; only dimensions are converted for display. Blank means not supplied/known.
@@ -258,15 +259,24 @@ export function deriveDriver(provided = {}, nativeSpecs = []) {
   return {entered,inferred,values:native,missing,errors,info};
 }
 
-function unitsFor(k,system) {
-  if (k==="Sd" && system==="imperial") return [1/(2.54**2),"in²"];
-  if (k==="Vas" && system==="imperial") return [1/28.316846592,"ft³"];
-  return [1,META[k][0]];
-}
 function display(v,scale=1,unit="") {
   if (!finite(v)) return "";
-  if (["in²","ft³"].includes(unit)) return (v*scale).toFixed(1);
-  return String(Number((v*scale).toPrecision(8)));
+  const value=v*scale;
+  // Preserve a useful nonzero reading when the selected display unit is large.
+  if (["in²","ft³"].includes(unit)&&Math.abs(value)>=.1) return value.toFixed(1);
+  return String(Number(value.toPrecision(8)));
+}
+function driverUnitKey(key) { return "driver:"+key; }
+function unitOption(select,label,value=label) {
+  const option=el("option",null,label);
+  option.value=value;
+  select.append(option);
+}
+function makeUnitSelect(key,title) {
+  const select=el("select","editor-select hr-unit-select hr-driver-unit-select");
+  select.setAttribute("aria-label",key+" units");
+  select.title=title||"Convert the display and editing units without changing the driver calculation.";
+  return select;
 }
 function renderDisplayValue(key, value, derived) {
   if(!finite(value)) return value;
@@ -318,7 +328,7 @@ function ensureDriverStyle() {
  * Edits are all number boxes. The Resolved column reports measured/inferred data
  * without writing inferred values into an empty (editable) measurement box.
  */
-export function renderDriverTable({container,state,template,units="metric",changed=()=>{},setStatus=()=>{}}) {
+export function renderDriverTable({container,state,template,units="metric",onUnitChange=null,changed=()=>{},setStatus=()=>{}}) {
   if (!container || !state || !template) throw new TypeError("Driver table needs a container, design state and template.");
   ensureDriverStyle();
   const nativeSpecs=(template.params||[]).filter(s=>DRIVER_KEYS.includes(s.key));
@@ -328,7 +338,15 @@ export function renderDriverTable({container,state,template,units="metric",chang
     source=Object.fromEntries(DRIVER_KEYS.filter(k=>own(state.values,k)).map(k=>[k,state.values[k]]));
   } else source=Object.fromEntries(KNOWN.filter(k=>own(source,k)).map(k=>[k,source[k]]));
   const prefix="hr-driver-"+idInc(), malformed=new Set(), rows={};
-  let cmsUnit=readCmsUnit(), resolved=null;
+  let cmsUnit=typeof onUnitChange==="function" || typeof units==="object"
+    ? resolveUnit("m/N",units,driverUnitKey("Cms"))[1] : readCmsUnit(), resolved=null;
+  const selectedUnits = new Map([["Cms",cmsUnit]]);
+  const unitFor=(native,key)=>{
+    const selected=selectedUnits.get(key);
+    const choice=unitOptions(native).find(o=>o.label===selected);
+    return choice?[choice.factor,choice.label]:resolveUnit(native,units,driverUnitKey(key));
+  };
+  const publishUnit=(native,key,label)=>onUnitChange?.(native,driverUnitKey(key),label);
   let leFrequencyHz=[1000,10000].includes(state.driverInputs?.leFrequencyHz)?state.driverInputs.leFrequencyHz:null;
   const panel=el("section","hr-driver-panel");
   const title=el("h3","hr-driver-caption","Driver parameters"); title.id=prefix+"-title";
@@ -339,27 +357,37 @@ export function renderDriverTable({container,state,template,units="metric",chang
   clear.type="button";
   clear.title="Clear the entered driver measurements, leaving geometry and drive settings unchanged.";
   const actions=el("div","hr-driver-actions");
-  const cmsSelect=el("select","editor-select hr-driver-unit-select");
+  const cmsSelect=makeUnitSelect("Cms");
   cmsSelect.id=prefix+"-cms-unit";
-  cmsSelect.setAttribute("aria-label","Cms units");
   cmsSelect.setAttribute("data-hr-cms-unit","");
-  cmsSelect.title="Convert the display and editing units for Cms without changing the driver calculation.";
-  for(const unit of cmsUnits.keys()) {
-    const option=el("option",null,unit);
-    option.value=unit;
-    cmsSelect.append(option);
-  }
+  for(const unit of cmsUnits.keys())unitOption(cmsSelect,unit);
   cmsSelect.value=cmsUnit;
-  const leReference=el("select","editor-select hr-driver-unit-select");
-  leReference.setAttribute("aria-label","Le measurement frequency");
-  leReference.title="Le is in mH. Choose the frequency on your datasheet. This labels the measurement; 1 kHz and 10 kHz are not interchangeable values.";
-  for(const [value,label] of [["","mH"],["1000","mH @ 1 kHz"],["10000","mH @ 10 kHz"]]){
-    const option=el("option",null,label);option.value=value;leReference.append(option);
+  const leReference=makeUnitSelect("Le");
+  leReference.setAttribute("aria-label","Le units and measurement frequency");
+  // The unit is a display-only conversion; the frequency is explicit
+  // measurement metadata. It is never converted into a different inductance.
+  for(const choice of unitOptions("mH"))for(const frequency of [null,1000,10000]){
+    unitOption(leReference,choice.label+(frequency?" @"+frequency/1000+"k":""),choice.label+"|"+(frequency??""));
   }
-  leReference.value=String(leFrequencyHz??"");
+  const setLeSelect=()=>{
+    const [,label]=unitFor("mH","Le");
+    leReference.value=label+"|"+(leFrequencyHz??"");
+    leReference.title="Le in "+label+(leFrequencyHz?" measured at "+leFrequencyHz/1000+" kHz":" (frequency unspecified)")+
+      ". Changing frequency labels the measured value; it does not convert measurements between frequencies.";
+  };
+  setLeSelect();
   leReference.addEventListener("change",()=>{
-    leFrequencyHz=Number(leReference.value)||null;
-    refresh(true);
+    const [label,freq]=leReference.value.split("|");
+    if(malformed.has("Le")||rows.Le?.input.validity?.badInput){setLeSelect();rows.Le?.input.focus();return;}
+    const previous=unitFor("mH","Le")[1],nextFrequency=Number(freq)||null;
+    if(!unitOptions("mH").some(o=>o.label===label)){setLeSelect();return;}
+    const frequencyChanged=nextFrequency!==leFrequencyHz;
+    leFrequencyHz=nextFrequency;
+    selectedUnits.set("Le",label);
+    applyInputUnits("Le");setLeSelect();
+    if(frequencyChanged)refresh(true);
+    else if(resolved)paintResolved(resolved);
+    if(label!==previous)publishUnit("mH","Le",label);
   });
   actions.append(clear);
   panel.append(actions);
@@ -393,11 +421,27 @@ export function renderDriverTable({container,state,template,units="metric",chang
       heading.append(label,hint);
       const inputCell=el("td"), entry=el("span","hr-unit-entry hr-driver-entry");
       const unitSuffix=el("span","hr-input-unit");
-      entry.append(input,k==="Cms"?cmsSelect:k==="Le"?leReference:unitSuffix);
+      const nativeUnit=META[k][0], choices=unitOptions(nativeUnit);
+      let unitSelect=null;
+      if(k==="Cms")unitSelect=cmsSelect;
+      else if(k==="Le")unitSelect=leReference;
+      else if(choices.length>1){
+        unitSelect=makeUnitSelect(k);
+        for(const option of choices)unitOption(unitSelect,option.label);
+        unitSelect.addEventListener("change",()=>{
+          const label=unitSelect.value, previous=unitFor(nativeUnit,k)[1];
+          if(malformed.has(k)||input.validity?.badInput){unitSelect.value=previous;input.focus();return;}
+          if(!choices.some(o=>o.label===label)){unitSelect.value=previous;return;}
+          selectedUnits.set(k,label);applyInputUnits(k);
+          if(resolved)paintResolved(resolved);
+          if(label!==previous)publishUnit(nativeUnit,k,label);
+        });
+      }
+      entry.append(input,unitSelect??unitSuffix);
       inputCell.append(entry);
       const derivedCell=el("td","hr-driver-value");
       row.append(heading,inputCell,derivedCell); tbody.append(row);
-      rows[k]={input,derivedCell,label,hint,spec,unitSuffix};
+      rows[k]={input,derivedCell,label,hint,spec,unitSuffix,unitSelect};
       applyInputUnits(k);
       input.addEventListener("input",()=>{
         const raw=input.value;
@@ -410,11 +454,9 @@ export function renderDriverTable({container,state,template,units="metric",chang
         }
         refresh(true);
       });
-      if (["in²","ft³"].includes(rows[k].unit)) {
-        input.addEventListener("blur",()=>{
-          if(!malformed.has(k)) input.value=display(source[k],rows[k].factor,rows[k].unit);
-        });
-      }
+      if(k!=="Cms")input.addEventListener("blur",()=>{
+        if(!malformed.has(k)) input.value=display(source[k],rows[k].factor,rows[k].unit);
+      });
       if(k==="Cms") input.addEventListener("blur",()=>{
         if(input.validity?.badInput) malformed.add(k);
         else if(input.value==="" && !own(source,k)) malformed.delete(k);
@@ -424,15 +466,17 @@ export function renderDriverTable({container,state,template,units="metric",chang
   }
   function applyInputUnits(k) {
     const r=rows[k];
-    const [factor,unit]=k==="Cms"?[10**cmsUnits.get(cmsUnit),cmsUnit]:unitsFor(k,units);
+    const [factor,unit]=k==="Cms"?[10**cmsUnits.get(cmsUnit),cmsUnit]:unitFor(META[k][0],k);
     Object.assign(r,{factor,unit});
-    const {input,label,hint,spec,unitSuffix}=r;
+    const {input,label,hint,spec,unitSuffix,unitSelect}=r;
     unitSuffix.textContent=unit;
     unitSuffix.hidden=!unit;
-    if (["in²","ft³"].includes(unit)) {
-      input.dataset.desktopWheelStep="0.1";
-      input.dataset.desktopWheelFineMinimum="0.1";
-    }
+    if(unitSelect&&k!=="Le")unitSelect.value=unit;
+    // A blank or exactly-zero field uses its own physical step in the selected
+    // units; nonzero stepping is magnitude based in desktop-wheel.js.
+    const nativeStep={Sd:1,Re:.1,Le:.1,Mmd:1,Cms:.000001,Bl:.1,Rms:.1,Fs:1,Qes:.01,Qms:.01,Qts:.01,Vas:1,Mms:1}[k];
+    input.dataset.desktopWheelStep=String(nativeStep*factor);
+    delete input.dataset.desktopWheelFineMinimum;
     const example=k==="Cms"?" Example: "+cmsFromCanonical(.0004,cmsUnit)+" "+cmsUnit+" = 0.0004 m/N."
       : k==="Le"?" The frequency selector records the datasheet reference; it does not convert the value.":"";
     const tip=(k==="Cms"?"Suspension compliance.":META[k][1])+(unit?" Units: "+unit+".":"")+example;
@@ -451,26 +495,45 @@ export function renderDriverTable({container,state,template,units="metric",chang
   const xmaxLabel=el("label",null,"Xmax"),xmaxInput=el("input","editor-number"),xmaxEntry=el("span","hr-unit-entry hr-driver-entry");
   xmaxInput.id=prefix+"-Xmax";xmaxLabel.htmlFor=xmaxInput.id;
   xmaxInput.type="number";xmaxInput.step="any";xmaxInput.min="0";
-  xmaxInput.value=driverXmax(state)??"";
-  xmaxInput.dataset.desktopWheelStep="0.1";
-  xmaxInput.title=xmaxLabel.title="One-way linear peak excursion in mm, from the driver datasheet. Optional; not peak-to-peak or an inferred T/S parameter.";
-  xmaxHeading.append(xmaxLabel);xmaxEntry.append(xmaxInput,el("span","hr-input-unit","mm"));xmaxField.append(xmaxEntry);
+  const optionalUnitControl=(native,key,input,onDisplay)=>{
+    const choices=unitOptions(native);
+    if(choices.length<=1)return el("span","hr-input-unit",unitFor(native,key)[1]);
+    const select=makeUnitSelect(key==="diameter"?"Driver diameter":key==="depth"?"Mounting depth":key);
+    for(const option of choices)unitOption(select,option.label);
+    select.value=unitFor(native,key)[1];
+    select.addEventListener("change",()=>{
+      const previous=unitFor(native,key)[1],label=select.value;
+      if(input.validity?.badInput||!input.checkValidity()||!choices.some(o=>o.label===label)){select.value=previous;input.focus();return;}
+      selectedUnits.set(key,label);onDisplay();
+      if(label!==previous)publishUnit(native,key,label);
+    });
+    return select;
+  };
+  xmaxInput.title=xmaxLabel.title="One-way linear peak excursion, from the driver datasheet. Optional; not peak-to-peak or an inferred T/S parameter.";
+  const xmaxDisplay=()=>display(driverXmax(state),...unitFor("mm","Xmax"));
+  const paintXmax=()=>{xmaxResolved.textContent=xmaxDisplay()||"Unknown";};
+  const syncXmax=()=>{
+    xmaxInput.value=xmaxDisplay();
+    xmaxInput.dataset.desktopWheelStep=String(.1*unitFor("mm","Xmax")[0]);
+    xmaxInput.title=xmaxLabel.title+" Display unit: "+unitFor("mm","Xmax")[1]+".";
+    paintXmax();
+  };
+  xmaxHeading.append(xmaxLabel);
+  xmaxEntry.append(xmaxInput,optionalUnitControl("mm","Xmax",xmaxInput,syncXmax));
+  xmaxField.append(xmaxEntry);
   xmaxRow.append(xmaxHeading,xmaxField,xmaxResolved);tbody.append(xmaxRow);
-  const paintXmax=()=>{xmaxResolved.textContent=driverXmax(state)??"Unknown";};
-  paintXmax();
+  syncXmax();
   xmaxInput.addEventListener("input",()=>{
     if(xmaxInput.validity.badInput)return;
     if(xmaxInput.value===""){setDriverXmax(state,null);xmaxInput.setCustomValidity("");}
-    else if(xmaxInput.valueAsNumber>0&&Number.isFinite(xmaxInput.valueAsNumber)){setDriverXmax(state,xmaxInput.valueAsNumber);xmaxInput.setCustomValidity("");}
+    else if(xmaxInput.valueAsNumber>0&&Number.isFinite(xmaxInput.valueAsNumber)){setDriverXmax(state,xmaxInput.valueAsNumber/unitFor("mm","Xmax")[0]);xmaxInput.setCustomValidity("");}
     else{xmaxInput.setCustomValidity("Enter a positive value or clear the field.");return;}
     paintXmax();changed();
   });
   xmaxInput.addEventListener("blur",()=>{
-    if(!xmaxInput.checkValidity()){xmaxInput.value=driverXmax(state)??"";xmaxInput.setCustomValidity("");paintXmax();}
+    if(!xmaxInput.checkValidity()){xmaxInput.setCustomValidity("");syncXmax();}
   });
   const dimInputs={};
-  const dimFactor=units==="imperial"?1/2.54:1,dimUnit=units==="imperial"?"in":"cm";
-  const dimDisplay=n=>Number.isFinite(n)?String(Number((n*dimFactor).toFixed(units==="imperial"?1:2))):"";
   for(const [key,label,tip] of [
     ["diameter","Driver diameter","Nominal outside frame diameter, not Sd. Used only for the size model; leave blank to estimate from Sd."],
     ["depth","Mounting depth","Distance behind the mounting flange to the back of the motor. Cabinet preview only; not a solver input. Leave blank for an estimate."]
@@ -480,18 +543,25 @@ export function renderDriverTable({container,state,template,units="metric",chang
     const title=el("label",null,label),input=el("input","editor-number"),entry=el("span","hr-unit-entry hr-driver-entry");
     input.id=prefix+"-dimension-"+key;title.htmlFor=input.id;
     input.type="number";input.step="any";input.min="0";input.title=title.title=tip;
-    input.value=dimDisplay(driverDimensions(state)[key]);input.dataset.desktopWheelStep="0.1";
-    heading.append(title);entry.append(input,el("span","hr-input-unit",dimUnit));field.append(entry);row.append(heading,field,resolvedCell);tbody.append(row);
-    const paint=()=>{resolvedCell.textContent=driverDimensions(state)[key]===undefined?"Auto":dimDisplay(driverDimensions(state)[key]);};
-    paint();
+    const dimDisplay=()=>display(driverDimensions(state)[key],...unitFor("cm",key));
+    const paint=()=>{resolvedCell.textContent=dimDisplay()||"Auto";};
+    const sync=()=>{
+      input.value=dimDisplay();
+      input.dataset.desktopWheelStep=String(.1*unitFor("cm",key)[0]);
+      input.title=tip+" Display unit: "+unitFor("cm",key)[1]+".";
+      paint();
+    };
+    heading.append(title);entry.append(input,optionalUnitControl("cm",key,input,sync));field.append(entry);
+    row.append(heading,field,resolvedCell);tbody.append(row);
+    sync();
     input.addEventListener("input",()=>{
       if(input.validity.badInput)return;
       if(input.value==="")setDriverDimension(state,key,null);
-      else if(input.valueAsNumber>0&&Number.isFinite(input.valueAsNumber))setDriverDimension(state,key,input.valueAsNumber/dimFactor);
+      else if(input.valueAsNumber>0&&Number.isFinite(input.valueAsNumber))setDriverDimension(state,key,input.valueAsNumber/unitFor("cm",key)[0]);
       else{input.setCustomValidity("Enter a positive dimension or clear the field.");return;}
       input.setCustomValidity("");paint();changed();
     });
-    input.addEventListener("blur",()=>{if(!input.checkValidity()){input.value=dimDisplay(driverDimensions(state)[key]);input.setCustomValidity("");paint();}});
+    input.addEventListener("blur",()=>{if(!input.checkValidity()){input.setCustomValidity("");sync();}});
     dimInputs[key]={input,paint};
   }
   function applyCmsUnit(unit) {
@@ -500,15 +570,20 @@ export function renderDriverTable({container,state,template,units="metric",chang
       return false;
     }
     cmsUnit=unit;
+    selectedUnits.set("Cms",unit);
     cmsSelect.value=unit;
     applyInputUnits("Cms");
     if(resolved) paintResolved(resolved);
     return true;
   }
   cmsSelect.addEventListener("change",()=>{
-    const unit=cmsSelect.value;
+    const unit=cmsSelect.value, previous=cmsUnit;
     if(!applyCmsUnit(unit)) {
       rows.Cms.input.focus();
+      return;
+    }
+    if(typeof onUnitChange==="function"){
+      if(unit!==previous)publishUnit("m/N","Cms",unit);
       return;
     }
     preferCmsUnit(unit);
@@ -548,11 +623,11 @@ export function renderDriverTable({container,state,template,units="metric",chang
       derivedCell.className=cls;
     }
     status.className="hr-driver-line"+(errors.length ? " hr-driver-error" : "");
-    const cmsSpec=rows.Cms.spec;
     const shownErrors=errors.map(error=>{
-      if(!cmsSpec || !error.startsWith("Cms is outside the solver range")) return error;
-      return "Cms is outside the solver range ("+cmsFromCanonical(cmsSpec.min,cmsUnit)+" to "
-        +cmsFromCanonical(cmsSpec.max,cmsUnit)+" "+cmsUnit+").";
+      const match=error.match(/^(\w+) is outside the solver range/),row=match&&rows[match[1]];
+      if(!row?.spec)return error;
+      const show=match[1]==="Cms"?v=>cmsFromCanonical(v,cmsUnit):v=>display(v,row.factor,row.unit);
+      return match[1]+" is outside the solver range ("+show(row.spec.min)+" to "+show(row.spec.max)+" "+row.unit+").";
     });
     if(shownErrors.length) status.textContent=shownErrors.join(" ");
     else if(derived.missing.length) status.textContent="Still needed: "+derived.missing.join(", ")+". "+derived.info.join(" ");
@@ -572,7 +647,7 @@ export function renderDriverTable({container,state,template,units="metric",chang
     return derived;
   }
   clear.addEventListener("click",()=>{
-    source={}; malformed.clear(); leFrequencyHz=null; leReference.value="";
+    source={}; malformed.clear(); leFrequencyHz=null; setLeSelect();
     setDriverXmax(state,null);xmaxInput.value="";xmaxInput.setCustomValidity("");paintXmax();
     for(const [key,{input,paint}] of Object.entries(dimInputs)){setDriverDimension(state,key,null);input.value="";input.setCustomValidity("");paint();}
     for(const row of Object.values(rows)) row.input.value="";

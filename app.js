@@ -1,5 +1,7 @@
 const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
+const {normalizeUnitSettings,applyUnitPreset,changeUnitSetting,changeUnitScope,presetName,unitPreview}=await import(moduleUrl('unit-preferences.js'));
+
 const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},{cleanHornrespDriverData,parseHornrespDriver,driverXmax}]=await Promise.all([
   import(moduleUrl('driver-arrangement.js')),import(moduleUrl('web-theme.js')),
   import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),import(moduleUrl('hornresp-driver-file.js'))
@@ -13,6 +15,7 @@ const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQ
 ]);
 const $ = (id) => document.getElementById(id);
 const unitsKey = 'hornresp.preview.units.v1';
+const unitSettingsKey='hornresp.preview.units.v2';
 const modelViewKey = 'hornresp.preview.system-view.v1';
 let worker, editor, plots, renderSchematic, getTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
 let requested, calculating = false, stateRevision = 0;
@@ -33,6 +36,31 @@ const draftKey='hornresp.preview.resume-after-update.v3';
 const pending = new Map();
 const saveLocal = (name, value) => { try { localStorage.setItem(name,value); } catch {} };
 const getLocal = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
+let unitSettings=normalizeUnitSettings(getLocal(unitsKey)==="imperial"?"imperial":"metric");
+try{const saved=getLocal(unitSettingsKey);if(saved)unitSettings=normalizeUnitSettings(JSON.parse(saved));}catch{}
+function updateUnitPresetLabels(){
+  const select=$("units"),custom=select.querySelector('option[value="custom"]');
+  select.querySelector('option[value="metric"]').textContent="Metric · "+unitPreview("metric");
+  select.querySelector('option[value="imperial"]').textContent="Imperial · "+unitPreview("imperial");
+  if(custom){
+    const profile=presetName(unitSettings.active)==="custom"?unitSettings.active:unitSettings.savedCustom;
+    custom.disabled=!profile;
+    custom.textContent=profile?"Custom · "+unitPreview(profile):"Custom";
+  }
+  select.querySelector('option[value="scope-linked"]').textContent=(unitSettings.scope==="linked"?"✓ ":"")+"All matching fields";
+  select.querySelector('option[value="scope-individual"]').textContent=(unitSettings.scope==="individual"?"✓ ":"")+"One field at a time";
+  select.value=presetName(unitSettings.active);
+}
+function applyUnitsToUI(){
+  updateUnitPresetLabels();
+  saveLocal(unitSettingsKey,JSON.stringify(unitSettings));
+  editor?.setUnits(unitSettings.active);
+  updateSchematic();
+}
+function changeDisplayUnit(nativeUnit,key,label){
+  unitSettings=changeUnitSetting(unitSettings,nativeUnit,key,label);
+  applyUnitsToUI();
+}
 function normalizeAxes(a) {
   const out={frequency:{...DEFAULT_FREQUENCY_BAND},vertical:{}};
   const f=a?.frequency;
@@ -144,7 +172,7 @@ function updateSchematic() {
       displayedTopology=data;
     }
   }else{
-    renderSchematic($('schematic'),current,template,$('units').value);
+    renderSchematic($('schematic'),current,template,unitSettings.active);
   }
 }
 function syncMenu() {
@@ -923,12 +951,11 @@ for(const view of ['geometry','topology']){
     updateSchematic();
   });
 }
-$('units').value=getLocal(unitsKey)==='imperial'?'imperial':'metric';
+updateUnitPresetLabels();
 $('units').addEventListener('change',()=>{
-  const units=$('units').value;
-  saveLocal(unitsKey,units);
-  editor?.setUnits(units);
-  updateSchematic();
+  const selection=$('units').value;
+  unitSettings=selection.startsWith('scope-')?changeUnitScope(unitSettings,selection.slice(6)):applyUnitPreset(unitSettings,selection);
+  applyUnitsToUI();
 });
 $('web-file-input').addEventListener('change',event=>{
   const file=event.currentTarget.files[0], action=pickerAction, id=pickerTabId;
@@ -1007,8 +1034,8 @@ async function initialize() {
     renderSchematic=visuals.renderSchematic;
     catalog=await workerCall('catalog');
     if(!Array.isArray(catalog?.templates)||!catalog.templates.length) throw new Error(catalog?.error||'No enclosure templates are available.');
-    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),catalog,changed,setStatus:status,openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
-    editor.setUnits($('units').value);
+    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
+    editor.setUnits(unitSettings.active);
     compareUI=compareView.createRecordCompare({host:$('record-compare'),onSelection:changeComparison});
     recordTabUI=tabViews.createRecordTabs({
       tabsHost:$('record-tabs'),infoHost:$('record-info'),compareHost:$('record-compare'),
@@ -1040,7 +1067,7 @@ async function initialize() {
     webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status,shortcuts:shortcutSettings});
     const initial=catalog.templates.find(t=>t.id===catalog.defaultId)
       || catalog.templates.find(t=>t.taps) || catalog.templates[0];
-    const starter=cleanState(ui.newEditorRecord(initial,$('units').value));
+    const starter=cleanState(ui.newEditorRecord(initial,unitSettings.active));
     const originalStarter=cleanState(ui.newEditorRecord(initial));
     const isOriginalStarter=(r,record)=>r.id==='record-1'&&!r.name&&!r.comments&&!r.dirty
       &&r.defaultName===initial.label&&record.id===starter.id&&!record.drivers&&!record.stockReadOnly

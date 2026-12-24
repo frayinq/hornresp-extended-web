@@ -391,7 +391,7 @@ html[data-theme="dark"] .hr-cabinet-preview{
 #wizard .hr-driver-grid .hr-driver-entry>input.editor-number,
 #editor .hr-driver-grid .hr-driver-entry>input.editor-number{width:8rem;max-width:100%;min-width:2.25rem;flex:0 1 8rem}
 #wizard .hr-driver-grid .hr-driver-unit-select,#editor .hr-driver-grid .hr-driver-unit-select{
-  width:auto;max-width:7.2rem;min-width:4rem;flex:none;padding-inline-start:.35rem;font-size:.78rem;
+  width:auto;max-width:7.2rem;min-width:4rem;flex:none;padding-inline-start:var(--hr-unit-inset,.25rem);font-size:.78rem;
 }
 .hr-axis-field{display:flex;align-items:center;gap:.3rem}
 .hr-axis-field .hr-axis-bound{flex:1 1 0}
@@ -528,3 +528,34 @@ html[data-theme] select.hr-desktop-library-list{appearance:none;background-image
 @media(max-width:760px){.editor-compact-layout{grid-template-columns:1fr}.editor-compact-layout>.editor-preview-section{position:static;grid-row:1}}
 
 .editor-live-profile svg{width:1.8rem;height:1rem;flex:none;color:var(--muted)}
+
+/* Treat unit selectors as small inline labels, never another input box. */
+:root{--hr-unit-selector-width:4.2rem;--hr-unit-inset:.25rem}
+html #editor select.hr-unit-select,html #wizard select.hr-unit-select{
+  box-sizing:border-box;width:calc(var(--hr-unit-selector-width) + var(--hr-unit-inset))!important;
+  min-width:calc(var(--hr-unit-selector-width) + var(--hr-unit-inset))!important;max-width:calc(var(--hr-unit-selector-width) + var(--hr-unit-inset))!important;
+  min-height:1.9rem;flex:none;margin-inline-start:calc(-1 * var(--hr-unit-inset));
+  appearance:none;cursor:pointer;padding:.1rem .98rem .1rem var(--hr-unit-inset);text-indent:0;text-align:left;font-size:.77rem;
+  font-weight:500;line-height:1.25;font-variant-numeric:tabular-nums;
+  color:color-mix(in srgb,var(--hr-theme-muted,var(--muted)) 80%,var(--accent));
+  background-color:transparent;border:0;border-bottom:1px solid transparent;border-radius:0;
+  --hr-arrow:var(--hr-theme-muted,var(--muted));
+  background-image:linear-gradient(45deg,transparent 36%,var(--hr-arrow) 41%,var(--hr-arrow) 62%,transparent 67%),
+    linear-gradient(-45deg,transparent 36%,var(--hr-arrow) 41%,var(--hr-arrow) 62%,transparent 67%);
+  background-position:calc(100% - 7px) center,calc(100% - 3px) center;
+  background-size:4px 5px,4px 5px;background-repeat:no-repeat;
+}
+html #editor select.hr-unit-select option,html #wizard select.hr-unit-select option{padding-inline:.4rem}
+html #editor select.hr-unit-select:hover,html #wizard select.hr-unit-select:hover{
+  border-bottom-color:var(--hr-theme-border,var(--line));
+  color:var(--hr-theme-ink,var(--ink));background-color:transparent;
+}
+html #editor select.hr-unit-select:focus-visible,html #wizard select.hr-unit-select:focus-visible{
+  outline:1px solid var(--hr-theme-focus,var(--accent));outline-offset:1px;border-radius:2px;
+}
+.editor-row.editor-numeric-row,.editor-numeric-table-field>.editor-numeric-row,.editor-flare-parameter .editor-numeric-row{
+  --hr-unit-lane:var(--hr-unit-selector-width)
+}
+@container(max-width:30rem){
+  .editor-geometry-grid .editor-numeric-row{grid-template-columns:minmax(0,1fr) var(--hr-unit-selector-width)}
+}

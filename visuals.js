@@ -1,4 +1,5 @@
 const {directSizeLayout,drawDirectSizeModel}=await import(new URL("./direct-size-model.js"+new URL(import.meta.url).search,import.meta.url));
+const {resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 const NS = 'http://www.w3.org/2000/svg';
 const panels = [
   ['power', 'Power response'],
@@ -620,14 +621,22 @@ export function createPlots(container,{editAxes}={}) {
 
 const countN = value => Math.max(0, Number(value) || 0);
 const getDiameter = area => 2 * Math.sqrt(Math.max(0, area) / Math.PI);
-function lengthLabel(length, units) {
-  return units === 'imperial' ? `${(length / 2.54).toFixed(1)} in` : `${pretty(length, 2)} cm`;
+function displayedMeasure(value,native,units,key){
+  const [factor,label]=resolveUnit(native,units,key);
+  const n=value*factor;
+  const display=["in","in²","in³","ft","ft²","ft³"].includes(label)&&Math.abs(n)>=.1?n.toFixed(1):pretty(n,2);
+  return display+" "+label;
 }
-function areaLabel(area, units) {
-  return units === 'imperial' ? `${(area / 6.4516).toFixed(1)} in²` : `${pretty(area, 2)} cm²`;
-}
-function volumeLabel(volumeLitres, units) {
-  return units === 'imperial' ? `${(volumeLitres / 28.316846592).toFixed(1)} ft³` : `${pretty(volumeLitres, 2)} L`;
+function lengthLabel(length,units,key){return displayedMeasure(length,"cm",units,key);}
+function areaLabel(area,units,key){return displayedMeasure(area,"cm²",units,key);}
+function volumeLabel(volume,units,key){return displayedMeasure(volume,"L",units,key);}
+function componentKeys(obj) {
+  if(obj.id==="frontchamber")return ["param:Vtc",null];
+  if(obj.id==="rearchamber")return ["param:Vrc","param:Lrc"];
+  if(obj.id==="rearport")return ["param:Ap","param:Lpt"];
+  const n=obj.id.match(/^(chamber|port)(\d+)$/);
+  if(!n)return [null,null];
+  return n[1]==="chamber"?["param:Vc"+n[2],"param:Lc"+n[2]]:["param:Ap"+n[2],obj.label==="Throat duct"?"param:Lp":"param:Lp"+n[2]];
 }
 export function profileRadius(section, t) {
   const a = countN(section.a), b = countN(section.b);
@@ -852,15 +861,15 @@ export function renderSchematic(container, state, template, units = 'metric') {
     lengthLabel:n=>lengthLabel(n,units),areaLabel:n=>areaLabel(n,units),volumeLabel:n=>volumeLabel(n,units)
   })){
     const dims=[];
-    if(driverArea>0)dims.push(['Sd',areaLabel(driverArea,units)]);
+    if(driverArea>0)dims.push(['Sd',areaLabel(driverArea,units,"driver:Sd")]);
     const driverMount=directLayout.mounts.find(m=>m.type==="driver");
-    if(driverMount)dims.push(['Diameter'+(state.hornrespDriver?.dimensionsCm?.diameter?'':' (est.)'),lengthLabel(driverMount.diam,units)],
-      ['Mounting depth'+(state.hornrespDriver?.dimensionsCm?.depth?'':' (est.)'),lengthLabel(driverMount.length,units)]);
-    if(baffleArea>0)dims.push(['Baffle',areaLabel(baffleArea,units)]);
-    if(rearDepth)dims.push(['Rear depth',lengthLabel(rearDepth,units)]);
-    if(frontDepth)dims.push(['Front depth',lengthLabel(frontDepth,units)]);
+    if(driverMount)dims.push(['Diameter'+(state.hornrespDriver?.dimensionsCm?.diameter?'':' (est.)'),lengthLabel(driverMount.diam,units,"driver:diameter")],
+      ['Mounting depth'+(state.hornrespDriver?.dimensionsCm?.depth?'':' (est.)'),lengthLabel(driverMount.length,units,"driver:depth")]);
+    if(baffleArea>0)dims.push(['Baffle',areaLabel(baffleArea,units,"param:baffle_area")]);
+    if(rearDepth)dims.push(['Rear depth',lengthLabel(rearDepth,units,"param:rear_depth")]);
+    if(frontDepth)dims.push(['Front depth',lengthLabel(frontDepth,units,"param:front_depth")]);
     if(dims.length)readouts.push({label:'Driver and baffle',measurements:dims});
-    if(passiveArea>0)readouts.push({label:'Passive radiator',measurements:[['Area',areaLabel(passiveArea,units)]]});
+    if(passiveArea>0)readouts.push({label:'Passive radiator',measurements:[['Area',areaLabel(passiveArea,units,"param:Sp1")]]});
     y0=directLayout.H;
   } else if (!usable.length && (driverArea>0 || baffleArea>0 || singleBox)) {
     const baffleHalf=getDiameter(baffleArea)*vScale/2;
@@ -890,7 +899,7 @@ export function renderSchematic(container, state, template, units = 'metric') {
       }
       if(passiveArea>0){
         face(end,cy,passiveHalf,'passive-radiator');
-        readouts.push({label:'Passive radiator',measurements:[['Area',areaLabel(passiveArea,units)]]});
+        readouts.push({label:'Passive radiator',measurements:[['Area',areaLabel(passiveArea,units,"param:Sp1")]]});
       }
     } else if(baffleArea>0 || template.id==='infinite_baffle'){
       const half=baffleArea>0?Math.max(4,baffleHalf):31;
@@ -901,10 +910,10 @@ export function renderSchematic(container, state, template, units = 'metric') {
       if(left||right) for(const yy of [cy-half,cy+half])wall(driverX-left,yy,driverX+right,yy);
     }
     const dims=[];
-    if(driverArea>0){face(driverX,cy,driverHalf,'driver');dims.push(['Sd',areaLabel(driverArea,units)]);}
-    if(baffleArea>0)dims.push(['Baffle',areaLabel(baffleArea,units)]);
-    if(rearDepth)dims.push(['Rear depth',lengthLabel(rearDepth,units)]);
-    if(frontDepth)dims.push(['Front depth',lengthLabel(frontDepth,units)]);
+    if(driverArea>0){face(driverX,cy,driverHalf,'driver');dims.push(['Sd',areaLabel(driverArea,units,"driver:Sd")]);}
+    if(baffleArea>0)dims.push(['Baffle',areaLabel(baffleArea,units,"param:baffle_area")]);
+    if(rearDepth)dims.push(['Rear depth',lengthLabel(rearDepth,units,"param:rear_depth")]);
+    if(frontDepth)dims.push(['Front depth',lengthLabel(frontDepth,units,"param:front_depth")]);
     if(dims.length)readouts.unshift({label:'Driver and baffle',measurements:dims});
     y0=cy+yHalf+12;
   }
@@ -919,8 +928,9 @@ export function renderSchematic(container, state, template, units = 'metric') {
       const reserved=Math.max(48,effectiveWidth+16);
       if (!directLayout && !usable.length && x+effectiveWidth>RIGHT && x!==M) { y0+=rowH+14;x=M;rowH=0; }
       const h=Math.max(4,obj.diam*vScale);
-      const detail=obj.kind==='port' ? `${areaLabel(obj.area,units)} × ${lengthLabel(obj.depth,units)}` :
-        `${volumeLabel(obj.volume,units)} · ${lengthLabel(obj.depth,units)} deep`;
+      const [quantityKey,lengthKey]=componentKeys(obj);
+      const detail=obj.kind==='port' ? `${areaLabel(obj.area,units,quantityKey)} × ${lengthLabel(obj.depth,units,lengthKey)}` :
+        `${volumeLabel(obj.volume,units,quantityKey)} · ${lengthLabel(obj.depth,units,lengthKey)} deep`;
       if (!usable.length) {
         if(!singleBox&&!directLayout){
           const box=svg('rect',{x,y:y0,width:effectiveWidth,height:h,rx:obj.kind==='port'?3:0,
@@ -931,8 +941,8 @@ export function renderSchematic(container, state, template, units = 'metric') {
           rowH=Math.max(rowH,h);
         }
         readouts.push({label:obj.label,measurements:obj.kind==='port'
-          ? [['Area',areaLabel(obj.area,units)],['Length',lengthLabel(obj.depth,units)]]
-          : [['Volume',volumeLabel(obj.volume,units)],['Depth',lengthLabel(obj.depth,units)]]});
+          ? [['Area',areaLabel(obj.area,units,quantityKey)],['Length',lengthLabel(obj.depth,units,lengthKey)]]
+          : [['Volume',volumeLabel(obj.volume,units,quantityKey)],['Depth',lengthLabel(obj.depth,units,lengthKey)]]});
       }else rows.push(`${obj.label}: ${detail}`);
     }
     if (!directLayout&&!usable.length) y0+=rowH+12;

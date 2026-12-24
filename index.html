@@ -35,8 +35,9 @@ try {
     <div id="calculation-indicator" aria-hidden="true">Calculating…</div>
     <input id="web-file-input" type="file" hidden aria-label="Choose a local Hornresp file">
     <label class="unit-field" for="units">Units</label>
-    <select id="units" aria-label="Measurement units" title="Switch display and edit units without changing the underlying geometry.">
-      <option value="metric">L / cm² / cm</option><option value="imperial">ft³ / in² / in</option>
+    <select id="units" aria-label="Measurement units" title="Choose a unit preset or how unit selectors apply changes. Changes are saved as Custom.">
+      <option value="metric">Metric · L / cm² / cm</option><option value="imperial">Imperial · ft³ / in² / in</option><option value="custom" disabled>Custom</option>
+      <optgroup label="Change units for"><option value="scope-linked">✓ All matching fields</option><option value="scope-individual">One field at a time</option></optgroup>
     </select>
   </nav>
 </header>
