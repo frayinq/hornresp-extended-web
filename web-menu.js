@@ -1,37 +1,44 @@
 /** Browser counterpart of the Windows File / Settings / Help menu. */
 const { DEFAULT_SHORTCUTS, shortcutBinding } = await import(new URL("./web-shortcuts.js"+new URL(import.meta.url).search,import.meta.url));
-const MENU = [
+// Keep the action IDs and shortcuts stable; only regroup the existing commands.
+export const MENU = [
   ["File",[
     {label:"New…",action:"new-record"},
     {label:"Open…",action:"open-project"},
-    {label:"Editor…",action:"record-editor"},
     {label:"Save As…",action:"collect-project",when:"hasRecord"},
     "separator",
-    {label:"Undo",action:"undo",when:"canUndo"},
-    {label:"Redo",action:"redo",when:"canRedo"},
-    "separator",
-    {label:"Copy Driver",action:"copy-driver",when:"hasDriver"},
-    {label:"Paste Driver",action:"paste-driver",when:"hasEditableRecord"},
-    {label:"Copy Driver to Database…",action:"copy-driver-to-db",when:"hasDriver"},
-    {label:"Paste Driver from Database…",action:"paste-driver-from-db",when:"hasEditableRecord"},
-    "separator",
-    {label:"Find…",action:"find-record"},
-    {label:"Sort…",action:"sort-records"},
     {label:"Import",children:[
       {label:"Hornresp record…",action:"import-hr-record"},
-      {label:"Hornresp driver…",action:"import-hr-driver"},
       {label:"Room Gain profile…",action:"import-room-gain"}
     ]},
     {label:"Export",children:[
       {label:"Hornresp record…",action:"export-hr-record",when:"hasRecord"},
-      {label:"Hornresp driver…",action:"export-hr-driver"},
       {label:"AkAbak script…",action:"export-akabak",when:"hasRecord"}
     ]}
   ]],
-  ["Settings",[
+  ["Edit",[
+    {label:"Undo",action:"undo",when:"canUndo"},
+    {label:"Redo",action:"redo",when:"canRedo"},
+    "separator",
+    {label:"Record editor…",action:"record-editor"},
+    {label:"Find record…",action:"find-record"},
+    {label:"Sort records…",action:"sort-records"}
+  ]],
+  ["Driver",[
+    {label:"Copy Driver",action:"copy-driver",when:"hasDriver"},
+    {label:"Paste Driver",action:"paste-driver",when:"hasEditableRecord"},
+    "separator",
+    {label:"Copy Driver to Database…",action:"copy-driver-to-db",when:"hasDriver"},
+    {label:"Paste Driver from Database…",action:"paste-driver-from-db",when:"hasEditableRecord"},
+    "separator",
+    {label:"Import Hornresp driver…",action:"import-hr-driver"},
+    {label:"Export Hornresp driver…",action:"export-hr-driver"}
+  ]],
+  ["View",[
+    {label:"Graph Axes…",action:"graph-axes"},
+    "separator",
     {label:"Dark mode",action:"set-theme",checked:true},
-    {label:"Theme…",action:"theme"},
-    {label:"Graph Axes…",action:"graph-axes"}
+    {label:"Theme…",action:"theme"}
   ]],
   ["Signal",[
     {label:"Filters, EQ and delay…",action:"signal",when:"hasEditableRecord"},
