@@ -15,7 +15,8 @@ const RANGES=Object.freeze([
   {keys:["vertical","driver-power","%"],label:"Efficiency (%)",name:"Efficiency",unit:"%"},
   {keys:["vertical","phase","°"],label:"Wrapped acoustic phase (°)",name:"Acoustic phase",unit:"°",signed:true},
   {keys:["vertical","phase","deg"],label:"Unwrapped acoustic phase (°)",name:"Acoustic phase",unit:"deg",signed:true},
-  {keys:["vertical","group-delay","ms"],label:"Group delay (ms)",name:"Group delay",unit:"ms",signed:true}
+  {keys:["vertical","group-delay","ms"],label:"Group delay (ms)",name:"Group delay",unit:"ms",signed:true},
+  {keys:["vertical","acoustic-impedance","Pa·s/m³"],label:"Acoustical impedance (Pa·s/m³)",name:"Acoustical impedance",unit:"Pa·s/m³",signed:true}
 ]);
 const sides=["min","max"];
 const clean = value => typeof value==="number" && Number.isFinite(value) ? value : null;

@@ -10,6 +10,7 @@ const panels = [
   ['apparent-driver-power', 'Apparent vs driver power'],
   ['driver-power', 'Input / output power & efficiency'],
   ['phase', 'Acoustic phase'],
+  ['acoustic-impedance', 'Acoustical impedance'],
   ['group-delay', 'Group delay']
 ];
 const palette = ['#00729b', '#aa4b19', '#6b4f9a', '#237449', '#9a3659', '#826200', '#315db1', '#a32930'];
@@ -290,6 +291,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const heading = html('h3', 'hr-plot-heading', label);
     if (id==='phase') heading.title='Phase relative to amplifier input for the selected Hornresp acoustic output, without room correction.';
     if (id==='group-delay') heading.title='Group delay from the unwrapped acoustic phase, excluding common flight time by default.';
+    if (id==='acoustic-impedance') heading.title='Complex acoustic pressure / volume velocity at a modeled horn station; real resistance and imaginary reactance in SI acoustic ohms.';
     if (id==='driver-power') heading.title='Electrical input watts (excluding amplifier resistance losses), acoustic output watts, and their ratio in percent';
     if (id==='apparent-driver-power') heading.title='Apparent: watts into a resistive nominal load before frequency-dependent impedance, including Signal filters and Rg. Not apparent electrical power (VA). Driver power: real electrical watts delivered to all drivers, from complex voltage and current. Read-only records may lack the reference.';
     const readout = html('output', 'hr-plot-readout');
@@ -473,7 +475,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const quantityNames = {
       dB: 'Power response (dB)', W: id==='apparent-driver-power'?'Apparent vs driver power (W)':'Input / output power (W)',
       '°': 'Wrapped (°)', 'deg': 'Unwrapped (°)', 'm/s': 'Peak velocity (m/s)',
-      mm: 'Peak excursion (mm)', 'Ω': 'Impedance magnitude (Ω)', ms:'Group delay (ms)'
+      mm: 'Peak excursion (mm)', 'Ω': 'Impedance magnitude (Ω)', ms:'Group delay (ms)', 'Pa·s/m³':'Acoustical impedance (Pa·s/m³)'
     };
     for (const name of units) {
       const option = html('option', '', quantityNames[name] ?? (name || 'Unspecified units'));
@@ -492,6 +494,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     if (!chart.traces.length || !bandContainsValues) {
       const fallback = !result ? getMessage() :
         bandRestricted && chart.traces.length && !bandContainsValues ? 'No data in the selected frequency band.' :
+        id === 'acoustic-impedance' ? 'No complex acoustic station response is available for this model.' :
         id === 'velocity' ? 'No velocity stations are available for this model.' :
         'This simulation did not return this graph.';
       chart.figure.append(html('p', 'hr-visual-empty', fallback));
@@ -630,7 +633,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       defs.append(clip);
       const clipped=svg('g',{'clip-path':`url(#${chart.clipId})`});
       draw.append(defs,clipped);
-      if (unit) draw.append(svg('text',{x:3,y:h-6,class:'hr-chart-label hr-axis-unit'},unit==='deg'?'°':unit));
+      if (unit) draw.append(svg('text',{x:3,y:h-6,class:'hr-chart-label hr-axis-unit'},unit==='deg'?'°':unit==='Pa·s/m³'?'Pa·s/m³':unit));
       if(xmax!==null&&xmax>=axis.low&&xmax<=axis.high){
         const yy=y(xmax),line=svg("line",{x1:l,x2:l+innerW,y1:yy,y2:yy,class:"hr-chart-xmax", "pointer-events":"none"});
         line.append(svg("title",{},`Xmax: ${pretty(xmax)} mm peak, per cone`));
@@ -721,7 +724,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
           next.frequency=range;
         }else{
           const anchor=high-(high-low)*(point.y-t)/innerH;
-          const signed=['dB','°','deg','ms'].includes(zoomUnit);
+          const signed=['dB','°','deg','ms','Pa·s/m³'].includes(zoomUnit);
           const range=zoomAxisRange(low,high,anchor,factor,{min:signed?-Infinity:0});
           if(!range)return;
           (next.vertical[id]||={})[zoomUnit]=range;

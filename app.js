@@ -158,10 +158,10 @@ function normalizeAxes(a) {
   const f=a?.frequency;
   if(Number.isFinite(f?.min)&&Number.isFinite(f?.max)&&f.min>=1&&f.max<=40000&&f.min<f.max)
     out.frequency={min:f.min,max:f.max};
-  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W','%'],'apparent-driver-power':['W'],phase:['°','deg'],'group-delay':['ms']};
+  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W','%'],'apparent-driver-power':['W'],phase:['°','deg'],'group-delay':['ms'],'acoustic-impedance':['Pa·s/m³']};
   for(const [panel,units] of Object.entries(allowed))for(const unit of units){
     const r=a?.vertical?.[panel]?.[unit] ?? (panel==="driver-power"&&unit==="W" ? a?.vertical?.power?.W : null);
-    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(['dB','°','deg','ms'].includes(unit)||r.min>=0))
+    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(['dB','°','deg','ms','Pa·s/m³'].includes(unit)||r.min>=0))
       (out.vertical[panel] ||= {})[unit]={min:r.min,max:r.max};
   }
   return out;
