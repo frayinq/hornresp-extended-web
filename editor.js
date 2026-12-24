@@ -440,19 +440,18 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const field=el("fieldset","editor-choice-set editor-angular-set");
     const id=prefix+"-radiation-"+(++serial);
     field.append(el("legend",null,"Radiation space (Ang)"));
-    const hint=el("p","editor-choice-hint","How much open air the enclosure radiates into. Each step doubles the solid angle.");
+    const hint=el("p","editor-choice-hint","How much open air the enclosure radiates into. 0π represents an infinite horn; each finite step doubles the solid angle.");
     hint.id=id+"-hint";field.setAttribute("aria-describedby",hint.id);field.append(hint);
     const ends=el("div","editor-angular-ends");
     ends.append(el("span",null,"More boundaries"),el("span",null,"More open"));
     ends.setAttribute("aria-hidden","true");
     const track=el("div","editor-angular-steps");
-    const regular=items.filter(item=>item.value>0);
-    track.style.setProperty("--angular-count",regular.length);
-    if(regular.length)field.append(ends,track);
-    for(const item of [...regular,...items.filter(item=>item.value===0)]){
+    track.style.setProperty("--angular-count",items.length);
+    if(items.length)field.append(ends,track);
+    for(const item of [...items].sort((a,b)=>a.value-b.value)){
       const special=item.value===0;
       const [angle,label,detail]=special?["0π","Infinite horn","Special case: no finite mouth."]:radiationSteps[item.value];
-      const option=el("label",special?"editor-angular-special":"editor-angular-option");
+      const option=el("label","editor-angular-option");
       const input=el("input","editor-choice-radio");
       input.type="radio";input.name=id;input.value=String(item.value);
       input.checked=String(item.value)===String(current);
@@ -465,7 +464,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       explanation.id=id+"-detail-"+input.value;input.setAttribute("aria-describedby",explanation.id);
       caption.append(amount,el("span",null,label),explanation);
       option.append(input,caption);
-      (special?field:track).append(option);
+      track.append(option);
     }
     parent.append(field);
   }
