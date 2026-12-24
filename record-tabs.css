@@ -18,11 +18,15 @@
 .hr-record-tabstrip :is(.hr-record-tab,.hr-record-tab-close,.hr-record-tab-new){
   border:0;min-height:1.8rem;color:var(--ink,#172333);background:transparent
 }
-.hr-record-tab-item:hover:not(:has(.hr-record-tab-close:hover)),
-.hr-record-tabstrip :is(.hr-record-tab-close,.hr-record-tab-new):hover{
+.hr-record-tab-item:hover,
+.hr-record-tabstrip .hr-record-tab-new:hover{
   background:var(--hr-theme-button-hover,var(--desk-hover,#dbe9f8))
 }
-.hr-record-tabstrip .hr-record-tab:hover{background:transparent}
+/* Keep the outer tab highlighted, with a subtle second highlight on the close target. */
+html .hr-record-tabstrip .hr-record-tab-close:hover:not(:disabled){
+  background:color-mix(in srgb,var(--ink,#172333) 12%,var(--hr-theme-button-hover,var(--desk-hover,#dbe9f8)))
+}
+html .hr-record-tabstrip .hr-record-tab:hover:not(:disabled){background:transparent}
 .hr-record-tabstrip :is(.hr-record-tab,.hr-record-tab-close,.hr-record-tab-new):focus-visible{outline-offset:-2px}
 .hr-record-tab{
   display:flex;align-items:center;gap:.4rem;text-align:left;min-width:0;max-width:100%;
@@ -37,11 +41,15 @@
 }
 /* Draw both icons about the exact centre of their hitboxes, independent of font metrics. */
 .hr-record-tab-close::before,.hr-record-tab-new::before{
-  content:"";position:absolute;inset:0;margin:auto;width:.75rem;height:.75rem;pointer-events:none;
+  content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;width:.75rem;height:.75rem;pointer-events:none;
   background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,
     linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat
 }
-.hr-record-tab-close::before{transform:rotate(45deg)}
+/* Use a symmetric X path instead of rotating a rasterised plus. */
+.hr-record-tab-close::before{
+  background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3L13 13M13 3L3 13' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;
+}
 .hr-record-tabstrip .hr-record-tab-close{width:1.65rem;height:1.55rem;min-height:1.55rem;margin-inline-end:.13rem}
 .hr-record-tab-new{margin-inline-start:.15rem}
 .hr-record-tabstrip[data-empty=true] .hr-record-tablist{flex:none}
@@ -58,20 +66,31 @@
 .hr-record-info-comments{resize:vertical;min-height:3.7rem;line-height:1.38;white-space:pre-wrap}
 @media(min-width:1001px) and (min-height:650px){.hr-record-tabs-host{flex:none}}
 
-/* The compare mode stays pinned while the horizontally scrollable tabs move. */
+/* Match File and Settings: a compact menu-style action with one hover box. */
 .hr-record-tabstrip > .hr-record-compare-mode{
-  flex:none;align-self:stretch;margin-inline-end:.35rem;padding:.24rem .60rem;border:1px solid var(--line,#b8c4d2);
-  border-radius:.28rem;min-height:2rem;
-  color:var(--ink,#172333);background:var(--hr-theme-raised,var(--panel,#fff));font-weight:600
+  display:inline-flex;position:relative;align-items:center;justify-content:center;gap:.36rem;flex:none;align-self:center;
+  margin:0 .24rem 0 0;padding:.22rem .59rem;min-height:2rem;line-height:normal;
+  border:1px solid transparent;border-radius:.28rem;background:none;
+  color:var(--ink,#1e2938);font:inherit;font-size:.87rem;font-weight:400;cursor:pointer;
 }
-.hr-record-tabstrip > .hr-record-compare-mode[aria-pressed=true]{
-  background:var(--paper,#fff);border-color:var(--accent,#165a9d);box-shadow:none
+.hr-record-tabstrip > .hr-record-compare-mode::before{
+  content:"";flex:none;width:1rem;height:1rem;background:currentColor;
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h9v11H4zM7 7h9v11H7'/%3E%3C/svg%3E");
+  mask-repeat:no-repeat;mask-size:contain;
 }
-.hr-record-tabstrip > .hr-record-compare-mode:focus-visible{outline-offset:-2px}
-.hr-record-tab-compare{align-self:stretch;display:grid;place-items:center;min-width:1.7rem;padding-inline-start:.2rem;cursor:pointer}
-.hr-record-tab-compare[hidden]{display:none}
+html .hr-record-tabstrip > .hr-record-compare-mode:is(:hover:not(:disabled),[aria-pressed=true]){
+  background:color-mix(in srgb,var(--accent,#1b5797) 16%,var(--paper,#fff));border-color:var(--line,#b9c6d4)
+}
+.hr-record-tabstrip > .hr-record-compare-mode:focus-visible{outline:2px solid var(--accent,#1b5797);outline-offset:-2px}
+.hr-record-tabstrip .hr-record-tab[aria-pressed]{align-self:stretch;cursor:pointer}
 .hr-record-tabstrip .hr-record-tab-include{
-  width:.91rem;height:.91rem;margin:0;cursor:pointer;accent-color:var(--accent,#165a9d)
+  box-sizing:border-box;display:grid;place-items:center;flex:none;width:.91rem;height:.91rem;
+  border:1px solid var(--line-strong,#899cb1);border-radius:.14rem;background:var(--paper,#fff);
 }
-.hr-record-tab-compare + .hr-record-tab{padding-inline-start:.35rem}
-.hr-record-tab-compare[hidden] + .hr-record-tab{padding-inline-start:.55rem}
+.hr-record-tabstrip .hr-record-tab-include[hidden]{display:none}
+.hr-record-tabstrip .hr-record-tab-include[data-checked=true]{
+  border-color:var(--accent,#165a9d);background:var(--accent,#165a9d);color:var(--paper,#fff);
+}
+.hr-record-tabstrip .hr-record-tab-include[data-checked=true]::after{
+  content:"";width:.25rem;height:.45rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-.05rem) rotate(45deg);
+}
