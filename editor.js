@@ -1443,7 +1443,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           for(const [key,label,title] of [
             ["enabled","Apply maximum output to all graphs","Frequency-by-frequency linear prediction at the active Xmax/Pmax ceiling. Does not change Eg."],
             ["xmaxEnabled","Limit by Xmax","One-way excursion rating per physical driver."],
-            ["pmaxEnabled","Limit by Pmax","Rated real electrical input power per physical driver."],
+            ["pmaxEnabled","Limit by Pmax","Use the driver’s PRMS (continuous RMS power rating) as the maximum real electrical input watts per physical driver."],
             ["voltageEnabled","Limit amplifier voltage","Maximum open-circuit RMS voltage per amplifier channel after signal filters."]
           ]){
             const row=el("label","editor-maximum-option"),check=el("input");check.type="checkbox";row.title=title;
