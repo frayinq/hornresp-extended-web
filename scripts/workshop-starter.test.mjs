@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newEditorRecord} from '../editor.js';
-import {createWorkshopStarter,WORKSHOP_STARTER_DRIVER} from '../workshop-starter.js';
+import {createWorkshopStarter,createWorkshopRecords,WORKSHOP_STARTER_DRIVER} from '../workshop-starter.js';
 import {BUNDLED_DRIVERS} from '../bundled-drivers.js';
 
 test('fresh Workshop starter uses series sixth-order BP6S geometry and the 4-ohm SLE driver',()=>{
@@ -17,10 +17,25 @@ test('fresh Workshop starter uses series sixth-order BP6S geometry and the 4-ohm
   const state=createWorkshopStarter(catalog,newEditorRecord,'imperial');
   const preset=BUNDLED_DRIVERS.find(x=>x.name===WORKSHOP_STARTER_DRIVER).driver;
   assert.equal(state.id,'bp6s');
-  for(const key of ['Vc1','Vc2','Ap1']) assert.equal(state.values[key],basic.values[key]);
+  assert.equal(state.values.Vc1,125);assert.equal(state.values.Vc2,50);assert.equal(state.values.Ap1,250);
   for(const [key,value] of Object.entries(preset.values)) assert.equal(state.values[key],value);
   assert.deepEqual(state.hornrespDriver,preset.hornrespDriver);
   assert.equal(state.hornrespDriver.extra.SemiInductance,1);
   assert.equal(state.nominalLoadOhms,4);
   assert.equal(JSON.stringify(catalog),previous);
+});
+
+test("example tapped horn has a 3.3m continuous path, real tap stations, and the same SLE driver",()=>{
+  const catalog={templates:[
+    {id:"bp6s",family:"direct",params:[],sections:[]},
+    {id:"th",family:"horn",mode:"tapped",params:[],sections:[{group:"main",items:[]}],taps:[2,4]}
+  ]};
+  const [bp,th]=createWorkshopRecords(catalog,newEditorRecord,"metric");
+  assert.equal(bp.id,"bp6s");assert.equal(th.id,"th");
+  assert.deepEqual(bp.hornrespDriver,th.hornrespDriver);
+  assert.deepEqual(th.taps,[2,4]);
+  const rows=th.sections.main;
+  assert.equal(rows.reduce((n,r)=>n+r.l,0),330);
+  assert(rows.every((r,i)=>!i||r.a===rows[i-1].b));
+  assert.equal(th.values.Vtc,0);
 });

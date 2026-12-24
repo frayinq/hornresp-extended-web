@@ -7,7 +7,7 @@ const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDes
   import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),import(moduleUrl('hornresp-driver-file.js'))
 ]);
 const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
-const {createWorkshopStarter}=await import(moduleUrl('workshop-starter.js'));
+const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('workshop-starter.js'));
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
@@ -31,7 +31,7 @@ let activeTabId=null, tabSerial=0, persistTimer, pickerTabId=null;
 const sessionKey='hornresp.preview.open-records.v1';
 const maxTabs=20;
 const maxImportBytes=10_000_000;
-const starterName='Default 6th Order Series Bandpass';
+const starterName=WORKSHOP_STARTER_NAMES[0];
 let refreshVersion='', polling=false, pickerAction='';
 const themeKey='hornresp.preview.theme.v1';
 const axesKey='hornresp.preview.axes.v1';
@@ -1120,7 +1120,8 @@ async function initialize() {
     webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status,shortcuts:shortcutSettings});
     const initial=catalog.templates.find(t=>t.id===catalog.defaultId)
       || catalog.templates.find(t=>t.taps) || catalog.templates[0];
-    const starter=cleanState(createWorkshopStarter(catalog,ui.newEditorRecord,unitSettings.active));
+    const starters=createWorkshopRecords(catalog,ui.newEditorRecord,unitSettings.active).map(cleanState);
+    const starter=starters[0];
     const legacyStarters=["metric","imperial"].map(system=>cleanState(ui.newEditorRecord(initial,system)));
     // Only replace the untouched automatically-created placeholder from a
     // previous build. Never overwrite a saved or edited user design.
@@ -1183,7 +1184,11 @@ async function initialize() {
         }
       }catch{}
     }
-    if(!restored)addRecordTab(starter,{name:starterName,defaultName:starterName});
+    if(!restored){
+      const first=addRecordTab(starter,{name:starterName,defaultName:starterName});
+      addRecordTab(starters[1],{name:WORKSHOP_STARTER_NAMES[1],defaultName:WORKSHOP_STARTER_NAMES[1]});
+      selectRecordTab(first.id);
+    }
     if(!current && !activeTab())status('No record open. Use + to create one, or File → Open.');
     renderRecordTabs();syncMenu();
     const here=new URL(location.href);
