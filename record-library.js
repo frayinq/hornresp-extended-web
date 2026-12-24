@@ -1,0 +1,83 @@
+/** Browser-local enclosure copies. The link identifies a specific library
+ * entry and its version, rather than silently upserting by a possibly reused
+ * display name. Legacy entries without IDs acquire one on their next save. */
+export const RECORD_LIBRARY_KEY="hornresp.desktop.saved-records.v1";
+export const AUTOSAVE_KEY="hornresp.preview.autosave.v1";
+export const AUTOSAVE_INTERVALS=Object.freeze([5,15,30,60,300]);
+const collator=new Intl.Collator(undefined,{sensitivity:"base",numeric:true});
+const clone=value=>JSON.parse(JSON.stringify(value));
+const title=value=>typeof value==="string"?value.trim().slice(0,120):"";
+const timestamp=x=>Number.isFinite(x)&&x>0?x:0;
+const isRecord=x=>x&&typeof x.id==="string"&&x.id&&x.values&&x.sections;
+const idFactory=()=>globalThis.crypto?.randomUUID?.()||"record-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+const sameName=(a,b)=>typeof a==="string"&&typeof b==="string"&&collator.compare(a,b)===0;
+
+function readLibrary(storage){
+  if(!storage)throw new Error("The local record library is unavailable.");
+  const raw=storage.getItem(RECORD_LIBRARY_KEY);
+  if(raw==null)return [];
+  let entries;
+  try{entries=JSON.parse(raw);}catch{throw new Error("The local record library could not be read; existing data was not changed.");}
+  if(!Array.isArray(entries))throw new Error("The local record library is not a valid list; existing data was not changed.");
+  return entries;
+}
+function writeLibrary(storage,entries){
+  try{storage.setItem(RECORD_LIBRARY_KEY,JSON.stringify(entries));}
+  catch{throw new Error("Could not save the local record library. Browser storage may be full or disabled.");}
+}
+export function normalizeLibraryLink(raw){
+  if(!raw||typeof raw!=="object"||typeof raw.name!=="string"||!raw.name||
+     typeof raw.topology!=="string"||!raw.topology)return null;
+  return {name:raw.name,topology:raw.topology,updated:timestamp(raw.updated),
+    ...(typeof raw.id==="string"&&raw.id?{id:raw.id}:{})};
+}
+export const recordLibraryLink=entry=>normalizeLibraryLink({id:entry?.id,name:entry?.name,topology:entry?.topology,updated:entry?.updated});
+const linkKey=link=>link.id?"id:"+link.id:"legacy:"+link.topology+":"+link.name.normalize("NFC").toLocaleLowerCase("en-US");
+function validName(name){
+  const cleaned=title(name);
+  if(!cleaned)throw new Error("Enter a record name.");
+  return cleaned;
+}
+function matching(entries,name,topology,except=-1){
+  return entries.some((entry,index)=>index!==except&&entry&&entry.topology===topology&&sameName(entry.name,name));
+}
+function assertState(state){
+  if(!isRecord(state))throw new Error("Open a record before saving.");
+}
+export function createLocalRecordCopy(storage,{state,name,meta={}},{now=Date.now,makeId=idFactory}={}){
+  assertState(state);
+  const entries=readLibrary(storage),clean=validName(name);
+  if(matching(entries,clean,state.id))throw new Error("A record with this name and topology already exists. Choose a different name for the copy.");
+  const entry={id:makeId(),name:clean,topology:state.id,updated:Math.max(1,now()),state:clone(state),meta:clone({...meta,name:clean})};
+  entries.push(entry);writeLibrary(storage,entries);
+  return clone(entry);
+}
+export function updateLinkedLocalRecord(storage,rawLink,{state,name,meta={}},{now=Date.now,makeId=idFactory}={}){
+  assertState(state);
+  const link=normalizeLibraryLink(rawLink),clean=validName(name);
+  if(!link)throw new Error("Save As first to create a local library record.");
+  const entries=readLibrary(storage);
+  const matches=entries.map((entry,index)=>({entry,index})).filter(({entry})=>entry&&
+    (link.id?entry.id===link.id:entry.topology===link.topology&&sameName(entry.name,link.name)));
+  if(matches.length!==1)throw new Error("The linked library record is missing or ambiguous. Use Save As to keep a new copy.");
+  const {entry:previous,index}=matches[0];
+  if(timestamp(previous.updated)!==link.updated)throw new Error("The linked library record changed elsewhere. Use Save As to keep your separate copy.");
+  if(matching(entries,clean,state.id,index))throw new Error("Another library record already uses that name and topology. Choose a different record name.");
+  const entry={...previous,id:previous.id||makeId(),name:clean,topology:state.id,
+    updated:Math.max(now(),timestamp(previous.updated)+1,1),state:clone(state),meta:clone({...meta,name:clean})};
+  entries[index]=entry;writeLibrary(storage,entries);
+  return clone(entry);
+}
+export function normalizeAutosavePreference(value){
+  const seconds=Number(value?.seconds);
+  return {enabled:value?.enabled===true,seconds:AUTOSAVE_INTERVALS.includes(seconds)?seconds:30};
+}
+export function autosaveTargets(tabs,preference){
+  if(!normalizeAutosavePreference(preference).enabled)return [];
+  const candidates=tabs.filter(tab=>tab.kind!=="comparison"&&tab.dirty&&isRecord(tab.record)&&normalizeLibraryLink(tab.libraryLink));
+  const counts=new Map();
+  for(const tab of candidates){const key=linkKey(tab.libraryLink);counts.set(key,(counts.get(key)||0)+1);}
+  // Duplicate dirty linked tabs require a deliberate Save to choose which
+  // record should win. Never overwrite one from the other silently.
+  return candidates.filter(tab=>counts.get(linkKey(tab.libraryLink))===1);
+}

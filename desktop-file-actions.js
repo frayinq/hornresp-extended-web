@@ -2,6 +2,7 @@
  * Desktop-only File menu logic. Native dialogs, clipboard and actual file I/O
  * belong to the Windows host. Small record/driver libraries stay in this profile.
  */
+const {recordLibraryLink,createLocalRecordCopy}=await import(new URL("./record-library.js"+new URL(import.meta.url).search,import.meta.url));
 const { BUNDLED_DRIVERS } = await import(new URL("./bundled-drivers.js"+new URL(import.meta.url).search,import.meta.url));
 const { cleanHornrespDriverData, hornrespDriverDownload } = await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 
@@ -334,7 +335,7 @@ function updatePickerList(list,before,next,labelOf) {
 
 export function createDesktopFileActions({
   getState, loadState, showEditor=()=>{}, setStatus=()=>{},
-  storage=defaultStorage(), now=Date.now, onAvailability=()=>{}, getRecordMeta=()=>({}), downloadDriver=()=>{}
+  storage=defaultStorage(), now=Date.now, onAvailability=()=>{}, getRecordMeta=()=>({}), downloadDriver=()=>{},saveCurrentCopy=null
 }) {
   if (typeof getState !== "function" || typeof loadState !== "function")
     throw new TypeError("The desktop File menu requires a record editor.");
@@ -446,7 +447,7 @@ export function createDesktopFileActions({
     const sortMode=mode==="sort-records";
     const searching=mode==="find-record";
     const s=dialogShell(sortMode?"Sort local records":searching?"Find a record":"Record editor",
-      "This library stores local copies of records you opened, saved, or added in this app.");
+      "This library stores records you explicitly saved in this browser. Opening a file does not create a new library copy.");
     let entries=readEntries(storage,STORE.records).filter(entry=>isDesign(entry.state));
     const search=labeledInput(s.content,"Search by record name or topology","search");
     const sorting=createPickerSort(s.content,{storage,purpose:mode,record:true,topologies:[...new Set(entries.map(entry=>entry.topology).filter(Boolean))].sort(compareText.compare),refresh,report:s.report});
@@ -466,7 +467,7 @@ export function createDesktopFileActions({
     const open=async()=>{
       const selected=currentRows[list.selectedIndex];
       if(!selected)return;
-      await loadState(copy(selected.state),{kind:"open-library",name:selected.name,meta:selected.meta});
+      await loadState(copy(selected.state),{kind:"open-library",name:selected.name,meta:selected.meta,libraryLink:recordLibraryLink(selected)});
       markRecordOpened(selected);
       activeRecordName=selected.name;resetHistory(getState());
       s.dismiss();showEditor();setStatus("Opened "+selected.name+" from the local library.");
@@ -482,7 +483,7 @@ export function createDesktopFileActions({
         s.dismiss();
         // Opening this after close avoids two focus-trapping dialogs.
         setTimeout(()=>{
-          try {recordNameDialog(current);}
+          try {if(saveCurrentCopy)saveCurrentCopy({destination:"library"});else recordNameDialog(current);}
           catch(error) {setStatus(error.message,true);}
         },0);
       },{disabled:!isDesign(getState())});
@@ -511,7 +512,7 @@ export function createDesktopFileActions({
     const save=()=>{
       const title=cleanName(name.value);
       if(!title){s.report("Enter a record name.");name.focus();return;}
-      remember(state,title);s.dismiss();setStatus("Added "+title+" to the local record library.");
+      createLocalRecordCopy(storage,{state,name:title,meta:getRecordMeta()},{now});s.dismiss();setStatus("Added "+title+" to the local record library.");
     };
     s.button("Add record",save);
     name.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();try{save();}catch(error){s.report(error.message);}}});

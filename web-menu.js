@@ -5,6 +5,7 @@ export const MENU = [
   ["File",[
     {label:"New…",action:"new-record"},
     {label:"Open…",action:"open-project"},
+    {label:"Save",action:"save-project",when:"hasRecord"},
     {label:"Save As…",action:"collect-project",when:"hasRecord"},
     "separator",
     {label:"Import",children:[

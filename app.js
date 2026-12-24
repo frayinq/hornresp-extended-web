@@ -11,6 +11,7 @@ const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('wor
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
+const {AUTOSAVE_KEY,normalizeAutosavePreference,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,autosaveTargets}=await import(moduleUrl('record-library.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
   import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
 ]);
@@ -39,6 +40,94 @@ const draftKey='hornresp.preview.resume-after-update.v3';
 const pending = new Map();
 const saveLocal = (name, value) => { try { localStorage.setItem(name,value); } catch {} };
 const getLocal = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
+let autosavePreference=normalizeAutosavePreference(),autosaveTimer=null,saveAsTabId=null;
+try{autosavePreference=normalizeAutosavePreference(JSON.parse(getLocal(AUTOSAVE_KEY)||"null"));}catch{}
+function refreshAutosaveControls({persist=true}={}){
+  const button=$("autosave-toggle"),select=$("autosave-interval");
+  button.setAttribute("aria-pressed",String(autosavePreference.enabled));
+  button.textContent="Autosave: "+(autosavePreference.enabled?"On":"Off");
+  select.value=String(autosavePreference.seconds);
+  if(persist)saveLocal(AUTOSAVE_KEY,JSON.stringify(autosavePreference));
+  clearInterval(autosaveTimer);autosaveTimer=null;
+  if(autosavePreference.enabled)autosaveTimer=setInterval(runAutosave,autosavePreference.seconds*1000);
+}
+function saveLinkedTab(tab){
+  const name=tab.name.trim()||tab.libraryLink?.name||tab.defaultName||"Untitled record";
+  const saved=updateLinkedLocalRecord(localStorage,tab.libraryLink,{state:tab.record,name,meta:{...recordMeta(tab),roomGain:tab.roomGain}});
+  tab.libraryLink=recordLibraryLink(saved);tab.dirty=false;delete tab.autosaveBlocked;
+  return saved;
+}
+function finishLibrarySave(){
+  renderRecordTabs();persistRecords();
+}
+function runAutosave(){
+  if(!fileActions||document.querySelector("dialog[open]"))return;
+  const saved=[],failures=[];
+  for(const tab of autosaveTargets(tabs,autosavePreference)){
+    if(tab.autosaveBlocked)continue;
+    try{saved.push(saveLinkedTab(tab).name);}
+    catch(error){tab.autosaveBlocked=true;failures.push(visibleTabName(tab)+": "+error.message);}
+  }
+  if(saved.length)finishLibrarySave();
+  if(failures.length)status("Autosave skipped "+failures.join(" "),true);
+  else if(saved.length)status("Autosaved "+(saved.length===1?saved[0]:saved.length+" records")+" to the local library.");
+}
+function manualSave(){
+  ensureCurrent();
+  const tab=activeTab();
+  if(!tab.libraryLink){openSaveAs({initialSave:true});return;}
+  checkpointTab();
+  const saved=saveLinkedTab(tab);
+  finishLibrarySave();status("Saved "+saved.name+" to the local record library.");
+}
+function openSaveAs({destination="library",initialSave=false}={}){
+  ensureCurrent();
+  const tab=activeTab();saveAsTabId=tab.id;
+  const dlg=$("web-save-as"),name=$("save-as-name");
+  $("save-as-title").textContent=initialSave?"Save record":"Save As";
+  $("save-as-description").textContent=initialSave?"Create the first saved copy of this record in your browser's local record library.":"Create a separate copy of this record. The original is not overwritten.";
+  name.value=(!initialSave&&tab.libraryLink?visibleTabName(tab).slice(0,113)+" copy":visibleTabName(tab)).slice(0,120);
+  $("save-as-notes").value=tab.comments||"";
+  $("save-as-destination").hidden=initialSave;
+  document.querySelector('#web-save-as input[name="save-destination"][value="'+(initialSave?"library":destination)+'"]').checked=true;
+  $("save-as-submit").textContent=initialSave?"Save record":"Save copy";
+  $("save-as-error").textContent="";
+  dlg.showModal();name.focus();name.select();
+}
+$("autosave-toggle").addEventListener("click",()=>{
+  autosavePreference=normalizeAutosavePreference({...autosavePreference,enabled:!autosavePreference.enabled});
+  if(autosavePreference.enabled)for(const tab of tabs)delete tab.autosaveBlocked;
+  refreshAutosaveControls();
+  status(autosavePreference.enabled?"Autosave on for linked local-library records. Unsaved records are never added automatically.":"Autosave off. Use File → Save to update the local library.");
+});
+$("autosave-interval").addEventListener("change",()=>{
+  autosavePreference=normalizeAutosavePreference({...autosavePreference,seconds:Number($("autosave-interval").value)});
+  refreshAutosaveControls();status("Autosave checks every "+$("autosave-interval").selectedOptions[0].textContent+".");
+});
+window.addEventListener("storage",event=>{
+  if(event.key!==AUTOSAVE_KEY)return;
+  try{autosavePreference=normalizeAutosavePreference(JSON.parse(event.newValue||"null"));refreshAutosaveControls({persist:false});}catch{}
+});
+$("save-as-cancel").addEventListener("click",()=>$("web-save-as").close());
+$("save-as-form").addEventListener("submit",event=>{
+  event.preventDefault();
+  const tab=activeTab(),dlg=$("web-save-as");
+  if(!tab||tab.id!==saveAsTabId||!current){$("save-as-error").textContent="The active record changed. Reopen Save As.";return;}
+  const name=$("save-as-name").value.trim(),comments=$("save-as-notes").value;
+  if(!name){$("save-as-error").textContent="Enter a record name.";$("save-as-name").focus();return;}
+  const destination=document.querySelector('#web-save-as input[name="save-destination"]:checked')?.value;
+  try{
+    if(destination==="computer"){
+      const filename=download(projectPayload({name,comments}));
+      dlg.close();status("Downloaded "+filename+". The local library record is unchanged.");return;
+    }
+    checkpointTab();
+    const saved=createLocalRecordCopy(localStorage,{state:tab.record,name,meta:{name,comments,roomGain:tab.roomGain}});
+    tab.name=saved.name;tab.comments=comments;tab.libraryLink=recordLibraryLink(saved);tab.dirty=false;delete tab.autosaveBlocked;
+    finishLibrarySave();dlg.close();status("Saved "+saved.name+" as a new local-library record.");
+  }catch(error){$("save-as-error").textContent=error.message;}
+});
+refreshAutosaveControls({persist:false});
 let unitSettings=normalizeUnitSettings(getLocal(unitsKey)==="imperial"?"imperial":"metric");
 try{const saved=getLocal(unitSettingsKey);if(saved)unitSettings=normalizeUnitSettings(JSON.parse(saved));}catch{}
 function updateUnitPresetLabels(){
@@ -206,9 +295,9 @@ function renderRecordTabs(){
 function persistRecords() {
   if(persistTimer) clearTimeout(persistTimer);
   try{
-    const records=tabs.map(({id,record,roomGain,name,comments,dirty,defaultName,scrollTop,kind,selectedIds})=>
+    const records=tabs.map(({id,record,roomGain,name,comments,dirty,defaultName,scrollTop,kind,selectedIds,libraryLink})=>
       kind==='comparison'?{id,kind,name,defaultName,selectedIds}:
-        {id,record,roomGain,name,comments,dirty,defaultName,scrollTop});
+        {id,record,roomGain,name,comments,dirty,defaultName,scrollTop,libraryLink});
     sessionStorage.setItem(sessionKey,JSON.stringify({records,activeId:activeTabId,tabComparison:{enabled:inlineCompare.enabled,initialized:inlineCompare.initialized,selectedIds:inlineCompare.selectedIds}}));
     return true;
   }catch{return false;}
@@ -230,7 +319,7 @@ function checkpointTab(){
 function ensureTabSpace(){
   if(tabs.length>=maxTabs) throw new Error("There are 20 open tabs. Close a tab before opening another.");
 }
-function nextTab(state,{name='',comments='',roomGain:gain=null,dirty=false,defaultName}={}){
+function nextTab(state,{name='',comments='',roomGain:gain=null,dirty=false,defaultName,libraryLink}={}){
   ensureTabSpace();
   const model=chooseTemplate(state);
   if(!model) throw new Error("Unsupported or missing enclosure template.");
@@ -238,7 +327,7 @@ function nextTab(state,{name='',comments='',roomGain:gain=null,dirty=false,defau
   let label=first;
   for(let n=2;tabs.some(t=>visibleTabName(t)===label);n++) label=first+" ("+n+")";
   return {id:"record-"+(++tabSerial),record:state,roomGain:gain,...recordMeta({name,comments}),
-    dirty,defaultName:label,scrollTop:0};
+    dirty,defaultName:label,scrollTop:0,libraryLink:normalizeLibraryLink(libraryLink)};
 }
 function addRecordTab(state, options={}){
   const tab=nextTab(cleanState(state),options);
@@ -667,18 +756,15 @@ function showEditorInputs() {
 function ensureCurrent() {
   if(!current)throw new Error('Create or open a record first.');
 }
-function projectPayload() {
+function projectPayload(copyInfo=null) {
   ensureCurrent();
-  const tab=activeTab(),info=recordMeta(tab);
+  const tab=activeTab(),info=recordMeta(copyInfo||tab);
   const hasHP=current.signal?.system?.highpass||Object.values(current.signal?.mounts||{}).some(c=>c.highpass);
   const hasPortOptions=chooseTemplate(current)?.params?.some(p=>p.portControl&&current.values[p.key]!==p.nativeValue);
   const version=hasPortOptions?6:current.driveLimit||hasHP?5:current.signal?4:current.drivers?.sharedChambers||current.drivers?.rows.some(r=>r.coilWiring)?3:current.drivers?2:1;
   return {text:JSON.stringify({format:'hornresp-gui',version,record:current,
     ...(info.name||info.comments?{info}:{}),...(roomGain?{roomGain}:{})},null,2)+'\n',
-    suggestedName:visibleTabName(tab).replace(/\.hrgui\.json$/i,'')+'.hrgui.json'};
-}
-function rememberRecord(name=visibleTabName(activeTab())){
-  try{if(current)fileActions?.remember?.(current,name,{...recordMeta(activeTab()),roomGain});}catch{}
+    suggestedName:(copyInfo?copyInfo.name:visibleTabName(tab)).replace(/\.hrgui\.json$/i,'')+'.hrgui.json'};
 }
 async function handleSharedAction(action,payload={}) {
   if(action==='set-theme')return setTheme(payload.theme);
@@ -688,12 +774,11 @@ async function handleSharedAction(action,payload={}) {
     if(data.format!=='hornresp-gui'||![1,2,3,4,5,6].includes(data.version))throw new Error('Choose a Hornresp Extended .hrgui.json project.');
     const defaultName=String(payload.name||'').replace(/\.hrgui\.json$/i,'').slice(0,120)||undefined;
     addRecordTab(data.record,{...recordMeta(data.info),defaultName,roomGain:validateProfile(data.roomGain)});
-    rememberRecord();
     return {};
   }
   if(action==='project-saved'){
     const tab=activeTab();if(tab)tab.dirty=false;
-    rememberRecord();renderRecordTabs();persistRecords();
+    renderRecordTabs();persistRecords();
     return {};
   }
   if(action==='collect-project')return projectPayload();
@@ -701,7 +786,6 @@ async function handleSharedAction(action,payload={}) {
     ensureTabSpace();
     const result=await exchange('import-stock',{text:payload.text,filename:payload.name});
     addRecordTab(result.state,{name:String(result.name||payload.name||'').replace(/\.(txt|hr)$/i,''),dirty:true});
-    rememberRecord();
     return {warnings:result.warnings||[]};
   }
   if(action==='import-room-gain'){
@@ -860,11 +944,8 @@ async function browserRun(action,payload={}) {
   if(action==='about'){$('web-credits').showModal();return;}
   if(action==='new-record') return startNewRecord();
   if(importActions.has(action))return openImportPicker(action);
-  if(action==='collect-project'||action==='save-project'){
-    const name=download(projectPayload());
-    const tab=activeTab();if(tab)tab.dirty=false;
-    rememberRecord();renderRecordTabs();persistRecords();status('Downloaded '+name+'.');return;
-  }
+  if(action==='save-project')return manualSave();
+  if(action==='collect-project')return openSaveAs();
   if(action==='export-hr-record'||action==='export-akabak'){
     const data=await handleSharedAction(action);
     const name=download(data);
@@ -1109,8 +1190,8 @@ async function initialize() {
       getRecordMeta:()=>({...recordMeta(activeTab()),roomGain}),
       loadState:(state,meta)=>{
         if(meta?.kind==='open-library'){
-          addRecordTab(state,{...recordMeta(meta.meta),defaultName:String(meta.name||'').slice(0,120)||undefined,
-            roomGain:validateProfile(meta.meta?.roomGain)});
+          addRecordTab(state,{...recordMeta(meta.meta),name:meta.meta?.name||meta.name,defaultName:String(meta.name||'').slice(0,120)||undefined,
+            roomGain:validateProfile(meta.meta?.roomGain),libraryLink:meta.libraryLink});
           return;
         }
         const t=activeTab();if(t)t.cached=null;
@@ -1120,7 +1201,7 @@ async function initialize() {
         if(pane) pane.scrollTop=top;
         if(page) page.scrollTop=pageTop;
       },
-      showEditor:showEditorInputs,
+      showEditor:showEditorInputs,saveCurrentCopy:openSaveAs,
       downloadDriver:data=>status('Downloaded '+download(data)+'.'),
       setStatus:status,onAvailability:()=>syncMenu()
     });
@@ -1132,7 +1213,7 @@ async function initialize() {
     const legacyStarters=["metric","imperial"].map(system=>cleanState(ui.newEditorRecord(initial,system)));
     // Only replace the untouched automatically-created placeholder from a
     // previous build. Never overwrite a saved or edited user design.
-    const isOriginalStarter=(r,record)=>r.id==='record-1'&&!r.comments&&!r.dirty
+    const isOriginalStarter=(r,record)=>r.id==='record-1'&&!r.comments&&!r.dirty&&!r.libraryLink
       &&(!r.name||["Default Tapped Horn",initial.label].includes(r.name))
       &&["Default Tapped Horn",initial.label].includes(r.defaultName)
       &&record.id===initial.id&&!record.drivers&&!record.stockReadOnly&&!record.hornrespDriver&&!record.signal
@@ -1160,7 +1241,7 @@ async function initialize() {
             const candidate=cleanState(r.record),useNewStarter=isOriginalStarter(r,candidate);
             const record=useNewStarter?starter:candidate;
             const t=nextTab(record,{...recordMeta(r),roomGain:validateProfile(r.roomGain),dirty:r.dirty===true,
-              defaultName:typeof r.defaultName==='string'?r.defaultName.slice(0,150):undefined});
+              defaultName:typeof r.defaultName==='string'?r.defaultName.slice(0,150):undefined,libraryLink:useNewStarter?null:r.libraryLink});
             t.id=r.id;
             if(typeof r.defaultName==='string'&&r.defaultName.trim())t.defaultName=r.defaultName.slice(0,150);
             if(useNewStarter){t.name=starterName;t.defaultName=starterName;}

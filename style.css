@@ -737,3 +737,23 @@ html .editor-inspector-tab[aria-selected=true]{background:var(--hr-theme-plot-bu
   .chart-workspace .hr-plot{min-height:13rem}
   .chart-workspace .hr-plot:has(.hr-plot-legend>.hr-trace-toggle:nth-child(5)){min-height:14.5rem}
 }
+
+/* Local-library saving is explicit, with an optional interval for linked
+   records. The compact control lives beside Units and Settings. */
+.app-autosave{display:flex;align-items:center;gap:.12rem;flex:none;margin-inline-start:.25rem}
+#autosave-toggle{white-space:nowrap;font-size:.8rem;padding:.27rem .4rem}
+#autosave-toggle[aria-pressed=true]{border-color:var(--accent);background:var(--hr-theme-plot-button-on,var(--panel));font-weight:650}
+html #autosave-interval{font-size:.8rem;min-width:3.2rem;max-width:4.2rem;padding-inline:.28rem 1rem}
+#web-save-as{width:min(30rem,calc(100vw - 1rem))}
+.hr-save-as-form{display:grid;gap:.32rem;min-width:0}
+.hr-save-as-form header{margin-bottom:.3rem}
+.hr-save-as-form header p{font-size:.84rem;color:var(--muted);margin:.25rem 0}
+.hr-save-as-form>label{font-size:.88rem;font-weight:600;margin-top:.25rem}
+.hr-save-as-form :is(input:not([type=radio]),textarea){width:100%;box-sizing:border-box;min-width:0}
+.hr-save-as-form textarea{min-height:6rem;resize:vertical;font:inherit}
+.hr-save-as-form fieldset{margin:.45rem 0}
+.hr-save-destination{display:flex;gap:.5rem;align-items:flex-start;padding:.36rem .2rem}
+.hr-save-destination input{margin-top:.18rem}
+.hr-save-destination small{display:block;color:var(--muted);font-size:.79rem;margin-top:.15rem}
+#save-as-error{color:var(--error,#b23b3b);font-size:.84rem;margin:0}
+#save-as-error:empty{display:none}
