@@ -7,6 +7,7 @@ const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDes
   import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),import(moduleUrl('hornresp-driver-file.js'))
 ]);
 const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
+const {createWorkshopStarter}=await import(moduleUrl('workshop-starter.js'));
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
@@ -28,7 +29,7 @@ let activeTabId=null, tabSerial=0, persistTimer, pickerTabId=null;
 const sessionKey='hornresp.preview.open-records.v1';
 const maxTabs=20;
 const maxImportBytes=10_000_000;
-const starterName='Default Tapped Horn';
+const starterName='Default 6th Order Series Bandpass';
 let refreshVersion='', polling=false, pickerAction='';
 const themeKey='hornresp.preview.theme.v1';
 const axesKey='hornresp.preview.axes.v1';
@@ -1067,15 +1068,21 @@ async function initialize() {
     webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status,shortcuts:shortcutSettings});
     const initial=catalog.templates.find(t=>t.id===catalog.defaultId)
       || catalog.templates.find(t=>t.taps) || catalog.templates[0];
-    const starter=cleanState(ui.newEditorRecord(initial,unitSettings.active));
-    const originalStarter=cleanState(ui.newEditorRecord(initial));
-    const isOriginalStarter=(r,record)=>r.id==='record-1'&&!r.name&&!r.comments&&!r.dirty
-      &&r.defaultName===initial.label&&record.id===starter.id&&!record.drivers&&!record.stockReadOnly
-      &&JSON.stringify(record.sections)===JSON.stringify(originalStarter.sections)
-      &&JSON.stringify(record.taps)===JSON.stringify(originalStarter.taps)
-      &&Object.entries(originalStarter.values).every(([key,value])=>typeof value==='number'
-        ?Math.abs(record.values[key]-value)<=Math.max(Math.abs(value),.00001)*1e-8
-        :record.values[key]===value);
+    const starter=cleanState(createWorkshopStarter(catalog,ui.newEditorRecord,unitSettings.active));
+    const legacyStarters=["metric","imperial"].map(system=>cleanState(ui.newEditorRecord(initial,system)));
+    // Only replace the untouched automatically-created placeholder from a
+    // previous build. Never overwrite a saved or edited user design.
+    const isOriginalStarter=(r,record)=>r.id==='record-1'&&!r.comments&&!r.dirty
+      &&(!r.name||["Default Tapped Horn",initial.label].includes(r.name))
+      &&["Default Tapped Horn",initial.label].includes(r.defaultName)
+      &&record.id===initial.id&&!record.drivers&&!record.stockReadOnly&&!record.hornrespDriver&&!record.signal
+      &&!record.driveLimit&&!record.nominalLoadOhms&&!r.roomGain
+      &&legacyStarters.some(originalStarter=>
+        JSON.stringify(record.sections)===JSON.stringify(originalStarter.sections)
+        &&JSON.stringify(record.taps)===JSON.stringify(originalStarter.taps)
+        &&Object.entries(originalStarter.values).every(([key,value])=>typeof value==='number'
+          ?Math.abs(record.values[key]-value)<=Math.max(Math.abs(value),.00001)*1e-8
+          :record.values[key]===value));
     let restored=false;
     try{
       const saved=JSON.parse(sessionStorage.getItem(sessionKey)||'null');
@@ -1090,12 +1097,13 @@ async function initialize() {
             continue;
           }
           try{
-            const record=cleanState(r.record);
+            const candidate=cleanState(r.record),useNewStarter=isOriginalStarter(r,candidate);
+            const record=useNewStarter?starter:candidate;
             const t=nextTab(record,{...recordMeta(r),roomGain:validateProfile(r.roomGain),dirty:r.dirty===true,
               defaultName:typeof r.defaultName==='string'?r.defaultName.slice(0,150):undefined});
             t.id=r.id;
             if(typeof r.defaultName==='string'&&r.defaultName.trim())t.defaultName=r.defaultName.slice(0,150);
-            if(isOriginalStarter(r,record)){t.name=starterName;t.defaultName=starterName;}
+            if(useNewStarter){t.name=starterName;t.defaultName=starterName;}
             t.scrollTop=Number.isFinite(r.scrollTop)?Math.max(0,r.scrollTop):0;
             const numeric=/^record-(\d+)$/.exec(r.id);
             if(numeric)tabSerial=Math.max(tabSerial,Number(numeric[1]));
