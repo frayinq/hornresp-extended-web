@@ -11,6 +11,7 @@ const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('wor
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
+const {createSpecSummaryDialog}=await import(moduleUrl('spec-summary.js'));
 const {beginDraftSession,listDraftSnapshots,saveDraftSnapshot,consumeRecoveredDrafts}=await import(moduleUrl('draft-recovery.js'));
 const {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage}=await import(moduleUrl('record-library.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
@@ -166,7 +167,7 @@ function normalizeAxes(a) {
 let modelView = getLocal(modelViewKey)==='geometry'?'geometry':'topology';
 let modelAutoFit = getLocal(modelAutoFitKey)!=='false';
 let layoutPriority = getLocal(layoutPriorityKey)==='graphs'?'graphs':'controls';
-let modelDetailsOpen=false;
+
 function applyLayoutPriority(value){
   layoutPriority=value==='graphs'?'graphs':'controls';
   $('workspace').dataset.layoutPriority=layoutPriority;
@@ -260,21 +261,18 @@ function cleanState(state) {
   const driveLimit=cleanDriveLimit(state.driveLimit,drivers?.rows.length??1);
   return {id:template.id,values,sections,...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
 }
-function makeModelDetails(container,selector,title){
-  const caption=container.querySelector(selector);
-  if(!caption||caption.querySelector(':scope > .hr-model-details'))return;
-  const details=document.createElement('details');
-  details.className='hr-model-details';
-  details.open=modelDetailsOpen;
-  const summary=document.createElement('summary');summary.textContent=title;
-  const body=document.createElement('div');body.className='hr-model-detail-content';
-  // Explanatory placement assumptions are also details; keep actual fit
-  // warnings visible in the tile so the drawing cannot be mistaken for build geometry.
-  const notes=container.querySelectorAll('.hr-schematic-model-note');
-  if(notes.length){details.dataset.illustration='true';summary.setAttribute('aria-label',title+', illustrative model');}
-  body.append(...notes,...caption.childNodes);details.append(summary,body);caption.append(details);
-  details.addEventListener('toggle',()=>{if(details.isConnected)modelDetailsOpen=details.open;});
-}
+const openSpecSummary=createSpecSummaryDialog({
+  snapshot:()=>({
+    record:current,template:chooseTemplate(current),prefs:unitSettings.active,
+    name:visibleTabName(activeTab()),notes:activeTab()?.comments,
+    modelNotes:modelView==='geometry'
+      ?[...$('schematic').querySelectorAll('.hr-schematic-model-note,.hr-schematic-fit-warning')].map(n=>n.textContent)
+      :[...$('schematic-topology').querySelectorAll('.hr-topology-description,.hr-topology-note')].map(n=>n.textContent),
+    estimatedDimensions:modelView==='geometry'?[...$('schematic').querySelectorAll('.hr-schematic-measure')].filter(n=>n.querySelector('dt')?.textContent.includes('(est.)')).map(n=>[n.querySelector('dt').textContent,n.querySelector('dd').textContent]):[]
+  }),
+  diagramSource:()=>document.querySelector(modelView==='topology'?'#schematic-topology svg':'#schematic svg')
+});
+$('spec-summary-button').addEventListener('click',openSpecSummary);
 function updateSchematic() {
   if(!current || current.stockReadOnly || !renderSchematic) return;
   const template=chooseTemplate(current);
@@ -292,11 +290,11 @@ function updateSchematic() {
     if(data!==displayedTopology){
       reference.replaceChildren(renderTopologyDiagram(data,{classic:true}));
       displayedTopology=data;
-      makeModelDetails(reference,'.hr-topology-caption','Diagram details');
+
     }
   }else{
     renderSchematic($('schematic'),current,template,unitSettings.active,{autoLayout:modelAutoFit});
-    makeModelDetails($('schematic'),'.hr-schematic-readouts','Measurements & details');
+
   }
 }
 function syncMenu() {
