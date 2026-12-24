@@ -34,19 +34,12 @@ export const MENU = [
     {label:"Import Hornresp driver…",action:"import-hr-driver"},
     {label:"Export Hornresp driver…",action:"export-hr-driver"}
   ]],
-  ["View",[
-    {label:"Graph Axes…",action:"graph-axes"},
-    "separator",
-    {label:"Dark mode",action:"set-theme",checked:true},
-    {label:"Theme…",action:"theme"}
-  ]],
   ["Signal",[
     {label:"Filters, EQ and delay…",action:"signal",when:"hasEditableRecord"},
     {label:"Set drive level to Xmax…",action:"xmax-drive",when:"hasEditableRecord"}
   ]],
   ["Help",[
-    {label:"Credits",action:"about"},
-    {label:"Keyboard shortcuts",action:"shortcuts"}
+    {label:"Credits",action:"about"}
   ]]
 ];
 let instance = 0;

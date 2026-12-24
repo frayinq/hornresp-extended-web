@@ -559,3 +559,19 @@ html #editor select.hr-unit-select:focus-visible,html #wizard select.hr-unit-sel
 @container(max-width:30rem){
   .editor-geometry-grid .editor-numeric-row{grid-template-columns:minmax(0,1fr) var(--hr-unit-selector-width)}
 }
+
+/* Application preferences are separate from record actions. */
+#open-app-settings{margin-inline-start:.35rem;white-space:nowrap}
+#app-settings{width:min(39rem,calc(100vw - 1rem));padding:0}
+.hr-settings-heading{display:flex;align-items:start;justify-content:space-between;gap:1rem;padding:1rem 1.15rem;border-bottom:1px solid var(--line)}
+.hr-settings-heading h2{font-size:1.16rem;line-height:1.4}
+.hr-settings-heading p{color:var(--muted);font-size:.83rem;margin-top:.15rem}
+.hr-settings-section{padding:.65rem 1.15rem;border-bottom:1px solid var(--line)}
+.hr-settings-section:last-child{border-bottom:none}
+.hr-settings-section h3{font-size:.82rem;color:var(--muted);font-weight:650;margin-bottom:.2rem}
+.hr-settings-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(9rem,13rem);gap:.8rem;align-items:center;padding:.55rem 0;font-size:.9rem}
+.hr-settings-row+.hr-settings-row{border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.hr-settings-row small{display:block;color:var(--muted);line-height:1.35;font-size:.78rem;margin-top:.15rem}
+.hr-settings-row select,.hr-settings-row button{width:100%;min-width:0}
+.hr-settings-row input[type=checkbox]{justify-self:end;width:1.05rem;height:1.05rem;accent-color:var(--accent)}
+@media(max-width:490px){.hr-settings-row{grid-template-columns:1fr;gap:.35rem}.hr-settings-row input[type=checkbox]{justify-self:start}}

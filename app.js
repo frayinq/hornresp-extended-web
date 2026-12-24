@@ -17,6 +17,8 @@ const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQ
 const $ = (id) => document.getElementById(id);
 const unitsKey = 'hornresp.preview.units.v1';
 const unitSettingsKey='hornresp.preview.units.v2';
+const graphVisibilityKey="hornresp.preview.visible-graphs.v1";
+const rememberGraphVisibilityKey="hornresp.preview.remember-graphs.v1";
 const modelViewKey = 'hornresp.preview.system-view.v1';
 let worker, editor, plots, renderSchematic, getTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
 let requested, calculating = false, stateRevision = 0;
@@ -48,9 +50,13 @@ function updateUnitPresetLabels(){
     custom.disabled=!profile;
     custom.textContent=profile?"Custom · "+unitPreview(profile):"Custom";
   }
-  select.querySelector('option[value="scope-linked"]').textContent=(unitSettings.scope==="linked"?"✓ ":"")+"All matching fields";
-  select.querySelector('option[value="scope-individual"]').textContent=(unitSettings.scope==="individual"?"✓ ":"")+"One field at a time";
   select.value=presetName(unitSettings.active);
+  const panel=$("settings-unit-preset");
+  if(panel){
+    for(const opt of select.options){const target=panel.querySelector('option[value="'+opt.value+'"]');if(target){target.textContent=opt.textContent;target.disabled=opt.disabled;}}
+    panel.value=select.value;
+    $("settings-unit-scope").value=unitSettings.scope;
+  }
 }
 function applyUnitsToUI(){
   updateUnitPresetLabels();
@@ -76,6 +82,13 @@ function normalizeAxes(a) {
   return out;
 }
 let modelView = getLocal(modelViewKey)==='topology'?'topology':'geometry';
+let rememberGraphVisibility=getLocal(rememberGraphVisibilityKey)==="true";
+function readGraphVisibility(){
+  if(!rememberGraphVisibility)return null;
+  try{const saved=JSON.parse(getLocal(graphVisibilityKey));return Array.isArray(saved)?saved:null;}catch{return null;}
+}
+function storeGraphVisibility(ids){if(rememberGraphVisibility)saveLocal(graphVisibilityKey,JSON.stringify(ids));}
+
 let graphAxes = normalizeAxes();
 try { graphAxes=normalizeAxes(JSON.parse(getLocal(axesKey)||'null')); } catch {}
 function applyGraphAxes(next) {
@@ -587,6 +600,7 @@ function setTheme(value,{persist=true}={}) {
   if(persist)saveLocal(themeKey,theme);
   themeSettings?.apply();
   syncMenu();
+  if($('settings-appearance'))$('settings-appearance').value=theme;
   return {theme};
 }
 function activate(state,{restore,edit=false}={}) {
@@ -948,14 +962,14 @@ for(const view of ['geometry','topology']){
   $('model-'+view).addEventListener('click',()=>{
     if(modelView===view)return;
     modelView=view;
+    $('settings-model-view').value=view;
     saveLocal(modelViewKey,view);
     updateSchematic();
   });
 }
 updateUnitPresetLabels();
 $('units').addEventListener('change',()=>{
-  const selection=$('units').value;
-  unitSettings=selection.startsWith('scope-')?changeUnitScope(unitSettings,selection.slice(6)):applyUnitPreset(unitSettings,selection);
+  unitSettings=applyUnitPreset(unitSettings,$('units').value);
   applyUnitsToUI();
 });
 $('web-file-input').addEventListener('change',event=>{
@@ -1005,6 +1019,43 @@ createWebContextMenu({
 const themeSettings=createThemeSettings({getTheme:()=>document.documentElement.dataset.theme,setAppearance:(mode,persist)=>setTheme(mode,{persist}),setStatus:status});
 setTheme(getLocal(themeKey));
 requestAnimationFrame(()=>themeSettings.resume());
+// Settings use the same apply paths as the existing header and graph controls.
+const settingsDialog=$("app-settings");
+function openAppSettings(){
+  if(settingsDialog.open)return;
+  updateUnitPresetLabels();
+  $("settings-appearance").value=document.documentElement.dataset.theme;
+  $("settings-model-view").value=modelView;
+  $("settings-remember-graphs").checked=rememberGraphVisibility;
+  settingsDialog.showModal();
+}
+$("open-app-settings").addEventListener("click",openAppSettings);
+$("settings-unit-preset").addEventListener("change",e=>{
+  unitSettings=applyUnitPreset(unitSettings,e.target.value);applyUnitsToUI();
+});
+$("settings-unit-scope").addEventListener("change",e=>{
+  unitSettings=changeUnitScope(unitSettings,e.target.value);applyUnitsToUI();
+});
+$("settings-appearance").addEventListener("change",e=>setTheme(e.target.value));
+$("settings-model-view").addEventListener("change",e=>{
+  modelView=e.target.value==="topology"?"topology":"geometry";saveLocal(modelViewKey,modelView);updateSchematic();
+});
+$("settings-remember-graphs").addEventListener("change",e=>{
+  rememberGraphVisibility=e.target.checked;saveLocal(rememberGraphVisibilityKey,String(rememberGraphVisibility));
+  if(rememberGraphVisibility)storeGraphVisibility(plots?.visibleGraphs?.()??[]);
+  else saveLocal(graphVisibilityKey,"null");
+});
+for(const b of settingsDialog.querySelectorAll("[data-settings-action]"))b.addEventListener("click",async()=>{
+  // Advanced editors are non-nested dialogs; return to Settings after closing.
+  settingsDialog.close();
+  try{
+    await browserRun(b.dataset.settingsAction);
+    const child=document.querySelector("dialog[open]");
+    if(child)child.addEventListener("close",()=>requestAnimationFrame(openAppSettings),{once:true});
+    else openAppSettings();
+  }catch(error){status(error.message,true);openAppSettings();}
+});
+
 async function initialize() {
   try {
     const [ui,visuals,tabViews,compareView,compareCurves,topologies,topologyRenderer]=await Promise.all([
@@ -1027,6 +1078,7 @@ async function initialize() {
       pending.clear();
     };
     plots=visuals.createPlots($('plots'),{
+      initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,
       editAxes:(panel,unit,returnFocus)=>showGraphAxes({
         getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus
       })

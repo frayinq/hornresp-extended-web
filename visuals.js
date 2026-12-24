@@ -139,7 +139,7 @@ function chartTraceLabel(panel, label) {
   return label.replace(/\s*\(\s*downstream of (?:the )?tap\s*\)/gi,'')
     .replace(/\s*(?:[·–—,:-]\s*)?downstream of (?:the )?tap\b/gi,'').trim() || label;
 }
-export function createPlots(container,{editAxes}={}) {
+export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange}={}) {
   const toolbar = html('div', 'hr-plot-toolbar');
   toolbar.append(html('span', 'hr-plot-toolbar-label', 'Graphs'));
   toolbar.setAttribute('role', 'group');
@@ -150,7 +150,7 @@ export function createPlots(container,{editAxes}={}) {
   container.classList.add('hr-plot-dashboard');
   container.replaceChildren(toolbar, grid, emptyGrid);
   const charts = new Map();
-  const visibility = new Set(panels.map(([id]) => id).filter(id=>id!=='driver-power'));
+  const visibility = new Set(panels.map(([id]) => id).filter(id=>Array.isArray(initialVisibility)?initialVisibility.includes(id):id!=='driver-power'));
   const muted = new Set();
   const seenTraces = new Set();
   const unitsByPanel = new Map();
@@ -255,7 +255,7 @@ export function createPlots(container,{editAxes}={}) {
     sizes?.observe(figure);
   }
 
-  function setVisibility(id, show) {
+  function setVisibility(id, show, notify=true) {
     if (!charts.has(id)) return;
     if (show ?? !visibility.has(id)) visibility.add(id);
     else visibility.delete(id);
@@ -269,8 +269,9 @@ export function createPlots(container,{editAxes}={}) {
     grid.dataset.count = String(count);
     grid.hidden = count === 0;
     emptyGrid.hidden = count !== 0;
+    if(notify)onVisibilityChange?.([...visibility]);
   }
-  setVisibility('driver-power',false);
+  setVisibility('driver-power',visibility.has('driver-power'),false);
   container.addEventListener('focusout',event=>{
     for (const {menu} of charts.values()) if(menu.open && event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open=false;
   });
@@ -616,7 +617,7 @@ export function createPlots(container,{editAxes}={}) {
       visibleRange:[start,end],canEditAxes:!chart.axisButton.disabled,
       hasManualAxis:Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.min) || Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.max)};
   }
-  return {render,toggle:setVisibility,setAxes,contextFor};
+  return {render,toggle:setVisibility,setAxes,contextFor,visibleGraphs:()=>[...visibility]};
 }
 
 const countN = value => Math.max(0, Number(value) || 0);

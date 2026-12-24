@@ -35,10 +35,10 @@ try {
     <div id="calculation-indicator" aria-hidden="true">Calculating…</div>
     <input id="web-file-input" type="file" hidden aria-label="Choose a local Hornresp file">
     <label class="unit-field" for="units">Units</label>
-    <select id="units" aria-label="Measurement units" title="Choose a unit preset or how unit selectors apply changes. Changes are saved as Custom.">
+    <select id="units" aria-label="Measurement units" title="Choose a unit preset. Changes are saved as Custom.">
       <option value="metric">Metric · L / cm² / cm</option><option value="imperial">Imperial · ft³ / in² / in</option><option value="custom" disabled>Custom</option>
-      <optgroup label="Change units for"><option value="scope-linked">✓ All matching fields</option><option value="scope-individual">One field at a time</option></optgroup>
     </select>
+    <button id="open-app-settings" type="button" aria-haspopup="dialog" aria-controls="app-settings">Settings</button>
   </nav>
 </header>
 <div id="record-tabs" class="hr-record-tabs-host" hidden></div>
@@ -67,11 +67,34 @@ try {
     <div id="plots"></div>
     <div id="warnings" hidden></div>
     <details class="fine-print"><summary>About the preview</summary>
-      <p>The New Record menu lists supported templates. Curve availability depends on topology. Save As creates a Preview JSON record, not a stock Hornresp import file. A fresh browser session starts with the default tapped horn. Use Save As to keep a record and its comments. Based on the <a href="https://github.com/robinchrist/hornresp" rel="noreferrer" target="_blank">Python Hornresp reconstruction</a>.</p>
+      <p>The New Record menu lists supported templates. Curve availability depends on topology. Save As creates a Preview JSON record, not a stock Hornresp import file. A fresh browser session starts with a default sixth-order series bandpass. Use Save As to keep a record and its comments. Based on the <a href="https://github.com/robinchrist/hornresp" rel="noreferrer" target="_blank">Python Hornresp reconstruction</a>.</p>
     </details>
   </section>
 </main>
 <footer id="status" role="status" aria-live="polite">Loading…</footer>
+<dialog id="app-settings" aria-labelledby="app-settings-title">
+  <header class="hr-settings-heading"><div><h2 id="app-settings-title">Settings</h2><p>Preferences saved in this browser.</p></div><form method="dialog"><button type="submit" aria-label="Close settings">Close</button></form></header>
+  <section class="hr-settings-section" aria-labelledby="settings-units-title">
+    <h3 id="settings-units-title">Units</h3>
+    <label class="hr-settings-row" for="settings-unit-preset"><span>Unit preset<small>Change all display units at once.</small></span><select id="settings-unit-preset" aria-label="Unit preset"><option value="metric">Metric</option><option value="imperial">Imperial</option><option value="custom" disabled>Custom</option></select></label>
+    <label class="hr-settings-row" for="settings-unit-scope"><span>Apply unit changes to<small>Controls whether changing a field's units affects other matching fields.</small></span><select id="settings-unit-scope"><option value="linked">All matching fields</option><option value="individual">One field at a time</option></select></label>
+  </section>
+  <section class="hr-settings-section" aria-labelledby="settings-appearance-title">
+    <h3 id="settings-appearance-title">Appearance</h3>
+    <label class="hr-settings-row" for="settings-appearance"><span>Color mode<small>Choose the light or dark palette.</small></span><select id="settings-appearance"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <div class="hr-settings-row"><span>Theme colors<small>Customize the accent, app surfaces, and graph colors.</small></span><button type="button" data-settings-action="theme">Edit theme…</button></div>
+    <label class="hr-settings-row" for="settings-model-view"><span>System model view<small>Pick the preferred view, including on reload.</small></span><select id="settings-model-view"><option value="geometry">Size model</option><option value="topology">Topology diagram</option></select></label>
+  </section>
+  <section class="hr-settings-section" aria-labelledby="settings-graphs-title">
+    <h3 id="settings-graphs-title">Graphs</h3>
+    <div class="hr-settings-row"><span>Graph axes<small>Set frequency and vertical limits, or leave them automatic.</small></span><button type="button" data-settings-action="graph-axes">Edit axes…</button></div>
+    <label class="hr-settings-row" for="settings-remember-graphs"><span>Remember visible graphs<small>Keep your graph selection after refreshing or reopening.</small></span><input type="checkbox" id="settings-remember-graphs"></label>
+  </section>
+  <section class="hr-settings-section" aria-labelledby="settings-controls-title">
+    <h3 id="settings-controls-title">Controls</h3>
+    <div class="hr-settings-row"><span>Keyboard shortcuts<small>Change Undo and Redo bindings and view the fixed controls.</small></span><button type="button" data-settings-action="shortcuts">Edit shortcuts…</button></div>
+  </section>
+</dialog>
 <dialog id="web-credits" aria-labelledby="web-credits-title">
   <h2 id="web-credits-title">Credits</h2>
   <p>Hornresp Extended Web is an unofficial browser-based enclosure simulator.</p>
