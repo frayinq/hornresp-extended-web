@@ -280,7 +280,7 @@ export function createWebContextMenu({
     menu.style.left=clamp(x,left+pad,left+w-box.width-pad)+'px';
     menu.style.top=clamp(y,top+pad,top+h-box.height-pad)+'px';
   }
-  function open(el,x,y) {
+  function open(el,x,y,keyboard=false) {
     close();
     if(!el?.isConnected||menu.contains(el))return;
     host=currentDialog(el)||doc.body;
@@ -307,7 +307,7 @@ export function createWebContextMenu({
     }
     host.append(menu);menu.hidden=false;
     try {menu.showPopover?.();}catch{}
-    position(x,y);focus(options()[0]||menu);
+    position(x,y);focus(keyboard?(options()[0]||menu):menu);
   }
   function keydown(event) {
     if(!menu.hidden) {
@@ -327,7 +327,7 @@ export function createWebContextMenu({
       event.preventDefault();event.stopPropagation();
       const target=(!menu.hidden&&origin?.isConnected?origin:doc.activeElement)||doc.body;
       const box=target.getBoundingClientRect();
-      open(target,Math.max(0,box.left),Math.max(0,Math.min(box.bottom,win.innerHeight)));
+      open(target,Math.max(0,box.left),Math.max(0,Math.min(box.bottom,win.innerHeight)),true);
     }
   }
   function contextmenu(event) {
