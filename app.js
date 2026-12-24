@@ -21,6 +21,7 @@ const unitSettingsKey='hornresp.preview.units.v2';
 const graphVisibilityKey="hornresp.preview.visible-graphs.v1";
 const rememberGraphVisibilityKey="hornresp.preview.remember-graphs.v1";
 const modelViewKey = 'hornresp.preview.system-view.v1';
+const layoutPriorityKey = 'hornresp.preview.layout-priority.v1';
 let worker, editor, plots, renderSchematic, getTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
 let requested, calculating = false, stateRevision = 0;
 let roomGain=null, fileActions, webMenu, loadingRecord=false, newPending=false, recordTabUI;
@@ -171,6 +172,14 @@ function normalizeAxes(a) {
   return out;
 }
 let modelView = getLocal(modelViewKey)==='topology'?'topology':'geometry';
+let layoutPriority = getLocal(layoutPriorityKey)==='graphs'?'graphs':'controls';
+let modelDetailsOpen=false;
+function applyLayoutPriority(value){
+  layoutPriority=value==='graphs'?'graphs':'controls';
+  $('workspace').dataset.layoutPriority=layoutPriority;
+  saveLocal(layoutPriorityKey,layoutPriority);
+}
+applyLayoutPriority(layoutPriority);
 let rememberGraphVisibility=getLocal(rememberGraphVisibilityKey)==="true";
 function readGraphVisibility(){
   if(!rememberGraphVisibility)return null;
@@ -258,6 +267,21 @@ function cleanState(state) {
   const driveLimit=cleanDriveLimit(state.driveLimit,drivers?.rows.length??1);
   return {id:template.id,values,sections,...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
 }
+function makeModelDetails(container,selector,title){
+  const caption=container.querySelector(selector);
+  if(!caption||caption.querySelector(':scope > .hr-model-details'))return;
+  const details=document.createElement('details');
+  details.className='hr-model-details';
+  details.open=modelDetailsOpen;
+  const summary=document.createElement('summary');summary.textContent=title;
+  const body=document.createElement('div');body.className='hr-model-detail-content';
+  // Explanatory placement assumptions are also details; keep actual fit
+  // warnings visible in the tile so the drawing cannot be mistaken for build geometry.
+  const notes=container.querySelectorAll('.hr-schematic-model-note');
+  if(notes.length){details.dataset.illustration='true';summary.setAttribute('aria-label',title+', illustrative model');}
+  body.append(...notes,...caption.childNodes);details.append(summary,body);caption.append(details);
+  details.addEventListener('toggle',()=>{if(details.isConnected)modelDetailsOpen=details.open;});
+}
 function updateSchematic() {
   if(!current || current.stockReadOnly || !renderSchematic) return;
   const template=chooseTemplate(current);
@@ -273,9 +297,11 @@ function updateSchematic() {
     if(data!==displayedTopology){
       reference.replaceChildren(renderTopologyDiagram(data));
       displayedTopology=data;
+      makeModelDetails(reference,'.hr-topology-caption','Diagram details');
     }
   }else{
     renderSchematic($('schematic'),current,template,unitSettings.active);
+    makeModelDetails($('schematic'),'.hr-schematic-readouts','Measurements & details');
   }
 }
 function syncMenu() {
@@ -493,7 +519,7 @@ function selectRecordTab(id){
   if(tab.kind==='comparison'){
     inlineCompare.hasPlot=false;stopWaiting();current=null;roomGain=null;
     $('workspace').hidden=false;$('record-compare').hidden=false;
-    $('system-model-pane').hidden=true;$('parameter-pane').hidden=true;$('inspector-tabs').hidden=true;$('inspector-topology-caption').hidden=true;
+    plots?.setModelVisible(false);$('parameter-pane').hidden=true;$('inspector-tabs').hidden=true;$('inspector-topology-caption').hidden=true;
     $('clear-room-gain').hidden=true;fileActions?.resetHistory(null);
     renderRecordTabs();syncMenu();schedulePersist();runComparison(tab);
     return;
@@ -624,7 +650,7 @@ function changed(state,{estimateOnly=false}={}) {
   else if(!loadingRecord)fileActions?.noteState(current);
   syncMenu();
   $('workspace').hidden=false;
-  $('system-model-pane').hidden=!!current.stockReadOnly;
+  plots?.setModelVisible(!current.stockReadOnly);
   $('parameter-pane').hidden=!!current.stockReadOnly;
   $('inspector-tabs').hidden=!!current.stockReadOnly;
   $('inspector-topology-caption').hidden=!!current.stockReadOnly;
@@ -1046,6 +1072,10 @@ async function checkForUpdate() {
     showPreviewUpdate(next);
   } catch{} finally {polling=false;}
 }
+$('jump-system-model').addEventListener('click',()=>{
+  const model=$('system-model-pane');
+  if(!model.hidden)model.scrollIntoView({block:'start'});
+});
 for(const view of ['geometry','topology']){
   $('model-'+view).addEventListener('click',()=>{
     if(modelView===view)return;
@@ -1074,6 +1104,22 @@ setInterval(checkForUpdate,20000);
 noteLoadedPreview();
 checkForUpdate();
 enableDesktopWheel();
+// Compress just a nearly fitting inspector, never clip a genuinely long form.
+const editorViewport=$('editor');
+let compactFrame=0;
+function scheduleInspectorFit(){
+  if(compactFrame)return;
+  compactFrame=requestAnimationFrame(()=>{
+    compactFrame=0;
+    editorViewport.removeAttribute('data-near-fit');
+    if(!matchMedia('(min-width:1001px) and (min-height:650px)').matches||!editorViewport.clientHeight)return;
+    const extra=editorViewport.scrollHeight-editorViewport.clientHeight;
+    if(extra>0&&extra<=Math.min(96,editorViewport.clientHeight*.13))editorViewport.dataset.nearFit='true';
+  });
+}
+new MutationObserver(scheduleInspectorFit).observe(editorViewport,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+if(typeof ResizeObserver==='function')new ResizeObserver(scheduleInspectorFit).observe(editorViewport);
+addEventListener('resize',scheduleInspectorFit);
 const {createShortcutSettings}=await import(moduleUrl('web-shortcuts.js'));
 const shortcutSettings=createShortcutSettings(document);
 let sendingRew=false;
@@ -1114,6 +1160,7 @@ function openAppSettings(){
   updateUnitPresetLabels();
   $("settings-appearance").value=document.documentElement.dataset.theme;
   $("settings-model-view").value=modelView;
+  $("settings-layout-priority").value=layoutPriority;
   $("settings-remember-graphs").checked=rememberGraphVisibility;
   settingsDialog.showModal();
 }
@@ -1125,6 +1172,7 @@ $("settings-unit-scope").addEventListener("change",e=>{
   unitSettings=changeUnitScope(unitSettings,e.target.value);applyUnitsToUI();
 });
 $("settings-appearance").addEventListener("change",e=>setTheme(e.target.value));
+$("settings-layout-priority").addEventListener("change",e=>applyLayoutPriority(e.target.value));
 $("settings-model-view").addEventListener("change",e=>{
   modelView=e.target.value==="topology"?"topology":"geometry";saveLocal(modelViewKey,modelView);updateSchematic();
 });
@@ -1166,6 +1214,7 @@ async function initialize() {
       pending.clear();
     };
     plots=visuals.createPlots($('plots'),{
+      modelTile:$('system-model-pane'),
       initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,
       editAxes:(panel,unit,returnFocus)=>showGraphAxes({
         getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus

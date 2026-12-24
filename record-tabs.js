@@ -36,6 +36,7 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
   const details=el("details","hr-record-info-details");
   const disclosure=el("summary","hr-record-info-summary","Record notes");
   disclosure.id=uid+"-heading";
+  disclosure.tabIndex=-1;
   info.setAttribute("aria-labelledby",disclosure.id);
   const nameLabel=el("label","hr-record-info-label","Record name");
   const name=el("input","hr-record-info-name");
@@ -55,11 +56,26 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
   commentsLabel.htmlFor=comments.id;
   info.append(nameLabel,name,commentsLabel,comments);
   details.append(disclosure,info);
+  const activeNotes=()=>records.get(activeMetaId)?.notes;
+  function positionNotes(){
+    const button=activeNotes();
+    if(!button||!infoHost.style||!infoHost.parentElement)return;
+    const anchor=button.getBoundingClientRect(),row=infoHost.parentElement.getBoundingClientRect();
+    const width=Math.min(432,window.innerWidth-20);
+    infoHost.style.left=Math.max(8,Math.min(anchor.left-row.left,window.innerWidth-width-10-row.left))+"px";
+  }
+  function syncNotes(){
+    activeNotes()?.setAttribute("aria-expanded",String(!!details.open));
+    if(details.open)positionNotes();
+  }
+  details.addEventListener("toggle",syncNotes);
+  list.addEventListener("scroll",()=>{if(details.open)positionNotes();});
+  globalThis.addEventListener?.("resize",()=>{if(details.open)positionNotes();});
   globalThis.document?.addEventListener?.("pointerdown",event=>{
-    if(details.open&&!details.contains(event.target))details.open=false;
+    if(details.open&&!details.contains(event.target)&&!activeNotes()?.contains(event.target))details.open=false;
   });
   details.addEventListener("keydown",event=>{
-    if(event.key==="Escape"&&details.open){event.preventDefault();details.open=false;disclosure.focus({preventScroll:true});}
+    if(event.key==="Escape"&&details.open){event.preventDefault();details.open=false;activeNotes()?.focus({preventScroll:true});}
   });
   infoHost.id ||= uid+"-panel";
   infoHost.setAttribute("role","tabpanel");
@@ -94,6 +110,17 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
     checkbox.hidden=true;
     checkbox.setAttribute("aria-hidden","true");
     button.append(checkbox,caption,marker);
+    const notes=el("button","hr-record-tab-notes","Notes");
+    notes.type="button";
+    notes.hidden=true;
+    notes.setAttribute("aria-controls",infoHost.id);
+    notes.setAttribute("aria-expanded","false");
+    notes.addEventListener("click",()=>{
+      if(activeMetaId!==id)return;
+      details.open=!details.open;
+      syncNotes();
+      if(details.open)comments.focus?.({preventScroll:true});
+    });
     const close=el("button","hr-record-tab-close","×");
     close.type="button";
     button.addEventListener("click",()=>{
@@ -121,8 +148,8 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
       records.get(next)?.button.focus();
       if(next!==activeId && compare.getAttribute("aria-pressed")!=="true") onSelect(next);
     });
-    item.append(button,close);
-    return {item,button,caption,marker,close,checkbox};
+    item.append(button,notes,close);
+    return {item,button,caption,marker,close,checkbox,notes};
   }
   function reveal(record) {
     if(!record) return;
@@ -187,6 +214,11 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
       }
       node.button.setAttribute("aria-label",(toggles?(included?"Exclude ":"Include "):"")+label+(tab.dirty ? ", unsaved changes" : ""));
       node.button.title=(toggles?(included?"Exclude ":"Include "):"")+label+(tab.dirty ? " (unsaved changes)" : "");
+      node.notes.hidden=!selected||isComparison;
+      node.notes.tabIndex=selected&&!isComparison?0:-1;
+      node.notes.setAttribute("aria-label","Notes for "+label);
+      node.notes.title="Edit record notes and name";
+      node.notes.setAttribute("aria-expanded",String(selected&&details.open&&activeMetaId===tab.id));
       node.close.tabIndex=selected ? 0 : -1;
       node.close.setAttribute("aria-label","Close "+label);
       node.close.title="Close "+label;
@@ -217,6 +249,7 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
     const record=records.get(activeId);
     if(hadTabFocus && !list.contains(focus)) (record?.button||plus).focus({preventScroll:true});
     if(oldId!==activeId) reveal(record);
+    syncNotes();
   }
   return {render};
 }

@@ -34,3 +34,23 @@ test('record names toggle comparison inclusion without changing the active recor
    render(false);b.click();assert.deepEqual(selected,['b','b']);
  }finally{globalThis.document=original}
 });
+test('Notes is a single active-record action and toggles the existing editor',()=>{
+ const original=globalThis.document;globalThis.document={createElement:()=>new Element(),activeElement:null};
+ try{
+   const host=new Element(),info=new Element(),comparison=new Element(),changes=[];
+   const tabs=[{id:'a',name:'First',comments:'one'},{id:'b',name:'Second',comments:'two'}];
+   const ui=createRecordTabs({tabsHost:host,infoHost:info,compareHost:comparison,onSelect(){},onNew(){},onClose(){},onMeta:(id,meta)=>changes.push([id,meta])});
+   const list=byClass(host,'hr-record-tablist');
+   const notesA=()=>byClass(list.children[0],'hr-record-tab-notes');
+   const notesB=()=>byClass(list.children[1],'hr-record-tab-notes');
+   const metadata=()=>byClass(info,'hr-record-info-details');
+   ui.render({tabs,activeId:'a'});assert.equal(notesA().hidden,false);assert.equal(notesB().hidden,true);
+   notesA().click();assert.equal(metadata().open,true);assert.equal(notesA().getAttribute('aria-expanded'),'true');
+   const comments=byClass(info,'hr-record-info-comments');
+   assert.equal(comments.value,'one');comments.value='updated';comments.events.input[0]();
+   assert.equal(changes[0][0],'a');assert.equal(changes[0][1].comments,'updated');
+   notesA().click();assert.equal(metadata().open,false);
+   ui.render({tabs,activeId:'b'});assert.equal(notesA().hidden,true);assert.equal(notesB().hidden,false);
+   notesB().click();assert.equal(comments.value,'two');assert.equal(notesB().getAttribute('aria-expanded'),'true');
+ }finally{globalThis.document=original}
+});

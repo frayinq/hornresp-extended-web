@@ -757,3 +757,102 @@ html #autosave-interval{font-size:.8rem;min-width:3.2rem;max-width:4.2rem;paddin
 .hr-save-destination small{display:block;color:var(--muted);font-size:.79rem;margin-top:.15rem}
 #save-as-error{color:var(--error,#b23b3b);font-size:.84rem;margin:0}
 #save-as-error:empty{display:none}
+
+/* Treat the system drawing as a first-class graph tile, not a narrow banner. */
+#system-model-pane.hr-model-tile{display:flex;flex-direction:column;min-width:0;min-height:0;box-sizing:border-box;border-radius:3px;overflow:hidden}
+#system-model-pane .system-model-bar{padding:.13rem .35rem;gap:.18rem .35rem;min-height:1.8rem;flex:none}
+.system-model-heading{gap:.3rem;min-width:0}
+#inspector-topology-caption{font-size:.72rem}
+html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32rem}
+#system-model-pane :is(#schematic,#schematic-topology){flex:1 1 0;display:flex;min-height:0;max-height:none;overflow:hidden;padding:.28rem .4rem}
+#schematic>.hr-schematic-figure,#schematic-topology .hr-topology-diagram{display:flex;flex-direction:column;flex:1 1 0;gap:.2rem;min-height:0;max-width:none;width:100%;margin:0;container-type:normal}
+#system-model-pane #schematic>.hr-schematic-figure>.hr-schematic-svg{flex:1 1 0;max-height:none;height:100%;min-height:0;width:100%;display:block}
+#schematic-topology .hr-topology-stage{flex:1 1 0;min-height:0;width:100%;display:flex;align-items:center;overflow:auto}
+#system-model-pane #schematic-topology .hr-topology-svg{max-height:100%;height:100%;width:100%;flex:1 1 auto}
+#schematic .hr-schematic-readouts,#schematic-topology .hr-topology-caption{display:block;max-height:48%;min-height:0;overflow:auto;border-left:0;border-top:1px solid var(--line);margin:0;padding:.12rem 0;flex:0 0 auto}
+.hr-model-details summary{font-size:.78rem;font-weight:600;cursor:pointer;width:fit-content;color:var(--muted);padding:.16rem .24rem}
+.hr-model-detail-content{padding:.2rem .24rem .35rem}
+#schematic .hr-schematic-readouts .hr-schematic-measures{grid-template-columns:repeat(2,minmax(0,1fr))}
+#schematic .hr-schematic-fit-warning{flex:none;margin:0;font-size:.73rem;max-height:2.4rem;overflow:auto}
+.hr-plot-grid[data-model-visible="true"][data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+@container hr-dashboard (max-width:565px){.hr-plot-grid[data-model-visible="true"][data-count="2"]{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1001px) and (min-height:650px){
+  .chart-workspace .hr-model-tile{min-height:13rem}
+  /* In Fit graphs mode let each visible tile receive an equal portion of the
+     remaining height, but keep a minimum for readability at extreme sizes. */
+  .workspace[data-layout-priority=graphs] .chart-workspace #plots.hr-plot-dashboard{flex:1 1 0;min-height:0}
+  .workspace[data-layout-priority=graphs] .hr-plot-grid{flex:1 1 0;min-height:0;grid-auto-rows:minmax(9rem,1fr)}
+  .workspace[data-layout-priority=graphs] .hr-plot-grid :is(.hr-plot,#system-model-pane){min-height:0}
+  .workspace[data-layout-priority=graphs] .hr-plot-grid .hr-plot:has(.hr-plot-legend>.hr-trace-toggle:nth-child(5)){min-height:0}
+  .workspace[data-layout-priority=graphs] .hr-plot-figure{min-height:4.5rem}
+  .workspace[data-layout-priority=graphs] .hr-plot-legend{max-height:3.8rem;overflow-y:auto}
+  /* Near-fit controls get modest spacing reductions, not scaling or clipping. */
+  #editor[data-near-fit=true]{padding:.33rem}
+  #editor[data-near-fit=true] :is(.editor-form,.editor-step,.editor-section,.editor-group){gap:.27rem}
+  #editor[data-near-fit=true] fieldset{padding:.28rem;margin-block:.25rem}
+  #editor[data-near-fit=true] .editor-inspector-panel>fieldset{margin-block:.12rem}
+  #editor[data-near-fit=true] .editor-grid{margin-bottom:.15rem}
+  #editor[data-near-fit=true] .editor-path-groups{gap:.3rem}
+  #editor[data-near-fit=true] .editor-path-group{padding:.14rem .25rem}
+  #editor[data-near-fit=true] .editor-path-group .editor-grid-caption{padding-block:.13rem .2rem}
+  #editor[data-near-fit=true] .editor-connected-grid :is(td,th){padding-block:.14rem}
+}
+@container hr-dashboard (min-width:64rem){
+  .workspace[data-layout-priority=graphs] .hr-plot-grid[data-count="6"],
+  .workspace[data-layout-priority=graphs] .hr-plot-grid[data-count="7"],
+  .workspace[data-layout-priority=graphs] .hr-plot-grid[data-count="8"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:1000px),(max-height:649px){
+  #system-model-pane.hr-model-tile{min-height:15rem}
+  .hr-model-tile :is(#schematic,#schematic-topology){min-height:13rem}
+  #system-model-pane #schematic>.hr-schematic-figure>.hr-schematic-svg{height:auto;min-height:10rem;max-height:23rem}
+  #system-model-pane #schematic-topology .hr-topology-svg{height:auto;max-height:23rem}
+}
+/* The grid may scroll in Fit controls; keep the model a single click away
+   without floating a sticky tile over another graph. */
+.response-bar #jump-system-model{font-size:.75rem;min-height:1.45rem;padding:.1rem .35rem;margin-inline-start:auto}
+.charts-pane:has(#system-model-pane[hidden]) #jump-system-model{display:none}
+@media(min-width:1001px) and (min-height:650px){
+  .response-bar{position:sticky;top:0;z-index:6;flex:none}
+  #system-model-pane{scroll-margin-top:2.5rem}
+}
+/* Compact the heading to keep the image height, instead of letting the
+   model's mode buttons wrap into a full second header row. */
+#system-model-pane .system-model-bar{flex-wrap:nowrap}
+#system-model-pane .system-model-heading{flex:1 1 0;display:flex;flex-wrap:nowrap;align-items:baseline;min-width:0;overflow:hidden}
+#system-model-pane .system-model-heading h2{white-space:nowrap;flex:none}
+#system-model-pane #inspector-topology-caption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#system-model-pane #model-views{flex:none;flex-wrap:nowrap;max-width:100%}
+#system-model-pane #model-views button{white-space:nowrap}
+@media(min-width:1001px) and (min-height:650px){
+  .workspace[data-layout-priority=controls]:not(:has(#parameter-pane[hidden])){grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+  .workspace[data-layout-priority=controls] .hr-plot-grid{grid-auto-rows:minmax(15.5rem,1fr)}
+  .workspace[data-layout-priority=controls] .hr-plot-grid :is(.hr-plot,#system-model-pane){min-height:15.5rem}
+  .workspace[data-layout-priority=graphs] .hr-plot-grid:has(#system-model-pane:not([hidden])){grid-template-rows:minmax(11rem,1.22fr)}
+  #editor[data-near-fit=true] :is(.editor-model-settings,.editor-direct-controls,.editor-direct-group){gap:.19rem}
+  #editor[data-near-fit=true] .editor-direct-group+.editor-direct-group{padding-top:.23rem}
+  #editor[data-near-fit=true] .editor-direct-setting :is(input[type=number],select){min-height:1.65rem;padding-block:.1rem}
+}
+@container hr-dashboard (min-width:566px) and (max-width:63.999rem){
+  .hr-plot-grid[data-count="7"] .hr-plot:not([hidden]):not(:has(~ .hr-plot:not([hidden]))){grid-column:1/-1}
+}
+@container hr-dashboard (min-width:64rem){
+  .workspace[data-layout-priority=controls] .hr-plot-grid[data-count="7"] .hr-plot:not([hidden]):not(:has(~ .hr-plot:not([hidden]))){grid-column:1/-1}
+  .workspace[data-layout-priority=graphs] .hr-plot-grid[data-count="7"] .hr-plot:not([hidden]):not(:has(~ .hr-plot:not([hidden]))){grid-column:1/-1}
+}
+@media(max-width:410px){
+  #system-model-pane .system-model-heading{display:block}
+}
+/* One-click Notes belongs to the active record's tab. The popover itself is
+   positioned outside the strip's horizontal scroll container. */
+#record-strip-row .hr-record-tab-item[data-selected=true]{max-width:min(23rem,83vw)}
+#record-strip-row .hr-record-tab-notes{flex:none;align-self:center;border:1px solid var(--line);border-radius:.18rem;background:transparent;color:var(--ink);font-size:.75rem;min-height:1.48rem;padding:.12rem .3rem;margin-inline:.12rem}
+#record-strip-row .hr-record-tab-notes:hover,#record-strip-row .hr-record-tab-notes[aria-expanded=true]{background:var(--hr-theme-button-hover,var(--panel));border-color:var(--line-strong)}
+#record-strip-row #record-info{position:absolute;inset-block-start:100%;inset-inline-start:8px;margin:0;width:0;height:0;align-self:auto;z-index:10}
+#record-strip-row .hr-record-info-summary{display:none}
+#record-strip-row .hr-record-info-details[open]>.hr-record-info{left:0;right:auto;top:.3rem}
+/* Popover must stay above the independently sticky response header. */
+#record-strip-row:has(.hr-record-info-details[open]){z-index:9}
+
+.hr-model-details[data-illustration=true]>summary::after{content:' · illustrative';font-size:.72rem;font-weight:400}
+.hr-model-detail-content>.hr-schematic-model-note{text-align:start;margin:.1rem 0 .25rem}
