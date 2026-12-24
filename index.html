@@ -58,7 +58,7 @@ try {
       <div id="editor"></div>
     </section>
   </aside>
-  <section class="chart-workspace" aria-label="Model and response">
+  <section class="chart-workspace independent-model-workspace" aria-label="Model and response">
     <section class="pane hr-model-tile" id="system-model-pane" aria-label="System model">
       <header class="section-bar system-model-bar"><div class="system-model-heading"><h2>System model</h2><span id="inspector-topology-caption" hidden></span></div>
         <div id="model-views" role="group" aria-label="System model view">
@@ -70,7 +70,7 @@ try {
       <div id="schematic-topology" hidden></div>
     </section>
     <section class="pane charts-pane" aria-label="Response graphs">
-    <header class="section-bar response-bar"><h2>Response</h2><button id="jump-system-model" type="button" title="Jump to the first System Model tile">Show model</button><span title="Calculations run on your device, not on a server.">Local Python solver</span></header>
+    <div id="response-controls" class="pane" role="region" aria-label="Response graph controls"><header class="section-bar response-bar"><h2>Response graphs</h2><button id="jump-system-model" type="button" title="Jump to the independent System Model panel">Show model</button><span title="Calculations run on your device, not on a server.">Local Python solver</span></header><div id="graph-visibility-controls"></div></div>
     <p id="welcome" role="status" hidden></p>
     <div id="plots"></div>
     <div id="warnings" hidden></div>

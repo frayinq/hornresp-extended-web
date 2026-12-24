@@ -230,17 +230,20 @@ function chartTraceLabel(panel, label) {
   return label.replace(/\s*\(\s*downstream of (?:the )?tap\s*\)/gi,'')
     .replace(/\s*(?:[·–—,:-]\s*)?downstream of (?:the )?tap\b/gi,'').trim() || label;
 }
-export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,onAxesChange,modelTile}={}) {
+export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,onAxesChange,modelTile,controlsHost}={}) {
   const toolbar = html('div', 'hr-plot-toolbar');
-  toolbar.append(html('span', 'hr-plot-toolbar-label', 'Graphs'));
+  toolbar.append(html('span', 'hr-plot-toolbar-label', 'Visible plots'));
   toolbar.setAttribute('role', 'group');
   toolbar.setAttribute('aria-label', 'Visible graphs');
   const grid = html('div', 'hr-plot-grid');
   const emptyGrid = html('p', 'hr-visual-empty', 'All graphs are hidden. Select a graph above to show it.');
   emptyGrid.hidden = true;
   container.classList.add('hr-plot-dashboard');
-  container.replaceChildren(toolbar, grid, emptyGrid);
-  if(modelTile)grid.append(modelTile);
+  container.replaceChildren(grid, emptyGrid);
+  if(controlsHost)controlsHost.replaceChildren(toolbar);
+  else container.prepend(toolbar);
+  // System Model is a sibling section, not a graph or graph-toggle target.
+  const workspace=container.closest?.('.chart-workspace');
   const charts = new Map();
   const visibility = new Set(panels.map(([id]) => id).filter(id=>Array.isArray(initialVisibility)?initialVisibility.includes(id):id!=='driver-power'));
   const muted = new Set();
@@ -365,8 +368,9 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const count=visibility.size+Number(hasModel);
     grid.dataset.count=String(count);
     grid.dataset.modelVisible=String(hasModel);
-    grid.hidden=count===0;
-    emptyGrid.hidden=count!==0;
+    if(workspace){workspace.dataset.itemCount=String(count);workspace.dataset.modelVisible=String(hasModel);}
+    grid.hidden=visibility.size===0;
+    emptyGrid.hidden=visibility.size!==0;
   }
   function setModelVisible(show){
     if(modelTile)modelTile.hidden=!show;

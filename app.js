@@ -1202,7 +1202,7 @@ async function initialize() {
       pending.clear();
     };
     plots=visuals.createPlots($('plots'),{
-      modelTile:$('system-model-pane'),
+      modelTile:$('system-model-pane'),controlsHost:$('graph-visibility-controls'),
       initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,onAxesChange:applyGraphAxes,
       editAxes:(panel,unit,returnFocus)=>showGraphAxes({
         getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus
