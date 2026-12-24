@@ -67,7 +67,7 @@ test("all 18 direct cabinets use finite geometry, true scale and physically moun
     for(const c of chambers){
       const rotated=c.attrs["data-rotated"]==="true";
       assert.ok(Math.abs(Number(c.attrs[rotated?"height":"width"])/scale-Number(c.attrs["data-depth-cm"]))<1e-8,id);
-      assert.ok(Math.abs(Number(c.attrs[rotated?"width":"height"])/scale-Number(c.attrs["data-diameter-cm"]))<1e-8,id);
+      assert.ok(Math.abs(Number(c.attrs[rotated?"width":"height"])/scale-Number(c.attrs["data-section-height-cm"]))<1e-8,id);
       assert.ok(Number(c.attrs.x)>=0&&Number(c.attrs.y)>=0,id);
     }
     const mounts=nodes.filter(n=>n.attrs["data-mounted-from"]!==undefined);
@@ -76,6 +76,7 @@ test("all 18 direct cabinets use finite geometry, true scale and physically moun
     const cParts=chambers.map(n=>n.attrs["data-component"]);
     for(const m of mounts){
       for(const k of ["data-mounted-from","data-mounted-to"])assert.ok(m.attrs[k]==="air"||cParts.includes(m.attrs[k]),id);
+      if(m.attrs["data-aperture-fits"]==="false")continue;
       const lo=+m.attrs["data-wall-center"]-m.attrs["data-diameter-cm"]/2,hi=+m.attrs["data-wall-center"]+m.attrs["data-diameter-cm"]/2;
       for(const w of nodes.filter(n=>n.attrs["data-wall-at"]===m.attrs["data-wall-at"]&&n.attrs["data-wall-axis"]===m.attrs["data-wall-axis"]&&n.attrs["data-wall-lo"]!==undefined)){
         assert.ok(+w.attrs["data-wall-hi"]<=lo+1e-8||+w.attrs["data-wall-lo"]>=hi-1e-8,id+" solid wall through aperture");
@@ -119,4 +120,58 @@ test("shallower third-chamber designs rotate the rear chamber to fit its actual 
   const wallPos=+d.attrs["data-wall-center"],scale=+r.picture.attrs["data-size-scale"];
   assert.ok(wallPos-Number(d.attrs["data-diameter-cm"])/2>=-Number(c.attrs.width)/scale-1e-8);
   assert.ok(wallPos+Number(d.attrs["data-diameter-cm"])/2<=1e-8);
+});
+
+test("series bandpass chamber edits keep dimensions and honest aperture state",()=>{
+  const dims={diameter:38.1,depth:17};
+  const mounts=(r)=>r.nodes.filter(n=>n.attrs["data-mounted-from"]!==undefined);
+  const seed={Vc1:125,Lc1:45,Ap1:250,Lp1:38.4,Vc2:50,Lc2:18,Ap2:300,Lp2:44.7,Sd:731.1};
+  const start=render("bp6s",seed,"metric",dims);
+  assert.ok(mounts(start).every(n=>n.attrs["data-aperture-fits"]==="true"&&n.attrs["data-depth-fits"]==="true"&&n.attrs["data-route-fits"]==="true"));
+  for(const Vc1 of [30,60,100,125,175])for(const Vc2 of [10,20,30,40,50,75,125]){
+    const r=render("bp6s",{...seed,Vc1,Vc2},"metric",dims);
+    assert.ok(!/NaN|Infinity|undefined/.test(JSON.stringify(r.picture)));
+    const scale=+r.picture.attrs["data-size-scale"];
+    for(const c of r.nodes.filter(n=>n.tag==="rect"&&n.attrs["data-volume-litres"])){
+      const rotated=c.attrs["data-rotated"]==="true";
+      const depth=+c.attrs["data-depth-cm"],span=+c.attrs["data-section-height-cm"];
+      assert.ok(Math.abs((rotated?+c.attrs.height:+c.attrs.width)/scale-depth)<1e-7);
+      assert.ok(Math.abs((rotated?+c.attrs.width:+c.attrs.height)/scale-span)<1e-7);
+      const volume=+c.attrs["data-volume-litres"];
+      if(r.picture.attrs["data-cabinet-assumption"]==="rectangular"){
+        assert.ok(Math.abs(span*Number(c.attrs["data-section-width-cm"])*depth/1000-volume)<1e-7);
+      }else assert.ok(Math.abs(Math.PI*(span/2)**2*depth/1000-volume)<1e-7);
+    }
+    for(const m of mounts(r)){
+      assert.equal(m.attrs["data-aperture-fits"]==="false"||m.attrs["data-depth-fits"]==="false"||m.attrs["data-route-fits"]==="false",m.attrs.class==="hr-direct-mount-unfitted");
+      if(m.attrs["data-aperture-fits"]==="false")continue;
+      const lo=+m.attrs["data-wall-center"]-m.attrs["data-diameter-cm"]/2,hi=+m.attrs["data-wall-center"]+m.attrs["data-diameter-cm"]/2;
+      assert.ok(r.nodes.filter(n=>n.attrs["data-wall-at"]===m.attrs["data-wall-at"]&&n.attrs["data-wall-axis"]===m.attrs["data-wall-axis"]&&n.attrs["data-wall-lo"]!==undefined)
+        .every(w=>+w.attrs["data-wall-hi"]<=lo+1e-8||+w.attrs["data-wall-lo"]>=hi-1e-8));
+    }
+  }
+  const rectangle=render("bp6s",{...seed,Vc1:60,Vc2:60,Lc1:25,Lc2:25},"metric",dims);
+  assert.equal(rectangle.picture.attrs["data-cabinet-assumption"],"rectangular");
+  assert.ok(mounts(rectangle).every(n=>n.attrs["data-aperture-fits"]==="true"&&n.attrs["data-depth-fits"]==="true"&&n.attrs["data-route-fits"]==="true"));
+  const impossible=render("bp6s",{...seed,Vc2:10},"metric",dims);
+  assert.ok(mounts(impossible).some(n=>n.attrs.class==="hr-direct-mount-unfitted"));
+});
+
+test("series-tuned driver and ducts have correct acoustic endpoints without intersecting valid bodies",()=>{
+  for(const Vc1 of [60,90,125,180])for(const Vc2 of [30,40,50,75,100]){
+    const r=render("bp6s",{Vc1,Lc1:45,Ap1:250,Lp1:38.4,Vc2,Lc2:18,Ap2:300,Lp2:44.7,Sd:731.1},"metric",{diameter:38.1,depth:17});
+    const mounts=r.nodes.filter(n=>n.attrs["data-mounted-from"]!==undefined);
+    const endpoints=Object.fromEntries(mounts.map(m=>[m.attrs["data-component"],[m.attrs["data-mounted-from"],m.attrs["data-mounted-to"]]]));
+    assert.deepEqual(endpoints,{driver:["chamber2","chamber1"],port2:["chamber2","chamber1"],port1:["chamber1","air"]});
+    const box=m=>{
+      const p=+m.attrs["data-wall-at"],s=+m.attrs["data-mount-direction"],b=+m.attrs["data-port-back-cm"],f=+m.attrs["data-port-forward-cm"];
+      const n=[Math.min(p+s*b,p-s*f),Math.max(p+s*b,p-s*f)],c=+m.attrs["data-wall-center"],d=+m.attrs["data-diameter-cm"]/2,t=[c-d,c+d];
+      return m.attrs["data-wall-axis"]==="x"?[n,t]:[t,n];
+    };
+    const valid=mounts.filter(m=>!m.attrs.class);
+    for(const [i,m] of valid.entries())for(const n of valid.slice(i+1)){
+      const a=box(m),b=box(n);
+      assert.ok([0,1].some(axis=>Math.min(a[axis][1],b[axis][1])-Math.max(a[axis][0],b[axis][0])<1e-8),`Vc1=${Vc1}, Vc2=${Vc2}: ${m.attrs["data-component"]} overlaps ${n.attrs["data-component"]}`);
+    }
+  }
 });

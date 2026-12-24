@@ -43,15 +43,77 @@ const nearestLog = (points, start, end, target) => {
   if (l > start && Math.log(target / points[l - 1]) < Math.log(points[l] / target)) l--;
   return l;
 };
-function xTicks(lo, hi) {
-  const ticks = [];
-  for (let i = Math.floor(Math.log10(lo)); i <= Math.ceil(Math.log10(hi)); i++) {
-    for (const j of [1, 2, 5]) {
-      const x = j * 10 ** i;
-      if (x >= lo && x <= hi) ticks.push(x);
+/** A physical logarithmic frequency grid: every 1–9 subdivision per decade.
+ * Bounds are exact, including user-selected non-decade limits. Label density
+ * adapts independently from tick density, so the grid never appears linear. */
+export function frequencyTicks(lo,hi){
+  if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo<=0||hi<=lo)return [];
+  const logLo=Math.log(lo),span=Math.log(hi)-logLo;
+  const items=[];
+  const add=(value,tier,bound=null)=>{
+    const found=items.find(v=>Math.abs(v.value-value)<=value*1e-10);
+    if(found){if(bound){found.value=value;found.bound=bound;found.position=bound==='min'?0:1;}return;}
+    items.push({value,tier,bound,position:Math.max(0,Math.min(1,(Math.log(value)-logLo)/span))});
+  };
+  for(let i=Math.floor(Math.log10(lo));i<=Math.floor(Math.log10(hi));i++){
+    const decade=10**i;
+    for(let j=1;j<=9;j++){
+      const value=j*decade;
+      if(value>=lo*(1-1e-10)&&value<=hi*(1+1e-10))add(value,j===1?'decade':j===2||j===5?'intermediate':'minor');
     }
   }
-  return ticks.length >= 2 ? ticks : [lo, hi];
+  add(lo,'bound','min');add(hi,'bound','max');
+  return items.sort((a,b)=>a.value-b.value);
+}
+export function frequencyTickLayout(lo,hi,width){
+  const ticks=frequencyTicks(lo,hi).map(t=>({...t,x:t.position*width}));
+  if(!ticks.length)return ticks;
+  const logLo=Math.log(lo),span=Math.log(hi)-logLo;
+  const addFine=(value,tier)=>{
+    if(value<=lo||value>=hi||ticks.some(t=>Math.abs(t.value-value)<value*1e-10))return;
+    const position=(Math.log(value)-logLo)/span;
+    ticks.push({value,tier,bound:null,position,x:position*width});
+  };
+  // Open fractional subdivisions as the frequency window narrows. The
+  // limiting pixel spacing is measured at the denser end of each decade,
+  // and points outside the user's exact limits are never generated.
+  for(let i=Math.floor(Math.log10(lo));i<=Math.floor(Math.log10(hi));i++){
+    const decade=10**i,lower=Math.max(lo,decade),upper=Math.min(hi,decade*10);
+    for(let power=1;power<=6;power++)for(const [mult,tier] of [[5,'half'],[1,'fine']]){
+      const step=decade*mult*10**-power;
+      if(width*Math.log1p(step/upper)/span<10||Math.floor((upper-lower)/step)>300)continue;
+      for(let j=Math.ceil(lower/step);j*step<upper*(1+1e-12);j++)addFine(j*step,tier);
+    }
+  }
+  ticks.sort((a,b)=>a.value-b.value);
+  const visible=[];
+  for(const tick of ticks.filter(t=>t.bound||t.tier==='decade'||t.tier==='intermediate')){
+    tick.visible=true;visible.push(tick.x);
+  }
+  // Minor lines enter when there's enough space and remain gray. On wide
+  // or zoomed plots they become fully visible as the spacing increases.
+  for(const tier of ['minor','half','fine'])for(const tick of ticks.filter(t=>!t.bound&&t.tier===tier)){
+    const nearest=Math.min(...visible.map(x=>Math.abs(x-tick.x)));
+    tick.visible=nearest>=9;
+    if(tick.visible){tick.promoted=nearest>=35;visible.push(tick.x);}
+  }
+  // Label intervals use approximate width for our 12px tabular font; exact
+  // boundary labels reserve their space first, then decades, 2/5 and minors.
+  const occupied=[];
+  const mark=(tick,label,anchor)=>{
+    const size=label.length*7;
+    const left=tick.x-(anchor==='end'?size:anchor==='middle'?size/2:0);
+    const right=left+size;
+    if(!tick.bound&&(left<0||right>width||occupied.some(([a,b])=>a-5<right&&b+5>left)))return;
+    tick.label=label;tick.anchor=anchor;tick.labelRange=[left,right];occupied.push([left,right]);
+  };
+  for(const tick of ticks.filter(t=>t.bound))
+    mark(tick,tick.bound==='min'?pretty(tick.value,5):(tick.value>=1000&&Number.isInteger(tick.value/100)?hzLabel(tick.value):pretty(tick.value,5))+' Hz',tick.bound==='min'?'start':'end');
+  for(const tier of ['decade','intermediate','minor','half','fine'])for(const tick of ticks.filter(t=>t.visible&&!t.bound&&t.tier===tier)){
+    const label=tier==='half'||tier==='fine'?pretty(tick.value,5):hzLabel(tick.value);
+    mark(tick,label,'middle');
+  }
+  return ticks;
 }
 function niceStep(span, n) {
   const target=span/n;
@@ -457,29 +519,26 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       draw.replaceChildren(svg('title',{},`${chart.label}${unit?' ('+unit+')':''}`));
       const addGrid = (x1,x2,y1,y2,major=false) => draw.append(
         svg('line',{x1,x2,y1,y2,class:major?'hr-chart-gridline hr-chart-major':'hr-chart-gridline'}));
-      const tickRows=xTicks(lo,hi).map(tick=>({
-        x:chart.xScale(tick),label:hzLabel(tick),
-        decade:Math.abs(Math.log10(tick)-Math.round(Math.log10(tick)))<1e-7
-      }));
-      for (const row of tickRows) addGrid(row.x,row.x,t,t+innerH,row.decade);
-      const labeled=[];
-      const exactMin=axisConfig.frequency.min!==null && lo===axisConfig.frequency.min;
-      const exactMax=axisConfig.frequency.max!==null && hi===axisConfig.frequency.max;
-      if (exactMin) {
-        draw.append(svg('text',{x:l,y:h-6,'text-anchor':'start',class:'hr-chart-label'},pretty(lo,5)));
-        labeled.push(l+pretty(lo,5).length*3);
+      const tickRows=frequencyTickLayout(lo,hi,innerW);
+      for(const tick of tickRows){
+        if(!tick.visible)continue;
+        const xx=l+tick.x,major=tick.tier==='decade'||!!tick.bound;
+        draw.append(svg('line',{x1:xx,x2:xx,y1:t,y2:t+innerH,
+          class:'hr-chart-gridline hr-chart-log-'+tick.tier+(major?' hr-chart-major':'')+(tick.promoted?' hr-chart-log-promoted':''),
+          'data-frequency-tick':tick.value,'data-frequency-tier':tick.tier}));
+        if(tick.label)draw.append(svg('text',{x:xx,y:h-6,'text-anchor':tick.anchor,class:'hr-chart-label','data-frequency-label':tick.value},tick.label));
       }
-      if (exactMax) {
-        const maxLabel=`${pretty(hi,5)} Hz`;
-        draw.append(svg('text',{x:l+innerW,y:h-6,'text-anchor':'end',class:'hr-chart-label'},maxLabel));
-        labeled.push(l+innerW-maxLabel.length*3);
-      }
-      // Reserve labels for exact limits, then decades, then intervening ticks.
-      for (const row of [...tickRows.filter(r=>r.decade),...tickRows.filter(r=>!r.decade)]) {
-        if (row.x>w-25 || labeled.some(x=>Math.abs(x-row.x)<36)) continue;
-        draw.append(svg('text',{x:row.x,y:h-6,'text-anchor':'middle',class:'hr-chart-label'},row.label));
-        labeled.push(row.x);
-      }
+      // Preserve the existing major Y-axis tick spacing. When the user
+      // specifies a vertical zoom range, show gray half-lines only where a
+      // half-step still has room. Default auto-axis density is unchanged.
+      const manualY=axisConfig.vertical[id]?.[unit];
+      if(Number.isFinite(manualY?.min)||Number.isFinite(manualY?.max))
+        for(let i=1;i<axis.ticks.length;i++){
+          const a=axis.ticks[i-1],b=axis.ticks[i],mid=(a+b)/2;
+          if(mid>axis.low&&mid<axis.high&&Math.abs(y(a)-y(b))>=30){
+            const yy=y(mid);draw.append(svg('line',{x1:l,x2:l+innerW,y1:yy,y2:yy,class:'hr-chart-gridline hr-chart-log-half','data-y-half-tick':mid}));
+          }
+        }
       for (const tick of axis.ticks) {
         if (tick < axis.low || tick > axis.high) continue;
         const yy=y(tick);
@@ -488,7 +547,6 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       }
       // Compact axis units in opposite corners leave the whole centre to the plot.
       draw.append(svg('rect',{x:l,y:t,width:innerW,height:innerH,fill:'none',class:'hr-chart-box'}));
-      if (!exactMax) draw.append(svg('text',{x:w-3,y:h-6,'text-anchor':'end',class:'hr-chart-label hr-axis-unit'},'Hz'));
       const defs=svg('defs');
       const clip=svg('clipPath',{id:chart.clipId,clipPathUnits:'userSpaceOnUse'});
       clip.append(svg('rect',{x:l,y:t,width:innerW,height:innerH}));
@@ -745,7 +803,10 @@ export function renderSchematic(container, state, template, units = 'metric') {
   const rearDepth = getValue('reardepth','reardepthcm');
   const usable = groups.filter(g => g.parts.some(s => countN(s.l)>0 && (countN(s.a)>0 || countN(s.b)>0)));
   const W = 500, M = 23, RIGHT = W - M;
-  const visibleComponents = usable.length ? [] : geometry;
+  // Include all acoustic components when setting one shared physical scale.
+  // A horn's true path is unfolded; a packed cabinet needs additional
+  // bend/width/cabinet constraints which the acoustic record does not encode.
+  const visibleComponents = geometry;
   // Single box views place the driver on the chamber wall instead of drawing
   // independent symbols. Multi-chamber views show measured parts separately.
   const singleBox = ['sealed','bass-reflex','passive-radiator'].includes(template.id)
@@ -756,14 +817,16 @@ export function renderSchematic(container, state, template, units = 'metric') {
     ...widths,...visibleComponents.map(g=>g.depth));
   const diameters = usable.flatMap(g => g.parts.flatMap(s => [getDiameter(countN(s.a)),getDiameter(countN(s.b))]));
   const largestDiameter = Math.max(5,getDiameter(baffleArea),...diameters,...visibleComponents.map(g => g.diam),getDiameter(driverArea),getDiameter(passiveArea));
-  const hScale = usable.length ? Math.min((RIGHT-M)/maxLength,8)
+  const physicalScale = Math.min((RIGHT-M-44)/maxLength,100/Math.max(5,largestDiameter),8);
+  const hScale = usable.length ? physicalScale
     : Math.min((RIGHT-M-44)/maxLength,100/Math.max(60,largestDiameter),8);
-  const vScale = Math.min(hScale,100/largestDiameter);
+  const vScale = usable.length?hScale:Math.min(hScale,100/largestDiameter);
   const title = template.label || 'Enclosure';
   const model = svg('svg',{viewBox:`0 0 ${W} 160`,role:'img',class:'hr-schematic-svg',
     'aria-label':`${title} acoustic schematic. ${usable.length} horn path groups and ${geometry.length} chamber or port elements.`});
   model.append(svg('title',{},title+' size model'));
   let y0 = 19;
+  if(usable.length)model.setAttribute('data-size-scale',String(physicalScale));
   const rows = [];
   const readouts = [];
   const addText = (x,y,text,cl='hr-schematic-text',anchor='start') =>
@@ -781,17 +844,55 @@ export function renderSchematic(container, state, template, units = 'metric') {
     }
     return `M${upper.join(' L')} L${lower.join(' L')} Z`;
   }
+  const driverOuter=countN(state.hornrespDriver?.dimensionsCm?.diameter)||getDiameter(driverArea)*1.2;
+  const driverDepth=countN(state.hornrespDriver?.dimensionsCm?.depth)||driverOuter*.45;
+  const driverTip='Driver size '+(state.hornrespDriver?.dimensionsCm?.diameter?'':'estimated from Sd: ')+lengthLabel(driverOuter,units)+' diameter; '+lengthLabel(driverDepth,units)+' mounting depth';
+  const hornTapRows=group=>{
+    if(template.mode!=='tapped'||group!==usable[0])return [];
+    const pair=state.taps??template.taps;
+    const entries=tapLabels.length?tapLabels:[{pair,index:1,mount:'single'}];
+    return entries.filter(item=>Array.isArray(item.pair)&&item.pair.length===2&&item.pair.every(n=>Number.isInteger(Number(n))&&n>=1&&n<=group.parts.length+1));
+  };
+  function drawTapDriver(cx,cy,frontX,backX,frontY,backY,{pair,index,mount}){
+    const r=driverOuter*physicalScale/2,depth=driverDepth*physicalScale;
+    const a=cx-depth/2,b=cx+depth/2;
+    const item=svg('g',{'data-horn-driver':index,'data-tap-front':pair[0],'data-tap-rear':pair[1],
+      'aria-label':'Mount '+index+' · taps S'+pair[0]+' and S'+pair[1]+' (illustrative routing)'});
+    item.append(svg('title',{},driverTip+'; physical locations on the unfolded horn are accurate. Driver placement and connection paths are illustrative.'));
+    const routeY=cy+r+7;
+    item.append(svg('path',{d:`M${a},${cy} H${Math.min(a-4,frontX)} V${routeY} H${frontX} V${frontY}`,
+      class:'hr-horn-tap-route','data-connected-station':String(pair[0]),'data-tap-side':'front'}),
+      svg('path',{d:`M${b},${cy} H${Math.max(b+4,backX)} V${routeY+5} H${backX} V${backY}`,
+      class:'hr-horn-tap-route hr-horn-rear-route','data-connected-station':String(pair[1]),'data-tap-side':'rear'}));
+    const poly=(points,cls)=>svg('polygon',{points:points.map(([u,v])=>[a+u*depth,cy+v*r].join(',')).join(' '),class:cls});
+    item.append(poly([[0,-1],[.18,-.68],[.68,-.35],[1,-.35],[1,.35],[.68,.35],[.18,.68],[0,1],[0,.88],[.60,.18],[.60,-.18],[0,-.88]],'hr-direct-driver-basket'),
+      poly([[0,-.84],[.48,-.23],[.48,.23],[0,.84],[.1,.84],[.57,.23],[.57,-.23],[.1,-.84]],'hr-direct-cone'),
+      poly([[.68,-.43],[1,-.43],[1,.43],[.68,.43]],'hr-direct-motor'),
+      svg('line',{x1:a,x2:a,y1:cy-r,y2:cy-r*.86,class:'hr-direct-driver-rim'}),
+      svg('line',{x1:a,x2:a,y1:cy+r*.86,y2:cy+r,class:'hr-direct-driver-rim'}));
+    item.append(svg('text',{x:cx,y:cy-r-5,class:'hr-schematic-station','text-anchor':'middle'},'M'+index+(mount==='isobaric'?' · pair':'')+' · S'+pair[0]+' / S'+pair[1]));
+    model.append(item);
+  }
+  const colGap=16,colWidth=(RIGHT-M-colGap)/2;
+  const compactColumns=template.mode==='paraflex'&&usable.length>=3&&widths.every(w=>w*hScale<=colWidth-15);
+  let rowBottom=y0;
   for (const [groupIndex, group] of usable.entries()) {
+    const col=compactColumns?groupIndex%2:0;
+    const localM=M+col*(colWidth+colGap),localRight=compactColumns?localM+colWidth:RIGHT;
     const diam=Math.max(1,...group.parts.flatMap(s=>[getDiameter(countN(s.a)),getDiameter(countN(s.b))]));
-    const cy=y0+30+diam*vScale/2;
+    const pairRows=hornTapRows(group);
+    const tapHeight=Math.max(28,driverOuter*physicalScale+26);
+    const tapReserve=pairRows.length?tapHeight*pairRows.length+26:0;
+    const cy=y0+30+tapReserve+diam*vScale/2;
     const dir=rearGroup(group) ? -1 : 1;
-    let x=dir===1 ? M : RIGHT;
+    let x=dir===1 ? localM : localRight;
     const positions=[x];
-    addText(M,y0+10,group.label);
+    addText(localM,y0+10,compactColumns?group.label.replace(' path',''):group.label+' · unfolded');
+    if(pairRows.length)addText(localRight,y0+10,'Tap routes illustrative','hr-schematic-station','end');
     const flowLine=svg('line',{x1:x,y1:cy,x2:x+dir*widths[groupIndex]*hScale,y2:cy,class:'hr-schematic-center'});
     for (const [i,part] of group.parts.entries()) {
       if (countN(part.l)>0) {
-        const node=svg('path',{d:hShape(x,cy,dir,10,part),class:`hr-schematic-horn hr-color-${i%2}`});
+        const node=svg('path',{d:hShape(x,cy,dir,24,part),class:`hr-schematic-horn hr-color-${i%2}`,'data-horn-segment':String(i+1),'data-length-cm':countN(part.l),'data-area-start-cm2':countN(part.a),'data-area-end-cm2':countN(part.b)});
         node.append(svg('title',{},`S${i+1}–S${i+2} ${part.profile||'section'}: ${lengthLabel(countN(part.l),units)}, ${areaLabel(countN(part.a),units)} to ${areaLabel(countN(part.b),units)}`));
         model.append(node);
       }
@@ -804,7 +905,7 @@ export function renderSchematic(container, state, template, units = 'metric') {
       const nonOverlapping = i===0 || i===positions.length-1 ||
         ((Math.abs(pos-positions[0])>19) && (Math.abs(pos-positions.at(-1))>19) &&
           i%step===0 && Math.abs(pos-positions[Math.max(0,i-step)])>25);
-      if (nonOverlapping) addText(pos,cy+diam*vScale/2+16,`S${i+1}`,'hr-schematic-station','middle');
+      if (nonOverlapping) addText(pos,cy+diam*vScale/2+16,template.mode==='paraflex'?String(i+1):`S${i+1}`,'hr-schematic-station','middle');
     }
     const taps = groupIndex===0 ? (state.taps ?? template.taps ?? []) : [];
     const sideEntry = rearGroup(group) ? getValue('rearentrystation') :
@@ -820,19 +921,28 @@ export function renderSchematic(container, state, template, units = 'metric') {
         pair?.forEach(n=>mark(n,`Mount ${index}${mount==='isobaric'?' (isobaric)':''}`));
       }
     } else if (taps.length) taps.forEach(n=>mark(n));
-    else if (groupIndex===0 || rearGroup(group))
+    else if (template.mode!=='paraflex'&&(groupIndex===0 || rearGroup(group)))
       mark(sideEntry || getValue('entrystation','offsetstation','driverstation') || 1);
+    const stationRadius=station=>{
+      const before=group.parts[station-2],after=group.parts[station-1];
+      return Math.max(before?profileRadius(before,1):0,after?profileRadius(after,0):0)*physicalScale;
+    };
     for (const [station,owners] of stations) {
-      const pos=positions[station-1];
+      const pos=positions[station-1],r=stationRadius(station);
       const tip=owners.length?`S${station} · ${owners.join(', ')}`:`S${station}`;
       const marker=svg('g',{'data-driver-station':String(station),'aria-label':tip});
       marker.append(svg('title',{},tip),
-        svg('line',{x1:pos,x2:pos,y1:cy,y2:cy-diam*vScale/2-8,class:'hr-schematic-driver-line'}),
-        svg('circle',{cx:pos,cy,r:owners.length>1?5:4,class:'hr-schematic-driver'}));
+        svg('line',{x1:pos,x2:pos,y1:cy-r,y2:cy+r,class:'hr-horn-station-plane'}),
+        svg('line',{x1:pos-3,x2:pos+3,y1:cy-r,y2:cy-r,class:'hr-horn-tap-aperture'}));
+      if(!pairRows.length)marker.append(svg('text',{x:pos,y:cy-r-4,class:'hr-schematic-station','text-anchor':'middle'},'Feed S'+station));
       model.append(marker);
     }
-    if (groupIndex===0 && taps.length && !mounts.length)
-      addText(RIGHT,y0+10,`Taps: ${taps.map(n=>'S'+n).join(' / ')}`,'hr-schematic-station','end');
+    for(const [i,entry] of pairRows.entries()){
+      const [a,b]=entry.pair.map(n=>positions[n-1]);
+      const frontY=cy-stationRadius(entry.pair[0]),backY=cy-stationRadius(entry.pair[1]);
+      const cx=Math.min(RIGHT-driverDepth*physicalScale/2,Math.max(M+driverDepth*physicalScale/2,(a+b)/2));
+      drawTapDriver(cx,y0+36+driverOuter*physicalScale/2+i*tapHeight,a,b,frontY,backY,entry);
+    }
     readouts.push({
       label:group.label,
       measurements:[
@@ -842,7 +952,8 @@ export function renderSchematic(container, state, template, units = 'metric') {
       ]
     });
     paths.set(group.id,{positions,cy,top:y0+12,bottom:cy+diam*vScale/2});
-    y0=cy+diam*vScale/2+29;
+    rowBottom=Math.max(rowBottom,cy+diam*vScale/2+29);
+    if(!compactColumns||col===1||groupIndex===usable.length-1){y0=rowBottom;rowBottom=y0;}
   }
   const stub = usable.find(g=>/stub/.test(grouping(g)));
   const stubStation=getValue('stubstation','stubjunction');
@@ -919,16 +1030,20 @@ export function renderSchematic(container, state, template, units = 'metric') {
     y0=cy+yHalf+12;
   }
   if (geometry.length) {
-    // Box-only models may draw their components; on horns, don't add detached
-    // chamber/port rectangles underneath the acoustic path.
-    // The corresponding dimensions remain available to assistive technology.
+    // On horn records, additional chambers and ducts are dimensioned on the
+    // same scale in a separate measured-parts row: the solver specifies their
+    // geometry and acoustic connection, not a unique cabinet packing.
     if (!directLayout && !usable.length && !singleBox && driverArea>0) y0+=9;
     let x=M,rowH=0;
+    if(usable.length){
+      addText(M,y0+11,'Measured chamber / duct sections · layout not specified','hr-schematic-station');
+      y0+=21;
+    }
     for (const obj of geometry) {
-      const effectiveWidth=Math.max(4,obj.depth*hScale);
+      const effectiveWidth=usable.length?Math.max(0,obj.depth*hScale):Math.max(4,obj.depth*hScale);
       const reserved=Math.max(48,effectiveWidth+16);
-      if (!directLayout && !usable.length && x+effectiveWidth>RIGHT && x!==M) { y0+=rowH+14;x=M;rowH=0; }
-      const h=Math.max(4,obj.diam*vScale);
+      if (!directLayout && x+effectiveWidth>RIGHT && x!==M) { y0+=rowH+26;x=M;rowH=0; }
+      const h=usable.length?obj.diam*vScale:Math.max(4,obj.diam*vScale);
       const [quantityKey,lengthKey]=componentKeys(obj);
       const detail=obj.kind==='port' ? `${areaLabel(obj.area,units,quantityKey)} × ${lengthLabel(obj.depth,units,lengthKey)}` :
         `${volumeLabel(obj.volume,units,quantityKey)} · ${lengthLabel(obj.depth,units,lengthKey)} deep`;
@@ -944,9 +1059,19 @@ export function renderSchematic(container, state, template, units = 'metric') {
         readouts.push({label:obj.label,measurements:obj.kind==='port'
           ? [['Area',areaLabel(obj.area,units,quantityKey)],['Length',lengthLabel(obj.depth,units,lengthKey)]]
           : [['Volume',volumeLabel(obj.volume,units,quantityKey)],['Depth',lengthLabel(obj.depth,units,lengthKey)]]});
-      }else rows.push(`${obj.label}: ${detail}`);
+      }else {
+        const box=svg('rect',{x,y:y0,width:effectiveWidth,height:h,
+          class:`hr-schematic-${obj.kind}`,'data-component':obj.id,'data-depth-cm':obj.depth,'data-diameter-cm':obj.diam});
+        box.append(svg('title',{},obj.label+': '+detail));model.append(box);
+        addText(x,y0+h+13,obj.label,'hr-schematic-station');
+        readouts.push({label:obj.label,measurements:obj.kind==='port'
+          ? [['Area',areaLabel(obj.area,units,quantityKey)],['Length',lengthLabel(obj.depth,units,lengthKey)]]
+          : [['Volume',volumeLabel(obj.volume,units,quantityKey)],['Depth',lengthLabel(obj.depth,units,lengthKey)]]});
+        x+=reserved;rowH=Math.max(rowH,h);
+        rows.push(`${obj.label}: ${detail}`);
+      }
     }
-    if (!directLayout&&!usable.length) y0+=rowH+12;
+    if (!directLayout) y0+=rowH+(usable.length?24:12);
   }
   if (!rows.length && !readouts.length) {
     container.replaceChildren(html('p','hr-visual-empty','This topology has no dimensional geometry to draw yet.'));
@@ -960,7 +1085,15 @@ export function renderSchematic(container, state, template, units = 'metric') {
   const componentSlots=(template.params||[]).filter(p=>/^(Vc\d+|Vrc|Ap\d*|Apt)$/.test(p.key)).length;
   figure.dataset.modelRows=String(Math.max(1,Math.min(3,(template.sections||[]).length||(singleLayout?1:Math.ceil(componentSlots/2)))));
   figure.append(model);
-  if(directLayout?.notes.length)figure.append(html('p','hr-schematic-fit-warning',directLayout.notes.join(' ')));
+  if(directLayout&&template.id==='bp6s')figure.append(html('p','hr-schematic-model-note','Series bandpass: P2 joins C2 and C1; P1 alone vents C1 to outside air.'));
+  if(directLayout?.assumedWidth!==null&&directLayout?.assumedWidth!==undefined)
+    figure.append(html('p','hr-schematic-model-note','Rectangular chamber sections · assumed internal width '+lengthLabel(directLayout.assumedWidth,units)+'. Volumes and depths are unchanged.'));
+  if(directLayout&&directLayout.assumedWidth===null&&directLayout.chambers.length)
+    figure.append(html('p','hr-schematic-model-note','Equivalent circular chamber sections · illustrative cabinet placement.'));
+  if(directLayout?.notes.length)figure.append(html('p','hr-schematic-fit-warning','Illustrative layout needs a different partition or duct route: '+directLayout.notes.join(' ')));
+  if(usable.length)figure.append(html('p','hr-schematic-model-note',template.mode==='paraflex'
+    ?'One physical scale. Section-local station numbers; use System Topology for the actual Paraflex connections. Cabinet folding is not specified.'
+    :'One physical scale for the unfolded horn and measured sections. Driver/tap routing and cabinet folding are not construction geometry.'));
   if (readouts.length || mounts.length) {
     const caption = html('figcaption','hr-schematic-readouts');
     for (const group of readouts) {

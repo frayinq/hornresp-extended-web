@@ -16,14 +16,46 @@ const BOXES=new Set(["sealed","bass-reflex","passive-radiator"]);
 const eps=1e-8;
 const overlap=(a,b,c,d)=>[Math.max(a,c),Math.min(b,d)];
 const key=(axis,coord)=>axis+":"+coord;
-export function directSizeLayout({id,parts,driverArea,driverDimensions={},passiveArea=0,baffleArea=0,frontDepth=0,rearDepth=0}){
+export function directSizeLayout(input){
+  const first=layoutCandidate(input,{});
+  if(!first || !first.notes.length) return first;
+  const chamberParts=input.parts.filter(p=>p.kind==="chamber" || p.id==="rearchamber" || /^chamber\d+$/.test(p.id));
+  const diameterDriver=pos(input.driverDimensions?.diameter)?input.driverDimensions.diameter:diameter(input.driverArea)*1.2;
+  const largestPort=Math.max(0,...input.parts.filter(p=>p.kind==="port"||/port/.test(p.id)).map(p=>p.diam||0),diameter(input.passiveArea));
+  const minWidth=Math.max(diameterDriver,largestPort,1);
+  let best=first;
+  const score=l=>l.notes.length*1e6+l.mounts.filter(m=>!m.apertureFits).length*1e7+l.mounts.filter(m=>!m.depthFits||!m.routeFits).length*1e5;
+  // Acoustic depth and area do not uniquely specify a cabinet cross-section.
+  // Try alternative rectangular sections only when the equivalent round
+  // sections cannot accommodate the mounts. A common assumed internal width
+  // preserves every chamber volume (height = V / depth / width).
+  const widths=[null,minWidth,minWidth*1.1,minWidth*1.25,minWidth*1.5,minWidth*2,Math.max(minWidth,...chamberParts.map(p=>p.diam))];
+  for(const width of new Set(widths)){
+    const parts=width===null?input.parts:input.parts.map(p=>chamberParts.includes(p)?{
+      ...p,sectionWidth:width,sectionHeight:(p.volume*1000/p.depth)/width
+    }:p);
+    // Rotate complete sections rather than stretching them; retain original
+    // depth, volume and area in each model, regardless of drawing placement.
+    for(let mask=0;mask<2**Math.min(chamberParts.length,3);mask++){
+      const rotate=Object.fromEntries(chamberParts.map((p,i)=>[p.id,!!(mask&(1<<i))]));
+      const cand=layoutCandidate({...input,parts},{rotate,assumedWidth:width});
+      if(cand&&score(cand)<score(best))best=cand;
+      if(!best.notes.length)return best;
+    }
+  }
+  return best;
+}
+function layoutCandidate({id,parts,driverArea,driverDimensions={},passiveArea=0,baffleArea=0,frontDepth=0,rearDepth=0},{rotate={},assumedWidth=null}={}){
   const d=pos(driverDimensions.diameter)?driverDimensions.diameter:diameter(driverArea)*1.2;
   const depth=pos(driverDimensions.depth)?driverDimensions.depth:d*.45;
   const p=new Map(parts.map(o=>[o.id,o])), chambers=[], mounts=[], walls=[], notes=[];
+  const sectionHeight=p=>p?.sectionHeight??p?.diam??0;
+  const shape=(p,rotated)=>({w:rotated?sectionHeight(p):p.depth,h:rotated?p.depth:sectionHeight(p)});
+  const isRotated=(p,fallback=false)=>rotate[p?.id]??fallback;
   const C=(i,x,y,rotated=false)=>{
     const part=p.get(i===0?"rearchamber":"chamber"+i);
     if(!part)return null;
-    const r={part,x,y,w:rotated?part.diam:part.depth,h:rotated?part.depth:part.diam,rotated};
+    const r={part,x,y,...shape(part,rotated),rotated};
     chambers.push(r);
     walls.push({axis:"x",at:x,lo:y,hi:y+r.h},{axis:"x",at:x+r.w,lo:y,hi:y+r.h},
       {axis:"y",at:y,lo:x,hi:x+r.w},{axis:"y",at:y+r.h,lo:x,hi:x+r.w});
@@ -34,32 +66,49 @@ export function directSizeLayout({id,parts,driverArea,driverDimensions={},passiv
   const attach=(type,axis,at,lo,hi,diam,length,sign,from,to,portPart=null,side=.5)=>{
     if(!pos(diam))return;
     const span=Math.max(0,hi-lo);
-    const existing=mounts.filter(m=>m.axis===axis&&Math.abs(m.at-at)<eps);
-    // Find a free opening on the wall. Prefer the requested location, then
-    // the closest interval with enough actual space for the full aperture.
-    const free=[[lo,hi]];
-    for(const m of existing){
-      const a=m.center-m.diam/2-1,b=m.center+m.diam/2+1;
-      for(let i=free.length-1;i>=0;i--){
-        const [l,r]=free[i];if(b<=l||a>=r)continue;
-        free.splice(i,1,...[[l,Math.min(a,r)],[Math.max(b,l),r]].filter(([u,v])=>v>u));
-      }
-    }
-    const preferred=lo+span*side;
-    const slots=free.filter(([a,b])=>b-a>=diam-eps).map(([a,b])=>Math.min(b-diam/2,Math.max(a+diam/2,preferred)));
-    slots.sort((a,b)=>Math.abs(a-preferred)-Math.abs(b-preferred));
-    const center=slots[0]??preferred;
-    if(!slots.length)notes.push((portPart?.label||type)+": aperture does not fit the assumed shared wall.");
     const extent=r=>r?(axis==="x"?r.w:r.h):0;
-    let back=length, forward=0;
+    let back=length, forward=0, depthFits=true;
     if(type==="port"){
       // Straight duct crosses its mounting plane. Keep as much as possible
       // within its source chamber; use destination room for an internal duct.
       back=Math.min(length,extent(from)*.9);
       forward=length-back;
-      if(to&&forward>extent(to)*.9+eps)notes.push(portPart.label+": straight duct needs folding or repositioning.");
-    }else if(from&&length>extent(from)+eps)notes.push("Driver mounting depth exceeds the chamber depth in this layout.");
-    mounts.push({type,axis,at,center,diam,length,sign,from:from?.part?.id??"air",to:to?.part?.id??"air",portPart,back,forward});
+      if(to&&forward>extent(to)*.9+eps){depthFits=false;notes.push(portPart.label+": straight duct needs folding or repositioning.");}
+    }else if(from&&length>extent(from)+eps){depthFits=false;notes.push("Driver mounting depth exceeds the chamber depth in this layout.");}
+    const preferred=lo+span*side;
+    const normalSpan=(p,b=p.back,f=p.forward)=>[Math.min(p.at+p.sign*b,p.at-p.sign*f),Math.max(p.at+p.sign*b,p.at-p.sign*f)];
+    const tangentialSpan=m=>[m.center-m.diam/2,m.center+m.diam/2];
+    const freeIntervals=(blocked)=>{
+      const free=[[lo,hi]];
+      for(const [a,b] of blocked)for(let i=free.length-1;i>=0;i--){
+        const [l,r]=free[i];if(b<=l||a>=r)continue;
+        free.splice(i,1,...[[l,Math.min(a,r)],[Math.max(b,l),r]].filter(([u,v])=>v>u));
+      }
+      const slots=free.filter(([a,b])=>b-a>=diam-eps).map(([a,b])=>Math.min(b-diam/2,Math.max(a+diam/2,preferred)));
+      return slots.sort((a,b)=>Math.abs(a-preferred)-Math.abs(b-preferred));
+    };
+    const wallConflicts=mounts.filter(m=>m.apertureFits&&m.axis===axis&&Math.abs(m.at-at)<eps)
+      .map(m=>[m.center-m.diam/2-1,m.center+m.diam/2+1]);
+    const wallSlots=freeIntervals(wallConflicts);
+    const apertureFits=!!wallSlots.length && [from,to].every(r=>!r?.part?.sectionWidth||r.part.sectionWidth>=diam-eps);
+    if(!apertureFits)notes.push((portPart?.label||type)+": no full opening fits the assumed shared wall.");
+    // Clearance applies to the whole duct or driver footprint, not just its
+    // openings. Opposite-wall ports may extend toward one another, even when
+    // their mounting apertures are non-overlapping. Relocate the later mount
+    // to another clear interval instead of drawing two intersecting ducts.
+    const [na,nb]=normalSpan({at,sign,back,forward});
+    const routeConflicts=[...wallConflicts];
+    for(const m of mounts.filter(m=>m.apertureFits&&m.depthFits&&m.routeFits)){
+      const n=m.axis===axis?normalSpan(m):tangentialSpan(m);
+      if(Math.min(nb,n[1])-Math.max(na,n[0])<=eps)continue;
+      const t=m.axis===axis?tangentialSpan(m):normalSpan(m);
+      routeConflicts.push([t[0]-1,t[1]+1]);
+    }
+    const clearSlots=freeIntervals(routeConflicts);
+    const routeFits=apertureFits&&!!clearSlots.length;
+    const center=clearSlots[0]??wallSlots[0]??preferred;
+    if(apertureFits&&!routeFits)notes.push((portPart?.label||type)+": overlaps another component in this section; needs repositioning or a different cut plane.");
+    mounts.push({type,axis,at,center,diam,length,sign,from:from?.part?.id??"air",to:to?.part?.id??"air",portPart,back,forward,apertureFits,depthFits,routeFits});
   };
   // axis describes which coordinate is constant. sign points INTO the source
   // chamber, where the driver motor or majority of the duct is situated.
@@ -77,7 +126,7 @@ export function directSizeLayout({id,parts,driverArea,driverDimensions={},passiv
     const v=vent(i);if(v)mount("port",r,side,other,v.diam,v.depth,v,preferred);
   };
   if(BOXES.has(id)){
-    const c=C(0,0,-(part(0)?.diam??0)/2);
+    const a=part(0),rot=isRotated(a);const c=a?C(0,0,-shape(a,rot).h/2,rot):null;
     if(c){
       driver(c,"left");port(0,c,"right");
       if(id==="passive-radiator")mount("passive-radiator",c,"right",null,diameter(passiveArea),0,null,.5);
@@ -97,12 +146,13 @@ export function directSizeLayout({id,parts,driverArea,driverDimensions={},passiv
       // depth-facing wall, turn that chamber 90 degrees rather than drawing a
       // driver sticking out of the wall. Its entered dimensions stay exact.
       const required=d+(id==="bp8s"?(vent(2)?.diam??0)+1:0);
-      const rotateA=a.depth<required&&a.diam>a.depth;
-      const rotateB=b.depth<required&&b.diam>b.depth;
-      const c1=C(1,-(rotateA?a.diam:a.depth),-(rotateA?a.depth:a.diam),rotateA);
-      const c2=C(2,-(rotateB?b.diam:b.depth),0,rotateB);
+      const rotateA=isRotated(a,a.depth<required&&sectionHeight(a)>a.depth);
+      const rotateB=isRotated(b,b.depth<required&&sectionHeight(b)>b.depth);
+      const rotateC=isRotated(c),sa=shape(a,rotateA),sb=shape(b,rotateB),sc=shape(c,rotateC);
+      const c1=C(1,-sa.w,-sa.h,rotateA);
+      const c2=C(2,-sb.w,0,rotateB);
       const both=id==="bp8p";
-      const c3=C(3,0,both?-c.diam/2:Math.min(-c.diam,-c1.h/2));
+      const c3=C(3,0,both?-sc.h/2:Math.min(-sc.h,-c1.h/2),rotateC);
       driver(c2,"top",c1,.28);
       if(id==="bp8s")port(2,c2,"top",c1,.8);
       port(1,c1,"right",c3);
@@ -114,18 +164,20 @@ export function directSizeLayout({id,parts,driverArea,driverDimensions={},passiv
     const a=part(1),b=part(2);
     if(a&&b){
       if(id==="dbr"||id==="abc"){
-        const c1=C(1,0,-a.diam/2),c2=C(2,a.depth,-b.diam/2);
+        const ra=isRotated(a),rb=isRotated(b),sa=shape(a,ra),sb=shape(b,rb);
+        const c1=C(1,0,-sa.h/2,ra),c2=C(2,sa.w,-sb.h/2,rb);
         driver(c1,"left",null,.35);
         port(id==="abc"?3:1,c1,"right",c2);
         if(id==="abc")port(1,c1,"bottom",null,.6);
         port(2,c2,"right");
       }else{
-        const c2=C(2,-b.depth,-b.diam/2),c1=C(1,0,-a.diam/2);
+        const ra=isRotated(a),rb=isRotated(b),sa=shape(a,ra),sb=shape(b,rb);
+        const c2=C(2,-sb.w,-sb.h/2,rb),c1=C(1,0,-sa.h/2,ra);
         // Motor in Chamber 2, cone firing into Chamber 1.
         driver(c2,"right",c1,id==="bp6s"||id==="bpa"?.3:.5);
+        if(id==="bp6s"||id==="bpa")port(id==="bpa"?3:2,c2,"right",c1,.82);
         port(1,c1,"right");
         if(id==="bp6p"||id==="bpa")port(2,c2,"left");
-        if(id==="bp6s"||id==="bpa")port(id==="bpa"?3:2,c2,"right",c1,.82);
       }
     }
   }else return null;
@@ -142,7 +194,7 @@ export function directSizeLayout({id,parts,driverArea,driverDimensions={},passiv
       if(merged.length&&lo<=merged.at(-1)[1]+eps)merged.at(-1)[1]=Math.max(hi,merged.at(-1)[1]);
       else merged.push([lo,hi]);
     }
-    const holes=mounts.filter(m=>m.axis===axis&&Math.abs(m.at-at)<eps).map(m=>[m.center-m.diam/2,m.center+m.diam/2]).sort((a,b)=>a[0]-b[0]);
+    const holes=mounts.filter(m=>m.apertureFits&&m.axis===axis&&Math.abs(m.at-at)<eps).map(m=>[m.center-m.diam/2,m.center+m.diam/2]).sort((a,b)=>a[0]-b[0]);
     for(const [lo,hi] of merged){
       let start=lo;
       for(const [a,b] of holes){if(b<=start||a>=hi)continue;if(a>start)boards.push({axis,at,lo:start,hi:a});start=Math.max(start,b);}
@@ -159,7 +211,7 @@ export function directSizeLayout({id,parts,driverArea,driverDimensions={},passiv
   const minY=Math.min(...points.map(p=>p[1])),maxY=Math.max(...points.map(p=>p[1]));
   const W=500,scale=Math.min(8,440/Math.max(1,maxX-minX),220/Math.max(1,maxY-minY));
   const H=Math.max(108,(maxY-minY)*scale+52);
-  return {mode:"cabinet",W,H,scale,chambers,mounts,boards,notes,
+  return {mode:"cabinet",W,H,scale,chambers,mounts,boards,notes,assumedWidth,
     offsetX:(W-(maxX-minX)*scale)/2-minX*scale,offsetY:(H-(maxY-minY)*scale)/2-minY*scale};
 }
 
@@ -174,7 +226,9 @@ export function drawDirectSizeModel(model,layout,id,{lengthLabel,areaLabel,volum
   for(const c of layout.chambers){
     const {part:p}=c;
     const node=paint("rect",{x:x(c.x),y:y(c.y),width:c.w*s,height:c.h*s,class:"hr-direct-chamber",
-      "data-component":p.id,"data-depth-cm":p.depth,"data-diameter-cm":p.diam,"data-rotated":c.rotated?"true":"false"});
+      "data-component":p.id,"data-depth-cm":p.depth,"data-diameter-cm":p.diam,
+      "data-section-height-cm":p.sectionHeight??p.diam,"data-section-width-cm":p.sectionWidth??p.diam,
+      "data-volume-litres":p.volume,"data-rotated":c.rotated?"true":"false"});
     title(node,p.label+": "+volumeLabel(p.volume)+" · "+lengthLabel(p.depth)+" deep");
   }
   for(const w of layout.boards){
@@ -183,7 +237,10 @@ export function drawDirectSizeModel(model,layout,id,{lengthLabel,areaLabel,volum
   }
   for(const m of layout.mounts){
     const r=m.diam/2,meta={"data-component":m.portPart?.id??m.type,"data-diameter-cm":m.diam,"data-depth-cm":m.length,
-      "data-mounted-from":m.from,"data-mounted-to":m.to,"data-wall-axis":m.axis,"data-wall-at":m.at,"data-wall-center":m.center};
+      "data-mounted-from":m.from,"data-mounted-to":m.to,"data-wall-axis":m.axis,"data-wall-at":m.at,"data-wall-center":m.center,
+      "data-aperture-fits":String(m.apertureFits),"data-depth-fits":String(m.depthFits),"data-route-fits":String(m.routeFits),
+      "data-port-back-cm":m.back,"data-port-forward-cm":m.forward,"data-mount-direction":m.sign,
+      class:(!m.apertureFits||!m.depthFits||!m.routeFits)?"hr-direct-mount-unfitted":""};
     const g=paint("g",meta);
     const add=(tag,attrs)=>{const n=svg(tag,attrs);g.append(n);return n;};
     const shape=(points,cls)=>add("polygon",{points:points.map(([u,v])=>point(m,u,v).join(",")).join(" "),class:cls});
@@ -216,5 +273,6 @@ export function drawDirectSizeModel(model,layout,id,{lengthLabel,areaLabel,volum
   }
   model.setAttribute("viewBox",`0 0 ${W} ${H}`);
   model.setAttribute("data-size-scale",String(s));
+  model.setAttribute("data-cabinet-assumption",layout.assumedWidth===null?"equivalent-circular":"rectangular");
   return true;
 }
