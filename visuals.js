@@ -1,4 +1,5 @@
 const {selectMaximumSplCurves,XMAX_LIMIT_ID,PMAX_LIMIT_ID,VOLTAGE_LIMIT_ID}=await import(new URL("./maximum-spl.js"+new URL(import.meta.url).search,import.meta.url));
+const {PORT_COMPRESSION_LIMIT_ID}=await import(new URL("./port-compression.js"+new URL(import.meta.url).search,import.meta.url));
 const {groupDelayWithFlight}=await import(new URL("./group-delay.js"+new URL(import.meta.url).search,import.meta.url));
 const {directSizeLayout,drawDirectSizeModel}=await import(new URL("./direct-size-model.js"+new URL(import.meta.url).search,import.meta.url));
 const {resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
@@ -261,16 +262,17 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
   let lo = 0, hi = 0;
   let axisConfig = {frequency:{min:null,max:null},vertical:{}};
   let bandRestricted=false, phaseFlight=false,delayFlight=false;
-  const maxLimits={voltageEnabled:true,voltageLimit:320};
+  const maxLimits={voltageEnabled:true,voltageLimit:320,portCompressionEnabled:false,portCompressionMargin:0};
   let maximumOutputEnabled=false;
   const maxModeTitle='Apply the enabled Xmax/Pmax constraints to SPL, excursion, velocity and watts at every frequency. Eg itself stays unchanged.';
   let maxModeCheck=null;
   function setMaximumOutputOptions(options={}){
     maximumOutputEnabled=!!options.enabled;
-    for(const key of ['xmaxEnabled','pmaxEnabled','voltageEnabled']){
+    for(const key of ['xmaxEnabled','pmaxEnabled','voltageEnabled','portCompressionEnabled']){
       if(options[key]===undefined)delete maxLimits[key];else maxLimits[key]=!!options[key];
     }
     if(Number.isFinite(options.voltageLimit)&&options.voltageLimit>0)maxLimits.voltageLimit=options.voltageLimit;
+    if(Number.isFinite(options.portCompressionMargin)&&options.portCompressionMargin>=0)maxLimits.portCompressionMargin=options.portCompressionMargin;
     if(maxModeCheck)maxModeCheck.checked=maximumOutputEnabled;
   }
   function updateMaxMode(enabled){
@@ -458,7 +460,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         const available = active && isNum(n);
         const show = available && n>=axis.low && n<=axis.high;
         const binding=trace.bindingConstraint?.[idx];
-        valueNode.textContent = available ? fmt(n, trace.unit)+(binding?' · '+(binding==='both'?'Xmax/Pmax':binding==='xmax'?'Xmax':binding==='pmax'?'Pmax':binding==='voltage'?'Voltage':'Multiple limits'):'') : '';
+        valueNode.textContent = available ? fmt(n, trace.unit)+(binding?' · '+(binding==='both'?'Xmax/Pmax':binding==='xmax'?'Xmax':binding==='pmax'?'Pmax':binding==='voltage'?'Voltage':binding==='port'?'Port compression (est.)':'Multiple limits'):'') : '';
         marker.setAttribute('visibility', show ? 'visible' : 'hidden');
         if (show) {
           marker.setAttribute('cx', chart.xScale(points[idx]));
@@ -499,7 +501,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       if(maximumOutputEnabled&&result?.maximumOutput?.enabled){
         sources=sources.filter(t=>{
           const key=t.sourceTraceId??t.id;
-          return key===XMAX_LIMIT_ID?maxLimits.xmaxEnabled!==false:key===PMAX_LIMIT_ID?maxLimits.pmaxEnabled!==false:key===VOLTAGE_LIMIT_ID?maxLimits.voltageEnabled!==false:true;
+          return key===XMAX_LIMIT_ID?maxLimits.xmaxEnabled!==false:key===PMAX_LIMIT_ID?maxLimits.pmaxEnabled!==false:key===VOLTAGE_LIMIT_ID?maxLimits.voltageEnabled!==false:key===PORT_COMPRESSION_LIMIT_ID?!!maxLimits.portCompressionEnabled:true;
         });
       }else sources=selectMaximumSplCurves(sources,maxLimits);
     }

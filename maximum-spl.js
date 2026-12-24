@@ -3,6 +3,7 @@
  * electrical terminal watts per *physical driver*, not watts at Rg, VA, or
  * nominal-load power. This is a small-signal prediction, not a thermal
  * transient, amplifier, port, passive-radiator or mechanical failure model. */
+const {PORT_COMPRESSION_LIMIT_ID}=await import(new URL("./port-compression.js"+new URL(import.meta.url).search,import.meta.url));
 const finite=Number.isFinite;
 const positive=x=>finite(x)&&x>0;
 const validTrace=(t,n)=>Array.isArray(t?.values)&&t.values.length===n;
@@ -122,7 +123,7 @@ const stateAt=(trace,i)=>{
 export function selectMaximumSplCurves(traces=[],options={}){
   const groups=new Map();
   for(const trace of traces){
-    if(![XMAX_LIMIT_ID,PMAX_LIMIT_ID,VOLTAGE_LIMIT_ID,MAXIMUM_SPL_ID].includes(sourceId(trace)))continue;
+    if(![XMAX_LIMIT_ID,PMAX_LIMIT_ID,VOLTAGE_LIMIT_ID,PORT_COMPRESSION_LIMIT_ID,MAXIMUM_SPL_ID].includes(sourceId(trace)))continue;
     const k=recordKey(trace);
     if(!groups.has(k))groups.set(k,[]);
     groups.get(k).push(trace);
@@ -132,14 +133,16 @@ export function selectMaximumSplCurves(traces=[],options={}){
     const x=group.find(t=>sourceId(t)===XMAX_LIMIT_ID);
     const p=group.find(t=>sourceId(t)===PMAX_LIMIT_ID);
     const v=group.find(t=>sourceId(t)===VOLTAGE_LIMIT_ID);
+    const port=group.find(t=>sourceId(t)===PORT_COMPRESSION_LIMIT_ID);
     const previous=group.find(t=>sourceId(t)===MAXIMUM_SPL_ID);
-    const prototype=x??p??v??previous;
+    const prototype=x??p??v??port??previous;
     const enabled={
       xmax:options.xmaxEnabled??!!x,
       pmax:options.pmaxEnabled??!!p,
-      voltage:options.voltageEnabled??!!v
+      voltage:options.voltageEnabled??!!v,
+      port:!!port&&(options.portCompressionEnabled??true)
     };
-    const wanted=[...(enabled.xmax?[["xmax",x]]:[]),...(enabled.pmax?[["pmax",p]]:[]),...(enabled.voltage?[["voltage",v]]:[])];
+    const wanted=[...(enabled.xmax?[["xmax",x]]:[]),...(enabled.pmax?[["pmax",p]]:[]),...(enabled.voltage?[["voltage",v]]:[]),...(enabled.port?[["port",port]]:[])];
     if(!wanted.length||!prototype)continue;
     const n=prototype.values.length;
     const {values,limitStates,bindingConstraint}=Array.from({length:n},(_,i)=>{
@@ -167,7 +170,7 @@ export function selectMaximumSplCurves(traces=[],options={}){
     if(key===null){delete envelope.sourceTraceId;envelope.label="Maximum SPL";}
     else{
       envelope.sourceTraceId=MAXIMUM_SPL_ID;
-      const name=prototype.label.replace(/ · (?:Xmax limit|Pmax limit|Amplifier voltage limit|Maximum SPL)$/, "");
+      const name=prototype.label.replace(/ · (?:Xmax limit|Pmax limit|Amplifier voltage limit|Port compression estimate|Maximum SPL)$/, "");
       envelope.label=name+" · Maximum SPL";
       // Preserve direction-specific dashed styles on raw limits.
       envelope.comparisonTraceIndex=previous?.comparisonTraceIndex??2;
@@ -178,6 +181,7 @@ export function selectMaximumSplCurves(traces=[],options={}){
     if(enabled.xmax&&x)out.push(x);
     if(enabled.pmax&&p)out.push(p);
     if(enabled.voltage&&v)out.push(v);
+    if(enabled.port&&port)out.push(port);
     out.push(envelope);
   }
   return out;

@@ -1444,7 +1444,8 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             ["enabled","Apply maximum output to all graphs","Frequency-by-frequency linear prediction at the active Xmax/Pmax ceiling. Does not change Eg."],
             ["xmaxEnabled","Limit by Xmax","One-way excursion rating per physical driver."],
             ["pmaxEnabled","Limit by Pmax","Use the driver’s PRMS (continuous RMS power rating) as the maximum real electrical input watts per physical driver."],
-            ["voltageEnabled","Limit amplifier voltage","Maximum open-circuit RMS voltage per amplifier channel after signal filters."]
+            ["voltageEnabled","Limit amplifier voltage","Maximum open-circuit RMS voltage per amplifier channel after signal filters."],
+            ["portCompressionEnabled","Limit by port compression (highly experimental)","Approximate 1 dB onset using the revised STV Strouhal correlation. Editable vented and bandpass boxes only; not a nonlinear compression simulation."]
           ]){
             const row=el("label","editor-maximum-option"),check=el("input");check.type="checkbox";row.title=title;
             row.append(check,el("span",null,label));limits.append(row);limitControls[key]=check;
@@ -1456,6 +1457,14 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           voltageInput.title="Maximum RMS amplifier voltage, per channel. Default 320 V RMS.";
           voltageEntry.append(voltageInput,el("span","hr-input-unit","V RMS"));voltageRow.append(voltageLabel,voltageEntry);limits.append(voltageRow);
           voltageInput.addEventListener("change",()=>{const v=voltageInput.valueAsNumber;if(Number.isFinite(v)&&v>0)onMaximumOutputChange({...getMaximumOutputOptions(),voltageLimit:v});else updateMaximumOutputControls();});
+          const marginRow=el("label","editor-maximum-option"),marginLabel=el("span",null,"Strouhal safety margin"),marginInput=el("input","editor-number"),marginEntry=el("span","hr-unit-entry");
+          marginInput.type="number";marginInput.step="any";marginInput.min="0";marginInput.dataset.desktopWheelStep="5";
+          marginInput.setAttribute("aria-label","Strouhal safety margin (%)");
+          marginInput.title="Additional margin on the empirical minimum Strouhal number, reducing available peak velocity. Zero uses the nominal experimental threshold.";
+          marginEntry.append(marginInput,el("span","hr-input-unit","%"));marginRow.append(marginLabel,marginEntry);limits.append(marginRow);
+          marginInput.addEventListener("change",()=>{const v=marginInput.valueAsNumber;if(Number.isFinite(v)&&v>=0)onMaximumOutputChange({...getMaximumOutputOptions(),portCompressionMargin:v});else updateMaximumOutputControls();});
+          const portHint=el("p","editor-muted","Experimental ~1 dB onset estimate, not actual loss. Assumes equivalent round ports; short, flared, slot and bent ports may differ substantially.");
+          const source=el("a",null,"STV / port optimizer");source.href="https://freespeakertools.com/port-optimizer/";source.target="_blank";source.rel="noopener noreferrer";portHint.append(" ",source);limits.append(portHint);
           const hint=el("p","editor-muted","Uses the enabled limits at each frequency. Not a fixed amplifier voltage or a nonlinear thermal model.");
           limits.append(hint);section.append(limits);
           updateMaximumOutputControls=()=>{
@@ -1463,6 +1472,9 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             limitControls.enabled.checked=!!options.enabled;
             limitControls.voltageEnabled.checked=options.voltageEnabled!==false;
             voltageInput.value=String(options.voltageLimit??320);voltageInput.disabled=!limitControls.voltageEnabled.checked;
+            limitControls.portCompressionEnabled.checked=!!options.portCompressionEnabled;
+            marginInput.value=String(options.portCompressionMargin??0);marginInput.disabled=!limitControls.portCompressionEnabled.checked;
+            portHint.hidden=!limitControls.portCompressionEnabled.checked;
             for(const [key,rating] of [["xmaxEnabled","Xmax"],["pmaxEnabled","Pmax"]]){
               const value=state.hornrespDriver?.extra?.[rating];
               const available=Number.isFinite(value)&&value>0;

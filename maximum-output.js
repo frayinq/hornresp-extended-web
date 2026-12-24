@@ -3,6 +3,7 @@
  * The ceiling is not a fixed amplifier voltage or a nonlinear prediction. */
 const {selectMaximumSplCurves,MAXIMUM_SPL_ID,VOLTAGE_LIMIT_ID}=await import(new URL("./maximum-spl.js"+new URL(import.meta.url).search,import.meta.url));
 const {channelPowerGain}=await import(new URL("./power-comparison.js"+new URL(import.meta.url).search,import.meta.url));
+const {portCompressionLimit,PORT_COMPRESSION_LIMIT_ID}=await import(new URL("./port-compression.js"+new URL(import.meta.url).search,import.meta.url));
 const finite=Number.isFinite;
 export const DEFAULT_VOLTAGE_LIMIT=320;
 const amplitudePanels=new Set(["power","excursion","velocity","driver-power","apparent-driver-power"]);
@@ -26,12 +27,14 @@ export function amplifierVoltageLimit(result,record,limit=DEFAULT_VOLTAGE_LIMIT)
   return {id:VOLTAGE_LIMIT_ID,label:"Amplifier voltage limit",unit:"dB",values,limitStates,limitConfigured:true,defaultVisible:true};
 }
 export function maximumOutputView(result,options={},record){
-  if(!result?.charts||(!options.enabled&&options.voltageEnabled===undefined))return result;
-  const f=result.freq??[], raw=(result.charts["maximum-spl"]??[]).filter(t=>t.id!==VOLTAGE_LIMIT_ID);
+  if(!result?.charts||(!options.enabled&&options.voltageEnabled===undefined&&!options.portCompressionEnabled))return result;
+  const f=result.freq??[], raw=(result.charts["maximum-spl"]??[]).filter(t=>t.id!==VOLTAGE_LIMIT_ID&&t.id!==PORT_COMPRESSION_LIMIT_ID);
   if(options.voltageEnabled){
     const v=amplifierVoltageLimit(result,record,options.voltageLimit??DEFAULT_VOLTAGE_LIMIT);
     if(v)raw.push(v);
   }
+  const port=options.portCompressionEnabled?portCompressionLimit(result,record,options.portCompressionMargin??0):null;
+  if(port?.trace)raw.push(port.trace);
   const limitCurves=selectMaximumSplCurves(raw,options);
   const ceiling=limitCurves.find(t=>t.id===MAXIMUM_SPL_ID);
   const maxPanel=[...raw.filter(t=>t.id!==MAXIMUM_SPL_ID),...(ceiling?[ceiling]:[])];
@@ -59,7 +62,7 @@ export function maximumOutputView(result,options={},record){
   // the envelope is updated using the selected native-frequency limits.
   charts["maximum-spl"]=maxPanel;
   const valid=delta.filter(finite).length;
-  const warnings=[...(result.warnings??[])];
+  const warnings=[...(result.warnings??[]),...(port?.warnings??[])];
   if(!valid)warnings.push("Maximum output mode: no valid enabled limit. Enter driver ratings or enable a supported constraint.");
   else if(valid<f.length)warnings.push("Maximum output mode: some frequency samples have no finite limit; amplitude-dependent curves are omitted there.");
   return {...result,charts,warnings,maximumOutput:{enabled:true,valid,samples:f.length}};
