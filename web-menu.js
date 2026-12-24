@@ -13,7 +13,10 @@ export const MENU = [
     ]},
     {label:"Export",children:[
       {label:"Hornresp record…",action:"export-hr-record",when:"hasRecord"},
-      {label:"AkAbak script…",action:"export-akabak",when:"hasRecord"}
+      {label:"AkAbak script…",action:"export-akabak",when:"hasRecord"},
+      "separator",
+      {label:"All response data (.csv)",action:"export-response-csv",when:"hasRecord"},
+      {label:"All response files (.zip)",action:"export-response-zip",when:"hasRecord"}
     ]}
   ]],
   ["Edit",[

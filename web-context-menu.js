@@ -11,7 +11,7 @@ function csvValue(value) {
   return '"'+(/^\s*[=+@-]/.test(label)?"'":"")+label.replaceAll('"','""')+'"';
 }
 
-function graphCsv(graph) {
+export function graphCsv(graph) {
   const {frequencies,traces,visibleRange:[start,end],unit}=graph;
   const rows=[['Frequency (Hz)', ...traces.map(t=>csvValue(t.label+(unit?' ('+unit+')':'')))].join(',')];
   for(let i=start;i<=end;i++) {
@@ -30,7 +30,7 @@ function graphCsv(graph) {
 export function createWebContextMenu({
   doc=document, run=()=>{}, setStatus=()=>{}, workspaceState=()=>({}),
   describeGraph=()=>null, editGraphAxes=()=>{}, resetGraphAxis=()=>{}, hideGraph=()=>{},
-  canSendToRew=()=>false, sendToRew=()=>{}
+  canSendToRew=()=>false, sendToRew=()=>{}, canExportCurve=()=>false, exportCurve=()=>{}, downloadGraphCsv=()=>{}
 }={}) {
   const win=doc.defaultView;
   const menu=doc.createElement('div');
@@ -163,6 +163,16 @@ export function createWebContextMenu({
       const live=describeGraph(panel);
       if(!live||!canSendToRew(panel,live))throw new Error('Run a simulation to open this graph in REW.');
       return sendToRew(panel,live);
+    }));
+    if(graph&&canExportCurve(graph))rows.push(make(graph.id==='impedance'?'Export impedance (.zma)':'Export frequency response (.frd)',()=>{
+      const live=describeGraph(panel);
+      if(!live||!canExportCurve(live))throw new Error('Calculate compatible curves before exporting.');
+      return exportCurve(live);
+    }));
+    if(graph?.traces?.length&&graph.visibleRange[0]>=0)rows.push(make('Export '+name.toLowerCase()+' (.csv)',()=>{
+      const live=describeGraph(panel), csv=live&&graphCsv(live);
+      if(!csv)throw new Error('No visible graph data is available to export.');
+      return downloadGraphCsv(live,csv);
     }));
     rows.push(line,make('Hide this graph',()=>hideGraph(panel)));
     return [name,rows];

@@ -9,6 +9,7 @@ const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDes
 const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
 const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('workshop-starter.js'));
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
+const {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles}=await import(moduleUrl('response-export.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
@@ -787,9 +788,9 @@ function encodeExport(text,encoding) {
   });
 }
 function download(result) {
-  if(typeof result?.text!=='string')throw new Error('The export returned no file.');
+  if(typeof result?.text!=='string'&&!(result?.bytes instanceof Uint8Array))throw new Error('The export returned no file.');
   const name=String(result.suggestedName||'enclosure.txt').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-');
-  const blob=new Blob([encodeExport(result.text,result.encoding)],{type:'application/octet-stream'});
+  const blob=new Blob([result.bytes??encodeExport(result.text,result.encoding)],{type:'application/octet-stream'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download=name;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -828,7 +829,20 @@ function openXmaxDrive() {
     clear:()=>{if(valid())editor.setDriveLimit(undefined);}
   });
 }
+function responseExportName(){
+  const selected=inlineGraphs()?selectionFor(inlineCompare.selectedIds):[];
+  return selected.length>1||activeTab()?.kind==='comparison'?'Record comparison':visibleTabName(selected.length===1?tabs.find(t=>t.id===selected[0]):activeTab());
+}
+function requireResponseReady(){
+  if($('calculation-indicator').dataset.active==='true')throw new Error('Wait for the calculation to finish before exporting.');
+}
 async function browserRun(action,payload={}) {
+  if(action==='export-response-csv'||action==='export-response-zip'){
+    requireResponseReady();
+    const graph=plots?.contextFor('power'),name=responseExportName();
+    const file=action==='export-response-csv'?allResponseCsv(graph,{name}):allResponseFiles(graph,{name});
+    status('Downloaded '+download(file)+'.');return;
+  }
   if(action==="xmax-drive"){openXmaxDrive();return;}
   if(action==='signal'){
     ensureCurrent();
@@ -994,6 +1008,12 @@ createWebContextMenu({
   workspaceState:()=>({ready:!!recordTabUI,hasRecord:!!current,...fileActions?.availability?.()}),
   describeGraph:panel=>plots?.contextFor(panel.dataset.panel),
   canSendToRew:(_panel,graph)=>rewCurves(graph).length>0,
+  canExportCurve:graph=>{try{return curveFiles(graph).length>0;}catch{return false;}},
+  exportCurve:graph=>{
+    requireResponseReady();const name=responseExportName(),files=curveFiles(graph,{name});
+    if(!files.length)throw new Error('No compatible response curves available.');
+    status('Downloaded '+download(files.length===1?files[0]:zipResponseFiles(files,name+' - '+graph.id))+'.');
+  },
   sendToRew:async(_panel,graph)=>{
     if(sendingRew)throw new Error('A REW import is already in progress.');
     const only=inlineGraphs() ? selectionFor(inlineCompare.selectedIds) : [];
@@ -1002,6 +1022,10 @@ createWebContextMenu({
     status('Sending the calculated response to REW…',false,{persistent:true});
     try {await sendRewGraph(graph,{recordName:tab?visibleTabName(tab):'Hornresp simulation',status});}
     finally {sendingRew=false;}
+  },
+  downloadGraphCsv:(graph,csv)=>{
+    requireResponseReady();
+    status('Downloaded '+download({suggestedName:responseExportName()+' - '+graph.label+'.csv',text:csv})+'.');
   },
   editGraphAxes:(_panel,graph,returnFocus)=>{if(graph?.canEditAxes)showGraphAxes({
     getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel:graph.id,unit:graph.unit,returnFocus

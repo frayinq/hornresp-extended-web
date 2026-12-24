@@ -76,7 +76,7 @@ export function buildComparisonResult(items) {
         (charts[panel]??=[]).push({
           id:JSON.stringify([id,panel,sourceId,occurrence]),
           label:name+' · '+label,
-          unit,values,...(panel==='phase'?{phaseSpeed:trace.phaseSpeed}:{}),defaultVisible:trace===showWatts||trace.defaultVisible!==false,
+          unit,values,...(Array.isArray(trace.phaseValues)?{phaseValues:interpolate(grid,trace.phaseValues,freq,true)}:{}),...(panel==='phase'?{phaseSpeed:trace.phaseSpeed}:{}),defaultVisible:trace===showWatts||trace.defaultVisible!==false,
           comparisonIndex:index,comparisonTraceIndex:secondary,
           comparisonRecordId:id,sourceTraceId:sourceId
         });
