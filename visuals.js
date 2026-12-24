@@ -115,6 +115,35 @@ export function frequencyTickLayout(lo,hi,width){
   }
   return ticks;
 }
+/** Zoom about the pointer, preserving its relative position on the axis.
+ * A log range operates in logarithmic coordinates; linear axes remain linear.
+ * Shift rather than squash when hitting a permitted boundary. */
+export function zoomAxisRange(lo,hi,anchor,factor,{logarithmic=false,min=-Infinity,max=Infinity}={}){
+  if(![lo,hi,anchor,factor].every(Number.isFinite)||hi<=lo||factor<=0||(logarithmic&&(lo<=0||anchor<=0)))return null;
+  const encode=x=>logarithmic?Math.log(x):x,decode=x=>logarithmic?Math.exp(x):x;
+  const low=encode(lo),high=encode(hi);
+  const boundLow=logarithmic&&!(min>0)?-Infinity:encode(min);
+  const boundHigh=logarithmic&&!(max>0)?Infinity:encode(max);
+  const pivot=Math.max(low,Math.min(high,encode(anchor)));
+  let span=(high-low)*factor;
+  const floor=logarithmic?.005:Math.max(Math.abs(pivot)*1e-10,1e-9);
+  span=Math.max(floor,Math.min(span,boundHigh-boundLow));
+  if(!Number.isFinite(span)||span<=0)return null;
+  const fraction=(pivot-low)/(high-low);
+  let a=pivot-span*fraction,b=a+span;
+  if(a<boundLow){a=boundLow;b=a+span;}
+  if(b>boundHigh){b=boundHigh;a=b-span;}
+  const result={min:Math.max(min,decode(a)),max:Math.min(max,decode(b))};
+  return Number.isFinite(result.min)&&Number.isFinite(result.max)&&result.min<result.max?result:null;
+}
+export function axisZoomHit(point,bounds){
+  if(!bounds||!Number.isFinite(point?.x)||!Number.isFinite(point?.y))return null;
+  const {l,t,innerW,innerH,w,h}=bounds;
+  if(point.y>=t+innerH&&point.y<=h&&point.x>=l&&point.x<=l+innerW)return 'x';
+  if(point.x>=0&&point.x<l&&point.y>=t&&point.y<=t+innerH)return 'y';
+  return null;
+}
+
 function niceStep(span, n) {
   const target=span/n;
   const base=10**Math.floor(Math.log10(target));
@@ -201,7 +230,7 @@ function chartTraceLabel(panel, label) {
   return label.replace(/\s*\(\s*downstream of (?:the )?tap\s*\)/gi,'')
     .replace(/\s*(?:[·–—,:-]\s*)?downstream of (?:the )?tap\b/gi,'').trim() || label;
 }
-export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,modelTile}={}) {
+export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,onAxesChange,modelTile}={}) {
   const toolbar = html('div', 'hr-plot-toolbar');
   toolbar.append(html('span', 'hr-plot-toolbar-label', 'Graphs'));
   toolbar.setAttribute('role', 'group');
@@ -520,7 +549,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const y = n => t + innerH * (axis.high-n)/(axis.high-axis.low);
       const logLo=Math.log(lo), logSpan=Math.log(hi)-logLo;
       chart.xScale = n => l + innerW * (Math.log(n)-logLo) / logSpan;
-      chart.axisBounds = {l, innerW};
+      chart.axisBounds = {l,innerW,t,innerH,w,h,low:axis.low,high:axis.high};
       draw.setAttribute('viewBox',`0 0 ${w} ${h}`);
       draw.setAttribute('data-x-min',lo);
       draw.setAttribute('data-x-max',hi);
@@ -605,6 +634,13 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         chart.marks.push({marker:svg('circle',{r:3.3,fill:color,class:'hr-chart-dot',visibility:'hidden',...traceColor}),
           trace,valueNode,y,axis});
       }
+      if(onAxesChange){
+        const xZone=svg('rect',{x:l,y:t+innerH,width:innerW,height:b,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-x','data-axis-zoom':'x'});
+        xZone.append(svg('title',{},'Scroll on frequency labels to zoom all graphs. Double-click to reset to 10 Hz–2 kHz.'));
+        const yZone=svg('rect',{x:0,y:t,width:l,height:innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'y'});
+        yZone.append(svg('title',{},'Scroll on Y-axis labels to zoom only this graph. Double-click to restore Auto.'));
+        draw.append(xZone,yZone);
+      }
       chart.line=svg('line',{y1:t,y2:t+innerH,class:'hr-chart-cursor',visibility:'hidden'});
       clipped.append(chart.line,...chart.marks.map(item=>item.marker));
     };
@@ -617,6 +653,41 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       setCursor(nearestLog(points,start,end,Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*fraction)));
     });
     draw.addEventListener('pointerdown', () => draw.focus());
+    const axisPoint=event=>{
+      const matrix=draw.getScreenCTM();
+      return matrix?new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()):null;
+    };
+    const changeAxis=(event,reset=false)=>{
+      if(!onAxesChange||event.ctrlKey||event.metaKey||!chart.axisBounds)return;
+      const point=axisPoint(event),hit=axisZoomHit(point,chart.axisBounds);
+      if(!hit)return; // Wheel over the actual plot body keeps normal page scrolling.
+      event.preventDefault();
+      const {l,t,innerW,innerH,low,high}=chart.axisBounds;
+      const next=structuredClone(axisConfig);
+      if(reset){
+        if(hit==='x')next.frequency={min:10,max:2000};
+        else if(next.vertical[id])delete next.vertical[id][unit];
+      }else{
+        const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?chart.size.h:1);
+        if(!delta)return;
+        const factor=Math.exp(Math.max(-1.3,Math.min(1.3,delta*.002)));
+        if(hit==='x'){
+          const anchor=Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*(point.x-l)/innerW);
+          const range=zoomAxisRange(lo,hi,anchor,factor,{logarithmic:true,min:1,max:40000});
+          if(!range)return;
+          next.frequency=range;
+        }else{
+          const anchor=high-(high-low)*(point.y-t)/innerH;
+          const signed=['dB','°','deg'].includes(unit);
+          const range=zoomAxisRange(low,high,anchor,factor,{min:signed?-Infinity:0});
+          if(!range)return;
+          (next.vertical[id]||={})[unit]=range;
+        }
+      }
+      onAxesChange(next);
+    };
+    draw.addEventListener('wheel',changeAxis,{passive:false});
+    draw.addEventListener('dblclick',event=>changeAxis(event,true));
     draw.addEventListener('keydown', event => {
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       event.preventDefault();

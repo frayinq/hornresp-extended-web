@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {RECORD_LIBRARY_KEY,createLocalRecordCopy,updateLinkedLocalRecord,recordLibraryLink,normalizeLibraryLink,normalizeAutosavePreference,autosaveTargets} from "../record-library.js";
+import {RECORD_LIBRARY_KEY,createLocalRecordCopy,updateLinkedLocalRecord,recordLibraryLink,normalizeLibraryLink,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,autosaveTargets,runAutosaveCycle,autosaveStatusMessage} from "../record-library.js";
 
 const memory=initial=>{
  const data=new Map(initial?[ [RECORD_LIBRARY_KEY, JSON.stringify(initial)] ]:[]);
@@ -54,9 +54,9 @@ test("Legacy library entries link by existing identity and get a durable ID only
  assert.equal(next.id,"fixture-1");assert.equal(next.lastUsed,95);assert.equal(records(storage).length,1);
 });
 test("Autosave preference defaults off and interval must be a supported option",()=>{
- assert.deepEqual(normalizeAutosavePreference(null),{enabled:false,seconds:30});
- assert.deepEqual(normalizeAutosavePreference({enabled:true,seconds:5}),{enabled:true,seconds:5});
- assert.deepEqual(normalizeAutosavePreference({enabled:true,seconds:0}),{enabled:true,seconds:30});
+ assert.deepEqual(normalizeAutosavePreference(null),{enabled:false,seconds:60});
+ assert.deepEqual(normalizeAutosavePreference({enabled:true,seconds:5}),{enabled:true,seconds:60});
+ assert.deepEqual(normalizeAutosavePreference({enabled:true,seconds:0}),{enabled:true,seconds:60});
  assert.equal(normalizeLibraryLink({name:"x",topology:"bp6s",updated:0}).updated,0);
 });
 test("Autosave only selects uniquely linked dirty open records, not new, clean, or comparison tabs",()=>{
@@ -75,4 +75,38 @@ test("Invalid stored library contents are not overwritten",()=>{
  const storage=memory();storage.setItem(RECORD_LIBRARY_KEY,"broken JSON");
  assert.throws(()=>createLocalRecordCopy(storage,{state:model(),name:"A"},opts),/could not be read/);
  assert.equal(storage.getItem(RECORD_LIBRARY_KEY),"broken JSON");
+});
+
+
+test("one Autosave dropdown restores older on/off preferences and picks fixed intervals",()=>{
+ const previous={enabled:true,seconds:120};
+ assert.equal(autosaveDropdownValue(previous),"120");
+ for(const seconds of [5,15,30]){assert.equal(autosaveDropdownValue({enabled:true,seconds}),"60");assert.equal(autosaveDropdownValue({enabled:false,seconds}),"off");}
+ assert.equal(autosaveDropdownValue({enabled:false,seconds:15}),"off");
+ assert.equal(autosaveDropdownValue(null),"off");
+ assert.deepEqual(autosavePreferenceFromDropdown("off",previous),{enabled:false,seconds:120});
+ for(const seconds of [60,120,300,600])assert.deepEqual(autosavePreferenceFromDropdown(String(seconds),null),{enabled:true,seconds});
+ assert.deepEqual(autosavePreferenceFromDropdown("invalid",previous),previous);
+ assert.deepEqual(autosavePreferenceFromDropdown("5",previous),previous);
+ assert.equal(autosaveDropdownValue(JSON.parse(JSON.stringify(autosavePreferenceFromDropdown("60",null)))),"60");
+});
+
+test("Autosave only reports an actual successful write or a first failure, never a no-op or repeated conflict",()=>{
+ const link={name:"A",topology:"bp6s",updated:100,id:"linked"};
+ const tab={name:"A",dirty:true,record:model(),libraryLink:link};
+ const pref={enabled:true,seconds:60}, clock={toLocaleTimeString:()=>"7:53 PM"};
+ let attempts=0;
+ const success=runAutosaveCycle([tab],pref,t=>{attempts++;t.dirty=false;return {name:"A"};});
+ assert.deepEqual(autosaveStatusMessage(success,clock),{text:"Autosaved at 7:53 PM",error:false});
+ assert.equal(autosaveStatusMessage(runAutosaveCycle([tab],pref,()=>{attempts++;}),clock),null);
+ assert.equal(attempts,1);
+ tab.dirty=true;
+ const fail=()=>{attempts++;throw new Error("changed elsewhere");};
+ const result=runAutosaveCycle([tab],pref,fail);
+ assert.deepEqual(autosaveStatusMessage(result,clock),{text:"Autosave skipped A: changed elsewhere",error:true});
+ assert.equal(tab.autosaveBlocked,true);
+ assert.equal(autosaveStatusMessage(runAutosaveCycle([tab],pref,fail),clock),null);
+ assert.equal(autosaveStatusMessage(runAutosaveCycle([tab],{enabled:true,seconds:600},fail),clock),null);
+ assert.equal(attempts,2);
+ assert.equal(tab.dirty,true);
 });

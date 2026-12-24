@@ -385,6 +385,49 @@ export function getTopologyDiagram(template,state) {
   return data;
 }
 
+/** Classic model keeps the same verified acoustic topology, with explicit
+ * station marks for every selected tapped-horn mount. No cabinet geometry
+ * or fold is inferred from connectivity. */
+const classicVariants=new WeakMap();
+export function getClassicTopologyDiagram(template,state){
+  const base=getTopologyDiagram(template,state);
+  if(!base||base.group!=='tapped')return base;
+  const n=state?.sections?.main?.length;
+  const pairs=(state?.drivers?.rows?.length?state.drivers.rows.map(r=>r.taps):[state?.taps]).filter(p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isInteger(x)&&x>=2&&x<=n));
+  if(pairs.length<=1)return base;
+  const key=JSON.stringify([pairs,!!state?.drivers?.sharedChambers]);
+  let variants=classicVariants.get(base);
+  if(!variants){variants=new Map();classicVariants.set(base,variants);}
+  if(variants.has(key))return variants.get(key);
+  const remember=value=>{variants.set(key,value);return value;};
+  const tapMounts=new Map();
+  pairs.forEach((pair,i)=>pair.forEach((station,side)=>{
+    const a=tapMounts.get(station)||[];a.push('M'+(i+1)+(side===0?'F':'R'));tapMounts.set(station,a);
+  }));
+  const same=pairs.every(p=>p[0]===pairs[0][0]&&p[1]===pairs[0][1]);
+  if(same&&state?.drivers?.sharedChambers){
+    return remember({...base,previewKey:(base.previewKey||base.label)+':shared-mounts:'+pairs.length,
+      nodes:base.nodes.map(node=>({...node,...(node.id==='drive'?{label:pairs.length+' mounts'}:tapMounts.has(Number(node.id.slice(1)))?{classicTaps:tapMounts.get(Number(node.id.slice(1)))}:{})})),
+      note:'Acoustic connection diagram; not to scale. These mounts share chambers and selected tap stations.'});
+  }
+  const stations=[...new Set([1,n+1,...tapMounts.keys(),...(n<=4?Array.from({length:n+1},(_,i)=>i+1):[])])].sort((a,b)=>a-b);
+  const x=Object.fromEntries(stations.map(i=>[i,9+82*(i-1)/n]));
+  const nodes=stations.map(i=>i===1?close('s1',x[i],25,'S1 · closed'):i===n+1?mouth('s'+i,x[i],25,'S'+i+' · mouth'):tapMounts.has(i)
+    ?{...joint('s'+i,x[i],25,'S'+i+' · '+tapMounts.get(i).join('/')),classicTaps:tapMounts.get(i)}
+    :station('s'+i,x[i],25,'S'+i));
+  const edges=stations.slice(1).map((i,j)=>duct('s'+stations[j],'s'+i,i===stations[j]+1?'L'+stations[j]+(stations[j]<9?'':'–')+i:(i-stations[j])+' segments',[],{startWidth:6+2*j,endWidth:8+2*j,labelOffset:14}));
+  pairs.forEach((pair,i)=>{
+    const [a,b]=pair,mid=(x[a]+x[b])/2;
+    const dx=(i%3-1)*4,y=61+(i%3)*13,id='drive'+(i+1);
+    nodes.push(driver(id,mid+dx,y,'M'+(i+1)));
+    for(const station of pair)edges.push(driverLink(id,'s'+station,[[x[station],y]]));
+  });
+  const chambers=chamberPreviewState(template,state);
+  return remember({...base,previewKey:(base.previewKey||base.label)+':classic:'+pairs.map(p=>p.join('-')).join(','),
+    nodes,edges,description:pairs.map((p,i)=>'Mount '+(i+1)+': S'+p[0]+' / S'+p[1]).join(' · '),
+    note:'Acoustic tap-station routing only, not to scale.'+(chambers.front||chambers.rear?' Mount-specific chambers are omitted in this compact connection view; the experimental model shows their dimensions.':'')});
+}
+
 
 // These are reduced chamber networks. A chamber may be distributed, and its
 // driver position, sealed sub-volumes, losses and optional passive swaps are

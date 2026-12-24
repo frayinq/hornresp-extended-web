@@ -167,18 +167,20 @@ function drawLabels(placed, leaders, layer) {
   }
 }
 
-function drawNode(parent,node,adjacent,queue) {
+function drawNode(parent,node,adjacent,queue,classic=false) {
   const {x,y,kind}=node;
   const block=node.kind==='chamber';
   const angle=validNumber(directions[node.direction])?directions[node.direction]:adjacent
     ? Math.atan2((y-adjacent.y)*(kind==='driver'?-1:1),(x-adjacent.x)*(kind==='driver'?-1:1))*180/Math.PI
     : 0;
-  const group=svg('g',{class:'hr-topo-node hr-topo-node-'+kind,'data-node':node.id});
+  const group=svg('g',{class:'hr-topo-node hr-topo-node-'+kind,'data-node':node.id,
+    ...(classic&&node.tapStation?{'data-classic-tap-station':String(node.tapStation)}:{})});
   group.append(svg('title',{},readable(node)));
   const shape=svg('g',{transform:`translate(${x} ${y}) rotate(${block?0:angle})`});
   switch(kind){
     case 'driver':
-      shape.append(svg('path',{d:'M-12 -7 H-5 L8 -13 V13 L-5 7 H-12 Z',class:'hr-topo-driver-cone'}),
+      if(classic)shape.append(svg('circle',{r:9,class:'hr-topo-classic-driver','data-classic-driver':'true'}),svg('circle',{r:2.2,class:'hr-topo-classic-driver-centre'}));
+      else shape.append(svg('path',{d:'M-12 -7 H-5 L8 -13 V13 L-5 7 H-12 Z',class:'hr-topo-driver-cone'}),
         svg('path',{d:'M8 -15 V15 M-5 -7 V7',class:'hr-topo-node-mark'}));
       break;
     case 'passive':
@@ -200,7 +202,7 @@ function drawNode(parent,node,adjacent,queue) {
       shape.append(svg('path',{d:'M0 -11 V11 M0 -9 L7 -14 M0 -3 L8 -8 M0 3 L8 -2 M0 9 L7 4',class:'hr-topo-cap'}));
       break;
     case 'junction':
-      shape.append(svg('circle',{r:3.3,class:'hr-topo-junction'}));
+      shape.append(svg('circle',{r:classic&&node.tapStation?5:3.3,class:classic&&node.tapStation?'hr-topo-classic-tap-dot':'hr-topo-junction'}));
       break;
     case 'station':
       shape.append(svg('circle',{r:2.6,class:'hr-topo-station'}));
@@ -230,8 +232,8 @@ function drawNode(parent,node,adjacent,queue) {
  * x/y and via points are normalized 0–100; node box dimensions and duct widths
  * are diagram units. Coordinates convey connection and order, not cabinet size.
  */
-export function renderTopologyDiagram(topology) {
-  const fig=html('figure','hr-topology-diagram');
+export function renderTopologyDiagram(topology,{classic=false}={}) {
+  const fig=html('figure','hr-topology-diagram'+(classic?' hr-topology-classic':''));
   if(!topology || !Array.isArray(topology.nodes) || !topology.nodes.length){
     fig.append(html('figcaption','hr-topology-caption','No verified connection diagram for this layout.'));
     return fig;
@@ -258,12 +260,13 @@ export function renderTopologyDiagram(topology) {
     const label=typeof node.label==='string'?node.label:'';
     nodeById.set(node.id,{id:node.id,kind,label,...project(node.x,node.y),
       direction:node.direction,align:node.align,
+      tapStation:classic&&topology.group==='tapped'&&/^s\d+$/.test(node.id)&&(node.classicTaps?.length||/tap \d/.test(label))?Number(node.id.slice(1)):null,
       boxW:bounded(node.width,38,width*.38,Math.max(54,Math.min(104,label.length*7+17))),
       boxH:bounded(node.height,18,52,29)
     });
   }
   const root=svg('svg',{viewBox:`0 0 ${width} ${digits(height)}`,class:'hr-topology-svg',role:'img',
-    'aria-labelledby':id+'-title','aria-describedby':id+'-desc',preserveAspectRatio:'xMidYMid meet'});
+    'aria-labelledby':id+'-title','aria-describedby':id+'-desc',preserveAspectRatio:'xMidYMid meet',...(classic?{'data-model-style':'classic'}:{})});
   root.append(svg('title',{id:id+'-title'},title+' connection diagram'),svg('desc',{id:id+'-desc'},desc));
   const adjacent=new Map(), preferred=new Map();
   const connectionLabels=[], queue=[], paths=[];
@@ -328,15 +331,16 @@ export function renderTopologyDiagram(topology) {
   }
   root.append(base);
   const nodes=svg('g',{class:'hr-topo-nodes'});
-  for(const node of nodeById.values()) drawNode(nodes,node,preferred.get(node.id)||adjacent.get(node.id),queue);
+  for(const node of nodeById.values()) drawNode(nodes,node,preferred.get(node.id)||adjacent.get(node.id),queue,classic);
   const placed=placeLabels(queue,obstacles,paths,width,height);
   drawLabels(placed.placed,leaders,textLayer);
   root.setAttribute('viewBox',`0 0 ${width} ${digits(placed.height)}`);
   root.append(nodes,leaders,textLayer);
   stage.append(root);
   fig.append(stage);
-  const caption=html('figcaption','hr-topology-caption');
+  const caption=html('figcaption','hr-topology-caption'+(classic?' hr-schematic-readouts':''));
   caption.append(html('p','hr-topology-description',desc));
+  if(classic&&!topology.note)caption.append(html('p','hr-topology-note','Classic acoustic schematic · connections only, not cabinet dimensions.'));
   if(topology.note) caption.append(html('p','hr-topology-note',String(topology.note)));
   if(connectionLabels.length){
     const details=html('details','hr-topology-connections');

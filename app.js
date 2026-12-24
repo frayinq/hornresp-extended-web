@@ -11,7 +11,7 @@ const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('wor
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
-const {AUTOSAVE_KEY,normalizeAutosavePreference,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,autosaveTargets}=await import(moduleUrl('record-library.js'));
+const {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage}=await import(moduleUrl('record-library.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
   import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
 ]);
@@ -22,7 +22,7 @@ const graphVisibilityKey="hornresp.preview.visible-graphs.v1";
 const rememberGraphVisibilityKey="hornresp.preview.remember-graphs.v1";
 const modelViewKey = 'hornresp.preview.system-view.v1';
 const layoutPriorityKey = 'hornresp.preview.layout-priority.v1';
-let worker, editor, plots, renderSchematic, getTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
+let worker, editor, plots, renderSchematic, getTopologyDiagram, getClassicTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
 let requested, calculating = false, stateRevision = 0;
 let roomGain=null, fileActions, webMenu, loadingRecord=false, newPending=false, recordTabUI;
 let compareUI,buildComparisonResult,compareVersion=0,inlineCompareTimer;
@@ -44,10 +44,7 @@ const getLocal = (name) => { try { return localStorage.getItem(name); } catch { 
 let autosavePreference=normalizeAutosavePreference(),autosaveTimer=null,saveAsTabId=null;
 try{autosavePreference=normalizeAutosavePreference(JSON.parse(getLocal(AUTOSAVE_KEY)||"null"));}catch{}
 function refreshAutosaveControls({persist=true}={}){
-  const button=$("autosave-toggle"),select=$("autosave-interval");
-  button.setAttribute("aria-pressed",String(autosavePreference.enabled));
-  button.textContent="Autosave: "+(autosavePreference.enabled?"On":"Off");
-  select.value=String(autosavePreference.seconds);
+  $("autosave-interval").value=autosaveDropdownValue(autosavePreference);
   if(persist)saveLocal(AUTOSAVE_KEY,JSON.stringify(autosavePreference));
   clearInterval(autosaveTimer);autosaveTimer=null;
   if(autosavePreference.enabled)autosaveTimer=setInterval(runAutosave,autosavePreference.seconds*1000);
@@ -63,15 +60,11 @@ function finishLibrarySave(){
 }
 function runAutosave(){
   if(!fileActions||document.querySelector("dialog[open]"))return;
-  const saved=[],failures=[];
-  for(const tab of autosaveTargets(tabs,autosavePreference)){
-    if(tab.autosaveBlocked)continue;
-    try{saved.push(saveLinkedTab(tab).name);}
-    catch(error){tab.autosaveBlocked=true;failures.push(visibleTabName(tab)+": "+error.message);}
-  }
-  if(saved.length)finishLibrarySave();
-  if(failures.length)status("Autosave skipped "+failures.join(" "),true);
-  else if(saved.length)status("Autosaved "+(saved.length===1?saved[0]:saved.length+" records")+" to the local library.");
+  const result=runAutosaveCycle(tabs,autosavePreference,saveLinkedTab,visibleTabName);
+  if(result.saved.length)finishLibrarySave();
+  else if(result.failures.length)persistRecords();
+  const message=autosaveStatusMessage(result);
+  if(message)status(message.text,message.error);
 }
 function manualSave(){
   ensureCurrent();
@@ -95,15 +88,9 @@ function openSaveAs({destination="library",initialSave=false}={}){
   $("save-as-error").textContent="";
   dlg.showModal();name.focus();name.select();
 }
-$("autosave-toggle").addEventListener("click",()=>{
-  autosavePreference=normalizeAutosavePreference({...autosavePreference,enabled:!autosavePreference.enabled});
-  if(autosavePreference.enabled)for(const tab of tabs)delete tab.autosaveBlocked;
-  refreshAutosaveControls();
-  status(autosavePreference.enabled?"Autosave on for linked local-library records. Unsaved records are never added automatically.":"Autosave off. Use File → Save to update the local library.");
-});
 $("autosave-interval").addEventListener("change",()=>{
-  autosavePreference=normalizeAutosavePreference({...autosavePreference,seconds:Number($("autosave-interval").value)});
-  refreshAutosaveControls();status("Autosave checks every "+$("autosave-interval").selectedOptions[0].textContent+".");
+  autosavePreference=autosavePreferenceFromDropdown($("autosave-interval").value,autosavePreference);
+  refreshAutosaveControls();
 });
 window.addEventListener("storage",event=>{
   if(event.key!==AUTOSAVE_KEY)return;
@@ -171,7 +158,7 @@ function normalizeAxes(a) {
   }
   return out;
 }
-let modelView = getLocal(modelViewKey)==='topology'?'topology':'geometry';
+let modelView = getLocal(modelViewKey)==='geometry'?'geometry':'topology';
 let layoutPriority = getLocal(layoutPriorityKey)==='graphs'?'graphs':'controls';
 let modelDetailsOpen=false;
 function applyLayoutPriority(value){
@@ -285,7 +272,7 @@ function makeModelDetails(container,selector,title){
 function updateSchematic() {
   if(!current || current.stockReadOnly || !renderSchematic) return;
   const template=chooseTemplate(current);
-  const data=getTopologyDiagram(template,current);
+  const data=modelView==='topology'?getClassicTopologyDiagram(template,current):getTopologyDiagram(template,current);
   const showTopology=modelView==='topology'&&!!data;
   $('model-topology').disabled=!data;
   $('model-topology').setAttribute('aria-pressed',String(showTopology));
@@ -295,7 +282,7 @@ function updateSchematic() {
   reference.hidden=!showTopology;
   if(showTopology){
     if(data!==displayedTopology){
-      reference.replaceChildren(renderTopologyDiagram(data));
+      reference.replaceChildren(renderTopologyDiagram(data,{classic:true}));
       displayedTopology=data;
       makeModelDetails(reference,'.hr-topology-caption','Diagram details');
     }
@@ -321,9 +308,9 @@ function renderRecordTabs(){
 function persistRecords() {
   if(persistTimer) clearTimeout(persistTimer);
   try{
-    const records=tabs.map(({id,record,roomGain,name,comments,dirty,defaultName,scrollTop,kind,selectedIds,libraryLink})=>
+    const records=tabs.map(({id,record,roomGain,name,comments,dirty,defaultName,scrollTop,kind,selectedIds,libraryLink,autosaveBlocked})=>
       kind==='comparison'?{id,kind,name,defaultName,selectedIds}:
-        {id,record,roomGain,name,comments,dirty,defaultName,scrollTop,libraryLink});
+        {id,record,roomGain,name,comments,dirty,defaultName,scrollTop,libraryLink,autosaveBlocked});
     sessionStorage.setItem(sessionKey,JSON.stringify({records,activeId:activeTabId,tabComparison:{enabled:inlineCompare.enabled,initialized:inlineCompare.initialized,selectedIds:inlineCompare.selectedIds}}));
     return true;
   }catch{return false;}
@@ -1200,6 +1187,7 @@ async function initialize() {
       import(moduleUrl('topology-diagram-data.js')),import(moduleUrl('topology-diagram.js'))
     ]);
     getTopologyDiagram=topologies.getTopologyDiagram;
+    getClassicTopologyDiagram=topologies.getClassicTopologyDiagram;
     renderTopologyDiagram=topologyRenderer.renderTopologyDiagram;
     buildComparisonResult=compareCurves.buildComparisonResult;
     worker=new Worker(moduleUrl('solver-worker.js'));
@@ -1215,7 +1203,7 @@ async function initialize() {
     };
     plots=visuals.createPlots($('plots'),{
       modelTile:$('system-model-pane'),
-      initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,
+      initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,onAxesChange:applyGraphAxes,
       editAxes:(panel,unit,returnFocus)=>showGraphAxes({
         getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus
       })
@@ -1292,6 +1280,7 @@ async function initialize() {
             const t=nextTab(record,{...recordMeta(r),roomGain:validateProfile(r.roomGain),dirty:r.dirty===true,
               defaultName:typeof r.defaultName==='string'?r.defaultName.slice(0,150):undefined,libraryLink:useNewStarter?null:r.libraryLink});
             t.id=r.id;
+            if(t.libraryLink&&t.dirty&&r.autosaveBlocked===true)t.autosaveBlocked=true;
             if(typeof r.defaultName==='string'&&r.defaultName.trim())t.defaultName=r.defaultName.slice(0,150);
             if(useNewStarter){t.name=starterName;t.defaultName=starterName;}
             t.scrollTop=Number.isFinite(r.scrollTop)?Math.max(0,r.scrollTop):0;

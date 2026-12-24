@@ -147,3 +147,7 @@ html[data-theme="dark"] .hr-chart-xmax-label{fill:#ffb759}
 .hr-chart-log-half{stroke-opacity:.26}
 .hr-chart-log-fine{stroke-opacity:.20}
 .hr-chart-log-promoted{stroke-opacity:.62}
+
+/* The plot body remains scrollable; only the axis-label gutters zoom. */
+.hr-chart-axis-zoom-x{cursor:ew-resize}
+.hr-chart-axis-zoom-y{cursor:ns-resize}

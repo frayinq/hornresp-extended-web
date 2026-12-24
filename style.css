@@ -738,12 +738,10 @@ html .editor-inspector-tab[aria-selected=true]{background:var(--hr-theme-plot-bu
   .chart-workspace .hr-plot:has(.hr-plot-legend>.hr-trace-toggle:nth-child(5)){min-height:14.5rem}
 }
 
-/* Local-library saving is explicit, with an optional interval for linked
-   records. The compact control lives beside Units and Settings. */
-.app-autosave{display:flex;align-items:center;gap:.12rem;flex:none;margin-inline-start:.25rem}
-#autosave-toggle{white-space:nowrap;font-size:.8rem;padding:.27rem .4rem}
-#autosave-toggle[aria-pressed=true]{border-color:var(--accent);background:var(--hr-theme-plot-button-on,var(--panel));font-weight:650}
-html #autosave-interval{font-size:.8rem;min-width:3.2rem;max-width:4.2rem;padding-inline:.28rem 1rem}
+/* One Autosave dropdown covers Off and each interval next to Units/Settings. */
+.app-autosave{display:flex;align-items:center;gap:.32rem;flex:none;margin-inline-start:.25rem}
+.app-autosave label{white-space:nowrap;font-size:.85rem}
+html #autosave-interval{font-size:.85rem;min-width:4.65rem;max-width:5.15rem;padding-inline:.3rem 1.12rem}
 #web-save-as{width:min(30rem,calc(100vw - 1rem))}
 .hr-save-as-form{display:grid;gap:.32rem;min-width:0}
 .hr-save-as-form header{margin-bottom:.3rem}

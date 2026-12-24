@@ -3,7 +3,7 @@
  * display name. Legacy entries without IDs acquire one on their next save. */
 export const RECORD_LIBRARY_KEY="hornresp.desktop.saved-records.v1";
 export const AUTOSAVE_KEY="hornresp.preview.autosave.v1";
-export const AUTOSAVE_INTERVALS=Object.freeze([5,15,30,60,300]);
+export const AUTOSAVE_INTERVALS=Object.freeze([60,120,300,600]);
 const collator=new Intl.Collator(undefined,{sensitivity:"base",numeric:true});
 const clone=value=>JSON.parse(JSON.stringify(value));
 const title=value=>typeof value==="string"?value.trim().slice(0,120):"";
@@ -70,7 +70,18 @@ export function updateLinkedLocalRecord(storage,rawLink,{state,name,meta={}},{no
 }
 export function normalizeAutosavePreference(value){
   const seconds=Number(value?.seconds);
-  return {enabled:value?.enabled===true,seconds:AUTOSAVE_INTERVALS.includes(seconds)?seconds:30};
+  return {enabled:value?.enabled===true,seconds:AUTOSAVE_INTERVALS.includes(seconds)?seconds:60};
+}
+// A single dropdown encodes both the enabled state and the desired interval.
+export function autosaveDropdownValue(preference){
+  const {enabled,seconds}=normalizeAutosavePreference(preference);
+  return enabled?String(seconds):"off";
+}
+export function autosavePreferenceFromDropdown(value,previous){
+  const current=normalizeAutosavePreference(previous);
+  if(value==="off")return {...current,enabled:false};
+  const seconds=Number(value);
+  return AUTOSAVE_INTERVALS.includes(seconds)?{enabled:true,seconds}:current;
 }
 export function autosaveTargets(tabs,preference){
   if(!normalizeAutosavePreference(preference).enabled)return [];
@@ -80,4 +91,22 @@ export function autosaveTargets(tabs,preference){
   // Duplicate dirty linked tabs require a deliberate Save to choose which
   // record should win. Never overwrite one from the other silently.
   return candidates.filter(tab=>counts.get(linkKey(tab.libraryLink))===1);
+}
+
+// Timer-independent cycle logic keeps failure suppression testable without
+// waiting for wall-clock intervals. save() updates the successfully linked tab.
+export function runAutosaveCycle(tabs,preference,save,label=tab=>tab.name||tab.defaultName||"Record"){
+  const saved=[],failures=[];
+  for(const tab of autosaveTargets(tabs,preference)){
+    if(tab.autosaveBlocked)continue;
+    try{saved.push(save(tab).name);}
+    catch(error){tab.autosaveBlocked=true;failures.push(label(tab)+": "+error.message);}
+  }
+  return {saved,failures};
+}
+export function autosaveStatusMessage({saved=[],failures=[]},time=new Date()){
+  if(failures.length)return {text:"Autosave skipped "+failures.join(" "),error:true};
+  if(!saved.length)return null;
+  const at=time.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+  return {text:saved.length===1?"Autosaved at "+at:"Autosaved "+saved.length+" records at "+at,error:false};
 }

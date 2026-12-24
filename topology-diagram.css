@@ -38,3 +38,13 @@
 .hr-topo-leader{fill:none;stroke:#7b909b;stroke-width:.85;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .hr-topology-dense .hr-topology-stage{overflow-x:auto}
 .hr-topology-dense .hr-topology-svg{min-width:400px}
+
+/* Restrained classic system view: the same verified acoustic graph, shown
+   as neutral technical outlines/circles rather than simulated cabinet parts. */
+.hr-topology-classic .hr-topology-stage{background:var(--paper);border-color:var(--line);border-radius:0}
+#schematic-topology .hr-topology-classic :is(.hr-topo-duct-band,.hr-topo-chamber){fill:none;stroke:var(--muted);stroke-width:1}
+#schematic-topology .hr-topology-classic :is(.hr-topo-centreline,.hr-topo-cap,.hr-topo-passive-mark,.hr-topo-mouth-mark,.hr-topo-air-mark,.hr-topo-node-mark){stroke:var(--ink);stroke-width:1}
+#schematic-topology .hr-topology-classic .hr-topo-edge-driver .hr-topo-centreline{stroke:var(--muted);stroke-dasharray:3 2}
+#schematic-topology .hr-topology-classic :is(.hr-topo-label,.hr-topo-edge-label){fill:var(--ink);stroke:var(--paper);font-weight:500}
+.hr-topology-classic .hr-topo-classic-driver{fill:var(--paper);stroke:var(--ink);stroke-width:1.4;vector-effect:non-scaling-stroke}
+.hr-topology-classic :is(.hr-topo-classic-driver-centre,.hr-topo-classic-tap-dot){fill:var(--ink);stroke:var(--paper);stroke-width:.6;vector-effect:non-scaling-stroke}

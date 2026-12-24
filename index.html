@@ -38,9 +38,9 @@ try {
     <select id="units" aria-label="Measurement units" title="Choose a unit preset. Changes are saved as Custom.">
       <option value="metric">Metric · L / cm² / cm</option><option value="imperial">Imperial · ft³ / in² / in</option><option value="custom" disabled>Custom</option>
     </select>
-    <div class="app-autosave" role="group" aria-label="Local library autosave">
-      <button type="button" id="autosave-toggle" aria-pressed="false" title="Automatically save changes only to an existing linked local-library record">Autosave: Off</button>
-      <select id="autosave-interval" aria-label="Autosave interval" title="Time between checks for changed saved records"><option value="5">5s</option><option value="15">15s</option><option value="30" selected>30s</option><option value="60">1m</option><option value="300">5m</option></select>
+    <div class="app-autosave">
+      <label for="autosave-interval">Autosave</label>
+      <select id="autosave-interval" aria-label="Autosave" title="Automatically save changes to linked local-library records at this interval, or choose Off"><option value="off" selected>Off</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option><option value="600">10 min</option></select>
     </div>
     <button id="open-app-settings" type="button" aria-haspopup="dialog" aria-controls="app-settings">Settings</button>
   </nav>
@@ -62,8 +62,8 @@ try {
     <section class="pane hr-model-tile" id="system-model-pane" aria-label="System model">
       <header class="section-bar system-model-bar"><div class="system-model-heading"><h2>System model</h2><span id="inspector-topology-caption" hidden></span></div>
         <div id="model-views" role="group" aria-label="System model view">
-          <button type="button" id="model-geometry" aria-pressed="true" aria-controls="schematic" title="Show the size-changing model of this record">Size model</button>
-          <button type="button" id="model-topology" aria-pressed="false" aria-controls="schematic-topology" title="Show the same reference diagram as the New Record wizard">Topology diagram</button>
+          <button type="button" id="model-topology" aria-pressed="true" aria-controls="schematic-topology" title="Classic acoustic connections; not a construction drawing">Classic</button>
+          <button type="button" id="model-geometry" aria-pressed="false" aria-controls="schematic" title="Experimental dimensioned enclosure model; cabinet packing is illustrative">Experimental</button>
         </div>
       </header>
       <div id="schematic"></div>
@@ -105,7 +105,7 @@ try {
     <h3 id="settings-appearance-title">Appearance</h3>
     <label class="hr-settings-row" for="settings-appearance"><span>Color mode<small>Choose the light or dark palette.</small></span><select id="settings-appearance"><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <div class="hr-settings-row"><span>Theme colors<small>Customize the accent, app surfaces, and graph colors.</small></span><button type="button" data-settings-action="theme">Edit theme…</button></div>
-    <label class="hr-settings-row" for="settings-model-view"><span>System model view<small>Pick the preferred view, including on reload.</small></span><select id="settings-model-view"><option value="geometry">Size model</option><option value="topology">Topology diagram</option></select></label>
+    <label class="hr-settings-row" for="settings-model-view"><span>System model style<small>Classic is the default; Experimental shows dimensioned sections. Your selection is remembered.</small></span><select id="settings-model-view"><option value="topology">Classic schematic</option><option value="geometry">Experimental size model</option></select></label>
   </section>
   <section class="hr-settings-section" aria-labelledby="settings-graphs-title">
     <h3 id="settings-graphs-title">Graphs</h3>
