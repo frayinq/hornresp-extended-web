@@ -916,3 +916,14 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 }
 /* Menus stay above their fellow graph plots, not above the record Notes. */
 #record-strip-row:has(.hr-record-info-details[open]){z-index:9}
+
+/* Browser-local, opt-in recovery of dirty drafts from other closed sessions. */
+#web-recover-drafts{width:min(34rem,calc(100vw - 1rem))}
+#web-recover-drafts header p{color:var(--muted);font-size:.84rem;margin:.3rem 0 .65rem;line-height:1.45}
+#web-recover-drafts>label{font-weight:650;font-size:.88rem;display:block;margin-bottom:.25rem}
+#recover-draft-session{display:block;width:100%;max-height:9rem;box-sizing:border-box}
+#recover-draft-records{display:grid;gap:.15rem}
+.hr-recover-record{display:flex;gap:.42rem;align-items:flex-start;padding:.2rem .3rem;overflow-wrap:anywhere}
+.hr-recover-record input{flex:none;margin-top:.18rem}
+#recover-draft-error{color:var(--error,#b23b3b);font-size:.84rem}
+#recover-draft-error:empty{display:none}

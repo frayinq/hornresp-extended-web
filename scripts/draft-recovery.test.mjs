@@ -1,0 +1,73 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {DRAFT_PREFIX,DRAFT_SESSION_KEY,DRAFT_RETENTION_MS,MAX_DRAFT_SNAPSHOTS,beginDraftSession,recoverableRecords,listDraftSnapshots,saveDraftSnapshot,pruneDraftSnapshots,consumeRecoveredDrafts} from "../draft-recovery.js";
+const libraryKey="hornresp.desktop.saved-records.v1";
+const memory=()=>{
+ const data=new Map();
+ return {get length(){return data.size;},key:i=>[...data.keys()][i]??null,
+  getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)};
+};
+const tab=(id,dirty=true)=>({id,dirty,record:{id:"th",values:{Sd:731.1},sections:{main:[]}},
+ name:"Name "+id,comments:"Notes "+id,libraryLink:{id:"linked-library",name:"Name "+id,topology:"th",updated:10},roomGain:{freq:[20],db:[0]}});
+const at=1000000000;
+test("Only dirty design records enter recovery, without any library identity",()=>{
+ const result=recoverableRecords([tab("a"),tab("b",false),{...tab("c"),kind:"comparison"}]);
+ assert.equal(result.length,1);
+ assert.equal(result[0].name,"Name a");assert.equal(result[0].comments,"Notes a");
+ assert.equal(result[0].libraryLink,undefined);assert.deepEqual(result[0].roomGain,{freq:[20],db:[0]});
+});
+test("Each page gets a fresh ID even on a copied browser-tab session; previous ID is only a candidate",()=>{
+ const storage=memory();
+ assert.deepEqual(beginDraftSession(storage,"page-id-001"),{id:"page-id-001",previous:null});
+ assert.deepEqual(beginDraftSession(storage,"page-id-002"),{id:"page-id-002",previous:"page-id-001"});
+ assert.equal(storage.getItem(DRAFT_SESSION_KEY),"page-id-002");
+});
+test("Closed tab drafts survive a new browser session without modifying other drafts or the local record library",()=>{
+ const local=memory();
+ local.setItem(libraryKey,'[{"name":"Saved untouched"}]');
+ assert.equal(saveDraftSnapshot(local,"page-id-001",[tab("a"),tab("b",false)],{now:at,closed:true}),true);
+ assert.equal(saveDraftSnapshot(local,"page-id-002",[tab("c")],{now:at+1}),true);
+ const rows=listDraftSnapshots(local,{currentId:"page-id-002",now:at+2});
+ assert.equal(rows.length,1);assert.equal(rows[0].closed,true);
+ assert.equal(rows[0].records[0].name,"Name a");
+ assert.equal(local.getItem(libraryKey),'[{"name":"Saved untouched"}]');
+ assert.ok(local.getItem(DRAFT_PREFIX+"page-id-002"));
+});
+test("Normal refresh supersedes its own closed snapshot but never removes a live sibling",()=>{
+ const local=memory();
+ saveDraftSnapshot(local,"page-id-001",[tab("a")],{now:at,closed:true});
+ saveDraftSnapshot(local,"page-id-002",[tab("a")],{now:at+1,previousId:"page-id-001"});
+ assert.equal(local.getItem(DRAFT_PREFIX+"page-id-001"),null);
+ saveDraftSnapshot(local,"page-id-003",[tab("b")],{now:at+2,previousId:"page-id-002"});
+ assert.ok(local.getItem(DRAFT_PREFIX+"page-id-002"));
+ assert.ok(local.getItem(DRAFT_PREFIX+"page-id-003"));
+});
+test("Saving/discarding removes a page's own draft, never another live page's snapshot",()=>{
+ const local=memory();
+ saveDraftSnapshot(local,"page-id-001",[tab("a")],{now:at});
+ saveDraftSnapshot(local,"page-id-002",[tab("b")],{now:at+1});
+ saveDraftSnapshot(local,"page-id-001",[tab("a",false)],{now:at+2});
+ assert.equal(local.getItem(DRAFT_PREFIX+"page-id-001"),null);
+ assert.ok(local.getItem(DRAFT_PREFIX+"page-id-002"));
+});
+test("Recover consumes only explicitly selected records from an unchanged closed snapshot",()=>{
+ const local=memory();
+ saveDraftSnapshot(local,"page-id-001",[tab("a"),tab("b")],{now:at,closed:true});
+ let snapshot=listDraftSnapshots(local,{now:at+1})[0];
+ assert.equal(consumeRecoveredDrafts(local,snapshot,new Set(["a"]),{now:at+1}),true);
+ snapshot=listDraftSnapshots(local,{now:at+1})[0];
+ assert.deepEqual(snapshot.records.map(record=>record.id),["b"]);
+ assert.equal(consumeRecoveredDrafts(local,snapshot,["b"],{now:at+1}),true);
+ assert.equal(local.getItem(DRAFT_PREFIX+"page-id-001"),null);
+ saveDraftSnapshot(local,"page-id-002",[tab("c")],{now:at+2});
+ assert.equal(consumeRecoveredDrafts(local,listDraftSnapshots(local,{now:at+3})[0],["c"],{now:at+3}),false);
+ assert.ok(local.getItem(DRAFT_PREFIX+"page-id-002"));
+});
+test("Recovery retention is bounded by age and recent snapshot count",()=>{
+ const local=memory();
+ for(let i=0;i<MAX_DRAFT_SNAPSHOTS+2;i++)saveDraftSnapshot(local,"page-id-"+String(i).padStart(3,"0"),[tab("r"+i)],{now:at+i,closed:true});
+ assert.equal(listDraftSnapshots(local,{now:at+100}).length,MAX_DRAFT_SNAPSHOTS);
+ assert.equal(local.getItem(DRAFT_PREFIX+"page-id-000"),null);
+ pruneDraftSnapshots(local,{now:at+DRAFT_RETENTION_MS+100});
+ assert.equal(local.length,0);
+});

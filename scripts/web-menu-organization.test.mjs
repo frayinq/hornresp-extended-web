@@ -5,7 +5,7 @@ const actions=items=>items.flatMap(i=>typeof i==='string'?[]:i.children?actions(
 test('command menus preserve all record and signal commands exactly once',()=>{
  const all=MENU.flatMap(([,items])=>actions(items));
  assert.deepEqual(all.slice().sort(),[
- 'new-record','open-project','save-project','collect-project','record-editor','undo','redo','copy-driver','paste-driver','copy-driver-to-db','paste-driver-from-db','find-record','sort-records','import-hr-record','import-hr-driver','import-room-gain','export-hr-record','export-hr-driver','export-akabak','signal','xmax-drive','shortcuts','about'
+ 'new-record','open-project','recover-drafts','save-project','collect-project','record-editor','undo','redo','copy-driver','paste-driver','copy-driver-to-db','paste-driver-from-db','find-record','sort-records','import-hr-record','import-hr-driver','import-room-gain','export-hr-record','export-hr-driver','export-akabak','signal','xmax-drive','shortcuts','about'
  ].sort());
  assert.deepEqual(MENU.map(([name])=>name),['File','Edit','Driver','Signal','Help']);
 });

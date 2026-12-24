@@ -11,6 +11,7 @@ const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('wor
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
+const {beginDraftSession,listDraftSnapshots,saveDraftSnapshot,consumeRecoveredDrafts}=await import(moduleUrl('draft-recovery.js'));
 const {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage}=await import(moduleUrl('record-library.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
   import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
@@ -38,6 +39,9 @@ let refreshVersion='', polling=false, pickerAction='';
 const themeKey='hornresp.preview.theme.v1';
 const axesKey='hornresp.preview.axes.v1';
 const draftKey='hornresp.preview.resume-after-update.v3';
+let draftSession;
+try{draftSession=beginDraftSession(sessionStorage);}catch{draftSession=beginDraftSession(null);}
+let supersededDraftId=null,lastDraftPersistOk=true,draftWarningShown=false;
 const pending = new Map();
 const saveLocal = (name, value) => { try { localStorage.setItem(name,value); } catch {} };
 const getLocal = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
@@ -305,15 +309,72 @@ function renderRecordTabs(){
   recordTabUI?.render({tabs:tabs.map(({id,name,comments,dirty,defaultName,kind})=>({id,name,comments,dirty,defaultName,kind})),activeId:activeTabId,
     compareEnabled:inlineCompare.enabled,compareIds:inlineCompare.selectedIds});
 }
-function persistRecords() {
+function persistRecords({closing=false}={}) {
   if(persistTimer) clearTimeout(persistTimer);
+  const records=tabs.map(({id,record,roomGain,name,comments,dirty,defaultName,scrollTop,kind,selectedIds,libraryLink,autosaveBlocked})=>
+    kind==='comparison'?{id,kind,name,defaultName,selectedIds}:
+      {id,record,roomGain,name,comments,dirty,defaultName,scrollTop,libraryLink,autosaveBlocked});
+  let sessionSaved=false;
   try{
-    const records=tabs.map(({id,record,roomGain,name,comments,dirty,defaultName,scrollTop,kind,selectedIds,libraryLink,autosaveBlocked})=>
-      kind==='comparison'?{id,kind,name,defaultName,selectedIds}:
-        {id,record,roomGain,name,comments,dirty,defaultName,scrollTop,libraryLink,autosaveBlocked});
     sessionStorage.setItem(sessionKey,JSON.stringify({records,activeId:activeTabId,tabComparison:{enabled:inlineCompare.enabled,initialized:inlineCompare.initialized,selectedIds:inlineCompare.selectedIds}}));
-    return true;
-  }catch{return false;}
+    sessionSaved=true;
+  }catch{}
+  try{lastDraftPersistOk=saveDraftSnapshot(localStorage,draftSession.id,records,{closed:closing,previousId:supersededDraftId});}
+  catch{lastDraftPersistOk=false;}
+  if(lastDraftPersistOk){supersededDraftId=null;draftWarningShown=false;}
+  else if(records.some(r=>r.dirty)&&!draftWarningShown&&!closing){
+    draftWarningShown=true;status("Browser draft recovery storage is unavailable or full. Use File → Save As to preserve your work.",true);
+  }
+  return sessionSaved;
+}
+function openDraftRecovery(){
+  const dlg=$("web-recover-drafts"),select=$("recover-draft-session"),list=$("recover-draft-records"),recover=$("recover-draft-submit"),error=$("recover-draft-error");
+  let snapshots=[];
+  error.textContent="";
+  try{snapshots=listDraftSnapshots(localStorage,{currentId:draftSession.id});}
+  catch(cause){error.textContent=cause.message;}
+  select.replaceChildren(...snapshots.map(snapshot=>{
+    const option=document.createElement("option");option.value=snapshot.id;
+    option.textContent=new Date(snapshot.updated).toLocaleString()+" · "+(snapshot.closed?"Closed tab":"Recent snapshot")+" · "+snapshot.records.length+" unsaved "+(snapshot.records.length===1?"record":"records");
+    return option;
+  }));
+  if(snapshots.length)select.selectedIndex=0;
+  const stateFor=id=>snapshots.find(snapshot=>snapshot.id===id);
+  function paint(){
+    const snapshot=stateFor(select.value);list.replaceChildren();
+    if(!snapshot){const p=document.createElement("p");p.textContent="No recent recoverable drafts from another tab or session.";list.append(p);recover.disabled=true;return;}
+    for(const item of snapshot.records){
+      const label=document.createElement("label");label.className="hr-recover-record";
+      const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=item.id;checkbox.checked=true;
+      const text=document.createElement("span");text.textContent=item.name+" · "+item.record.id;
+      label.append(checkbox,text);list.append(label);
+      checkbox.addEventListener("change",()=>{recover.disabled=!list.querySelector("input:checked");});
+    }
+    recover.disabled=false;
+  }
+  select.onchange=paint;
+  recover.onclick=()=>{
+    const snapshot=stateFor(select.value),selected=new Set([...list.querySelectorAll("input:checked")].map(input=>input.value));
+    if(!snapshot||!selected.size)return;
+    const chosen=snapshot.records.filter(item=>selected.has(item.id));
+    error.textContent="";
+    try{
+      if(tabs.length+chosen.length>maxTabs)throw new Error("Close some current records or select fewer drafts; the editor supports "+maxTabs+" open tabs.");
+      // Validate all chosen designs before opening any, so a bad old record
+      // cannot cause a partial restore or replace an existing open design.
+      const cleaned=chosen.map(item=>({item,record:cleanState(item.record),gain:validateProfile(item.roomGain)}));
+      for(const {item,record,gain} of cleaned){
+        const root=(item.name||record.id).slice(0,105)+" (recovered)";
+        let name=root;
+        for(let n=2;tabs.some(t=>visibleTabName(t)===name);n++)name=root+" "+n;
+        addRecordTab(record,{name,defaultName:name,comments:item.comments||"",roomGain:gain,dirty:true,libraryLink:null});
+      }
+      const kept=persistRecords()&&lastDraftPersistOk;
+      if(kept&&snapshot.closed)consumeRecoveredDrafts(localStorage,snapshot,selected);
+      dlg.close();status("Opened "+chosen.length+" recovered "+(chosen.length===1?"draft":"drafts")+". Existing records and the library were not changed.");
+    }catch(cause){error.textContent=cause.message;}
+  };
+  paint();dlg.showModal();
 }
 function schedulePersist(){
   if(persistTimer) clearTimeout(persistTimer);
@@ -956,6 +1017,7 @@ async function browserRun(action,payload={}) {
   if(action==='shortcuts'){shortcutSettings.open();return;}
   if(action==='about'){$('web-credits').showModal();return;}
   if(action==='new-record') return startNewRecord();
+  if(action==='recover-drafts')return openDraftRecovery();
   if(importActions.has(action))return openImportPicker(action);
   if(action==='save-project')return manualSave();
   if(action==='collect-project')return openSaveAs();
@@ -1086,7 +1148,11 @@ $('web-file-input').addEventListener('cancel',()=>{pickerAction='';pickerTabId=n
 $('clear-room-gain')?.addEventListener('click',()=>setProfile(null));
 $('wizard').addEventListener('close',()=>{newPending=false;});
 document.addEventListener('visibilitychange',checkForUpdate);
-addEventListener('pagehide',()=>{if(recordTabUI){checkpointTab();persistRecords();}});
+addEventListener('pagehide',()=>{if(recordTabUI){
+  const input=document.activeElement;
+  if(input&&input.matches?.('#editor input,#editor select,#record-info input,#record-info textarea'))input.blur();
+  checkpointTab();persistRecords({closing:true});
+}});
 setInterval(checkForUpdate,20000);
 noteLoadedPreview();
 checkForUpdate();
@@ -1310,6 +1376,7 @@ async function initialize() {
         }
       }catch{}
     }
+    if(restored)supersededDraftId=draftSession.previous;
     if(!restored){
       const first=addRecordTab(starter,{name:starterName,defaultName:starterName});
       addRecordTab(starters[1],{name:WORKSHOP_STARTER_NAMES[1],defaultName:WORKSHOP_STARTER_NAMES[1]});
