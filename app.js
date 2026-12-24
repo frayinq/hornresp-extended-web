@@ -13,6 +13,9 @@ const {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles}=await import
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
 const {updateGroupDelay}=await import(moduleUrl('group-delay.js'));
+const {updateMaximumSpl}=await import(moduleUrl('maximum-spl.js'));
+const {maximumOutputView,DEFAULT_VOLTAGE_LIMIT}=await import(moduleUrl('maximum-output.js'));
+let maximumOutputOptions={enabled:false,voltageEnabled:true,voltageLimit:DEFAULT_VOLTAGE_LIMIT};
 const {createSpecSummaryDialog}=await import(moduleUrl('spec-summary.js'));
 const {beginDraftSession,listDraftSnapshots,saveDraftSnapshot,consumeRecoveredDrafts}=await import(moduleUrl('draft-recovery.js'));
 const {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage}=await import(moduleUrl('record-library.js'));
@@ -158,7 +161,7 @@ function normalizeAxes(a) {
   const f=a?.frequency;
   if(Number.isFinite(f?.min)&&Number.isFinite(f?.max)&&f.min>=1&&f.max<=40000&&f.min<f.max)
     out.frequency={min:f.min,max:f.max};
-  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W','%'],'apparent-driver-power':['W'],phase:['°','deg'],'group-delay':['ms'],'acoustic-impedance':['Pa·s/m³']};
+  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W','%'],'apparent-driver-power':['W'],phase:['°','deg'],'group-delay':['ms'],'maximum-spl':['dB'],'acoustic-impedance':['Pa·s/m³']};
   for(const [panel,units] of Object.entries(allowed))for(const unit of units){
     const r=a?.vertical?.[panel]?.[unit] ?? (panel==="driver-power"&&unit==="W" ? a?.vertical?.power?.W : null);
     if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(['dB','°','deg','ms','Pa·s/m³'].includes(unit)||r.min>=0))
@@ -488,6 +491,7 @@ async function solveRecord(tab,key,band){
     roomOverlay(result,gain??null);
     updatePowerComparison(tab.record,result);
     updateGroupDelay(result);
+    updateMaximumSpl(tab.record,result);
     const xmax=driverXmax(record);if(xmax!==undefined)result.xmaxMm=xmax;
     if(record.driveLimit&&record.driveLimit.rangeEnabled!==false)result.driveLimit={min:record.driveLimit.min,max:record.driveLimit.max};
     if(tabs.includes(tab)&&(tab.generation||0)===generation&&key===bandKey())rememberResult(tab,result,key);
@@ -513,7 +517,7 @@ async function runComparison(tab){
     return;
   }
   const results=[],failures=[];
-  const signature=JSON.stringify([key,selected.map(t=>[t.id,t.generation||0,visibleTabName(t)])]);
+  const signature=JSON.stringify([key,maximumOutputOptions,selected.map(t=>[t.id,t.generation||0,visibleTabName(t)])]);
   if(tab.comparisonResult?.signature===signature){
     const {out,count,singleLabel}=tab.comparisonResult;
     showComparison(tab,out,count,[],singleLabel);
@@ -530,7 +534,7 @@ async function runComparison(tab){
       try{
         const result=await solveRecord(t,key,band);
         if(!valid())return;
-        results.push({id:tab.id+':'+t.id,name:label,result,colorIndex:i});
+        results.push({id:tab.id+':'+t.id,name:label,result:maximumOutputView(result,maximumOutputOptions,t.record),colorIndex:i});
       }catch(e){failures.push(label+': '+(e.message||'Calculation failed.'));}
     }
     if(!valid())return;
@@ -561,7 +565,7 @@ function showComparison(tab,out,count,failures=[],singleLabel=null){
   $('warnings').textContent=[...(out.warnings||[]),...(inline?failures:[])].join(' ');
   $('warnings').hidden=!$('warnings').textContent;
   const summary=singleLabel?'Showing '+singleLabel:'Comparing '+count+(count===1?' valid record':' records');
-  showCalculating(false);status(summary+' · '+out.freq.length+' frequencies');
+  showCalculating(false);status(summary+(maximumOutputOptions.enabled?' · Maximum output mode':'')+' · '+out.freq.length+' frequencies');
 }
 function selectRecordTab(id){
   const tab=tabs.find(t=>t.id===id);
@@ -631,13 +635,25 @@ function showResult(result){
   const minimum=(impedance?.values||[]).reduce((min,v)=>Number.isFinite(v)&&v>0?Math.min(min,v):min,Infinity);
   if(!current?.stockReadOnly)editor?.setImpedanceMinimum(minimum);
   if(inlineGraphs())return;
-  plots.render(result);
+  const shown=maximumOutputView(result,maximumOutputOptions,current);
+  plots.render(shown);
   $('welcome').hidden=true;
-  const warnings=[...(result.warnings||[])];
+  const warnings=[...(shown.warnings||[])];
   if(current?.stockReadOnly) warnings.unshift('Stock Hornresp record is open for calculation only; this layout is not editable in the wizard.');
   $('warnings').textContent=warnings.join(' ');
   $('warnings').hidden=!$('warnings').textContent;
-  status('Ready'+' · '+result.freq.length+' frequencies');
+  status('Ready'+(maximumOutputOptions.enabled?' · Maximum output mode':'')+' · '+result.freq.length+' frequencies');
+}
+function changeMaximumOutput(options){
+  maximumOutputOptions={...options};
+  plots?.setMaximumOutputOptions(maximumOutputOptions);
+  editor?.setMaximumOutputOptions();
+  const tab=activeTab();
+  if(!tab)return;
+  if(tab.kind==='comparison'){runComparison(tab);return;}
+  if(inlineGraphs()){scheduleInlineComparison(0);return;}
+  if(tab.cached?.key===bandKey())showResult(tab.cached.result);
+  else queueSimulation();
 }
 const globalRoomGain=()=>roomGain;
 function roomOverlay(result,roomGain=globalRoomGain()) {
@@ -1298,7 +1314,7 @@ async function initialize() {
     };
     plots=visuals.createPlots($('plots'),{
       modelTile:$('system-model-pane'),controlsHost:$('graph-visibility-controls'),
-      initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,onAxesChange:applyGraphAxes,
+      initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,onAxesChange:applyGraphAxes,onMaximumOutputChange:changeMaximumOutput,
       editAxes:(panel,unit,returnFocus)=>showGraphAxes({
         getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus
       })
@@ -1307,7 +1323,7 @@ async function initialize() {
     renderSchematic=visuals.renderSchematic;
     catalog=await workerCall('catalog');
     if(!Array.isArray(catalog?.templates)||!catalog.templates.length) throw new Error(catalog?.error||'No enclosure templates are available.');
-    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),inspectorTabs:$('inspector-tabs'),topologyCaption:$('inspector-topology-caption'),panelTitle:$('inspector-panel-title'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
+    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),inspectorTabs:$('inspector-tabs'),topologyCaption:$('inspector-topology-caption'),panelTitle:$('inspector-panel-title'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,getMaximumOutputOptions:()=>maximumOutputOptions,onMaximumOutputChange:changeMaximumOutput,openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
     editor.setUnits(unitSettings.active);
     compareUI=compareView.createRecordCompare({host:$('record-compare'),onSelection:changeComparison});
     recordTabUI=tabViews.createRecordTabs({

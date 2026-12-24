@@ -321,7 +321,7 @@ function showParam(p, values) {
   return Object.entries(p.showWhen).every(([k,v]) => matches(v,values[k]));
 }
 
-export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {}, onUnitChange = () => {}, inspectorTabs = null, topologyCaption = null, panelTitle = null }) {
+export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {}, getMaximumOutputOptions = () => ({enabled:false}), onMaximumOutputChange = () => {}, onUnitChange = () => {}, inspectorTabs = null, topologyCaption = null, panelTitle = null }) {
   const T = new Map((catalog?.templates || []).map((t) => [t.id,t]));
   if (!T.size) throw new Error("No Hornresp templates were supplied.");
   if (!container || !wizard) throw new Error("The record editor and wizard need a container.");
@@ -336,7 +336,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   const sharedChamberWarnings=new WeakSet();
   const lastThroat=new WeakMap();
   const impedanceMinimums=new WeakMap();
-  let updateActivePower=()=>{};
+  let updateActivePower=()=>{},updateMaximumOutputControls=()=>{};
   const wizardDrafts=new Map();
   let draft = null, family = "horn", location = 2, step = 0, opener = null, previewView = "cabinet";
   const stages = wizardStages;
@@ -994,7 +994,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     return meta?.[profile] ?? null;
   }
   function renderEditor() {
-    updateActivePower=()=>{};
+    updateActivePower=()=>{};updateMaximumOutputControls=()=>{};
     const model = template(active);
     dismissTooltip(); container.replaceChildren();
     if(topologyCaption){topologyCaption.textContent=model.label;topologyCaption.hidden=false;}
@@ -1437,6 +1437,40 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           const button=el("button","editor-drive-limit-button","Set drive level to Xmax…");
           button.type="button";
           button.addEventListener("click",openDriveLimit);section.append(button);
+          const limits=el("fieldset","editor-maximum-output");
+          limits.append(el("legend",null,"Maximum output"));
+          const limitControls={};
+          for(const [key,label,title] of [
+            ["enabled","Apply maximum output to all graphs","Frequency-by-frequency linear prediction at the active Xmax/Pmax ceiling. Does not change Eg."],
+            ["xmaxEnabled","Limit by Xmax","One-way excursion rating per physical driver."],
+            ["pmaxEnabled","Limit by Pmax","Rated real electrical input power per physical driver."],
+            ["voltageEnabled","Limit amplifier voltage","Maximum open-circuit RMS voltage per amplifier channel after signal filters."]
+          ]){
+            const row=el("label","editor-maximum-option"),check=el("input");check.type="checkbox";row.title=title;
+            row.append(check,el("span",null,label));limits.append(row);limitControls[key]=check;
+            check.addEventListener("change",()=>onMaximumOutputChange({...getMaximumOutputOptions(),[key]:check.checked}));
+          }
+          const voltageRow=el("label","editor-maximum-option"),voltageLabel=el("span",null,"Voltage ceiling"),voltageInput=el("input","editor-number"),voltageEntry=el("span","hr-unit-entry");
+          voltageInput.type="number";voltageInput.step="any";voltageInput.min="0.01";voltageInput.dataset.desktopWheelStep="1";
+          voltageInput.setAttribute("aria-label","Amplifier voltage ceiling (V RMS)");
+          voltageInput.title="Maximum RMS amplifier voltage, per channel. Default 320 V RMS.";
+          voltageEntry.append(voltageInput,el("span","hr-input-unit","V RMS"));voltageRow.append(voltageLabel,voltageEntry);limits.append(voltageRow);
+          voltageInput.addEventListener("change",()=>{const v=voltageInput.valueAsNumber;if(Number.isFinite(v)&&v>0)onMaximumOutputChange({...getMaximumOutputOptions(),voltageLimit:v});else updateMaximumOutputControls();});
+          const hint=el("p","editor-muted","Uses the enabled limits at each frequency. Not a fixed amplifier voltage or a nonlinear thermal model.");
+          limits.append(hint);section.append(limits);
+          updateMaximumOutputControls=()=>{
+            const options=getMaximumOutputOptions();
+            limitControls.enabled.checked=!!options.enabled;
+            limitControls.voltageEnabled.checked=options.voltageEnabled!==false;
+            voltageInput.value=String(options.voltageLimit??320);voltageInput.disabled=!limitControls.voltageEnabled.checked;
+            for(const [key,rating] of [["xmaxEnabled","Xmax"],["pmaxEnabled","Pmax"]]){
+              const value=state.hornrespDriver?.extra?.[rating];
+              const available=Number.isFinite(value)&&value>0;
+              limitControls[key].disabled=!available;
+              limitControls[key].checked=available&&(options[key]??true);
+            }
+          };
+          updateMaximumOutputControls();
         }
       }
     }
@@ -1798,7 +1832,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     }
   }
   renderEditor();
-  return {load,setUnits,newRecord,getState:()=>copy(active),setSignal(signal){
+  return {load,setUnits,newRecord,getState:()=>copy(active),setMaximumOutputOptions(){updateMaximumOutputControls();},setSignal(signal){
     if(JSON.stringify(signal)===JSON.stringify(active.signal))return;
     const scroller=editorScroller(), top=scroller?.scrollTop;
     if(signal)active.signal=copy(signal);else delete active.signal;
@@ -1818,6 +1852,6 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   },setImpedanceMinimum(value){
     if(Number.isFinite(value)&&value>0) impedanceMinimums.set(active,value);
     else impedanceMinimums.delete(active);
-    updateActivePower();
+    updateActivePower();updateMaximumOutputControls();
   }};
 }

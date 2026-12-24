@@ -1,3 +1,4 @@
+const {selectMaximumSplCurves,XMAX_LIMIT_ID,PMAX_LIMIT_ID,VOLTAGE_LIMIT_ID}=await import(new URL("./maximum-spl.js"+new URL(import.meta.url).search,import.meta.url));
 const {groupDelayWithFlight}=await import(new URL("./group-delay.js"+new URL(import.meta.url).search,import.meta.url));
 const {directSizeLayout,drawDirectSizeModel}=await import(new URL("./direct-size-model.js"+new URL(import.meta.url).search,import.meta.url));
 const {resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
@@ -11,7 +12,8 @@ const panels = [
   ['driver-power', 'Input / output power & efficiency'],
   ['phase', 'Acoustic phase'],
   ['acoustic-impedance', 'Acoustical impedance'],
-  ['group-delay', 'Group delay']
+  ['group-delay', 'Group delay'],
+  ['maximum-spl', 'Maximum SPL']
 ];
 const palette = ['#00729b', '#aa4b19', '#6b4f9a', '#237449', '#9a3659', '#826200', '#315db1', '#a32930'];
 const dashes = ['', '7 3', '2 3', '8 3 2 3', '10 3', '3 2'];
@@ -234,7 +236,7 @@ function chartTraceLabel(panel, label) {
   return label.replace(/\s*\(\s*downstream of (?:the )?tap\s*\)/gi,'')
     .replace(/\s*(?:[·–—,:-]\s*)?downstream of (?:the )?tap\b/gi,'').trim() || label;
 }
-export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,onAxesChange,modelTile,controlsHost}={}) {
+export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,onAxesChange,onMaximumOutputChange,modelTile,controlsHost}={}) {
   const toolbar = html('div', 'hr-plot-toolbar');
   toolbar.append(html('span', 'hr-plot-toolbar-label', 'Visible plots'));
   toolbar.setAttribute('role', 'group');
@@ -249,7 +251,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
   // System Model is a sibling section, not a graph or graph-toggle target.
   const workspace=container.closest?.('.chart-workspace');
   const charts = new Map();
-  const visibility = new Set(panels.map(([id]) => id).filter(id=>Array.isArray(initialVisibility)?initialVisibility.includes(id):true));
+  const visibility = new Set(panels.map(([id]) => id).filter(id=>Array.isArray(initialVisibility)?initialVisibility.includes(id):id!=='maximum-spl'));
   const muted = new Set();
   const seenTraces = new Set();
   const unitsByPanel = new Map();
@@ -259,6 +261,22 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
   let lo = 0, hi = 0;
   let axisConfig = {frequency:{min:null,max:null},vertical:{}};
   let bandRestricted=false, phaseFlight=false,delayFlight=false;
+  const maxLimits={voltageEnabled:true,voltageLimit:320};
+  let maximumOutputEnabled=false;
+  const maxModeTitle='Apply the enabled Xmax/Pmax constraints to SPL, excursion, velocity and watts at every frequency. Eg itself stays unchanged.';
+  let maxModeCheck=null;
+  function setMaximumOutputOptions(options={}){
+    maximumOutputEnabled=!!options.enabled;
+    for(const key of ['xmaxEnabled','pmaxEnabled','voltageEnabled']){
+      if(options[key]===undefined)delete maxLimits[key];else maxLimits[key]=!!options[key];
+    }
+    if(Number.isFinite(options.voltageLimit)&&options.voltageLimit>0)maxLimits.voltageLimit=options.voltageLimit;
+    if(maxModeCheck)maxModeCheck.checked=maximumOutputEnabled;
+  }
+  function updateMaxMode(enabled){
+    setMaximumOutputOptions({enabled,...maxLimits});
+    onMaximumOutputChange?.({enabled,...maxLimits});
+  }
   let getMessage = () => 'Run a simulation to see this graph.';
 
   const observedFigures = new Map();
@@ -291,6 +309,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const heading = html('h3', 'hr-plot-heading', label);
     if (id==='phase') heading.title='Phase relative to amplifier input for the selected Hornresp acoustic output, without room correction.';
     if (id==='group-delay') heading.title='Group delay from the unwrapped acoustic phase, excluding common flight time by default.';
+    if (id==='maximum-spl') heading.title='Linear SPL ceiling from one-way excursion and rated thermal electrical power. Does not predict nonlinear compression.';
     if (id==='acoustic-impedance') heading.title='Complex acoustic pressure / volume velocity at a modeled horn station; real resistance and imaginary reactance in SI acoustic ohms.';
     if (id==='driver-power') heading.title='Electrical input watts (excluding amplifier resistance losses), acoustic output watts, and their ratio in percent';
     if (id==='apparent-driver-power') heading.title='Apparent: watts into a resistive nominal load before frequency-dependent impedance, including Signal filters and Rg. Not apparent electrical power (VA). Driver power: real electrical watts delivered to all drivers, from complex voltage and current. Read-only records may lack the reference.';
@@ -320,6 +339,22 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       row.append(flight,html('span','','Include 1 m flight time'));
       flight.addEventListener('change',()=>{phaseFlight=flight.checked;redraw(id);});
       options.append(row);
+    }
+    const limitControls={};
+    if(id==='maximum-spl'){
+      const applyRow=html('label','hr-plot-menu-curve');
+      maxModeCheck=html('input','');maxModeCheck.type='checkbox';
+      applyRow.title=maxModeTitle;
+      applyRow.append(maxModeCheck,html('span','','Apply maximum output to all graphs'));
+      maxModeCheck.addEventListener('change',()=>updateMaxMode(maxModeCheck.checked));
+      options.append(applyRow);
+      for(const [key,label] of [["xmaxEnabled","Apply Xmax (excursion) limit"],["pmaxEnabled","Apply Pmax (power) limit"]]){
+        const row=html('label','hr-plot-menu-curve'),check=html('input','');check.type='checkbox';
+        row.title='Apply this constraint to the maximum SPL envelope; display individual curves using the trace checkboxes below.';
+        row.append(check,html('span','',label));limitControls[key]=check;
+        check.addEventListener('change',()=>{maxLimits[key]=check.checked;updateMaxMode(maximumOutputEnabled);});
+        options.append(row);
+      }
     }
     if(id==='group-delay'){
       const row=html('label','hr-plot-menu-curve'), flight=html('input','');flight.type='checkbox';
@@ -351,7 +386,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     tile.append(header, figure, legend);
     grid.append(tile);
     const chart = {label, toggle, tile, header, readout, unitSelect, figure, legend, traces:[], marks:[],
-      menu, menuTraces, axisButton,
+      menu, menuTraces, axisButton,limitControls,
       clipId:`hr-plot-clip-${++clipSerial}`,size:{...defaultChartSize}};
     axisButton.addEventListener('click',()=>{
       menu.open=false;
@@ -422,7 +457,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         const n = trace.values?.[idx];
         const available = active && isNum(n);
         const show = available && n>=axis.low && n<=axis.high;
-        valueNode.textContent = available ? fmt(n, trace.unit) : '';
+        const binding=trace.bindingConstraint?.[idx];
+        valueNode.textContent = available ? fmt(n, trace.unit)+(binding?' · '+(binding==='both'?'Xmax/Pmax':binding==='xmax'?'Xmax':binding==='pmax'?'Pmax':binding==='voltage'?'Voltage':'Multiple limits'):'') : '';
         marker.setAttribute('visibility', show ? 'visible' : 'hidden');
         if (show) {
           marker.setAttribute('cx', chart.xScale(points[idx]));
@@ -454,6 +490,19 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       })};
     });
     if(id==='group-delay' && delayFlight) sources=sources.map(t=>groupDelayWithFlight(t));
+    if(id==='maximum-spl'){
+      for(const [key,traceId] of [["xmaxEnabled",XMAX_LIMIT_ID],["pmaxEnabled",PMAX_LIMIT_ID]]){
+        const exists=sources.some(t=>(t.sourceTraceId??t.id)===traceId);
+        chart.limitControls[key].disabled=!exists;
+        chart.limitControls[key].checked=exists&&(maxLimits[key]??true);
+      }
+      if(maximumOutputEnabled&&result?.maximumOutput?.enabled){
+        sources=sources.filter(t=>{
+          const key=t.sourceTraceId??t.id;
+          return key===XMAX_LIMIT_ID?maxLimits.xmaxEnabled!==false:key===PMAX_LIMIT_ID?maxLimits.pmaxEnabled!==false:key===VOLTAGE_LIMIT_ID?maxLimits.voltageEnabled!==false:true;
+        });
+      }else sources=selectMaximumSplCurves(sources,maxLimits);
+    }
     if (id==='driver-power') {
       const byId=new Map((result?.charts?.power??[])
         .filter(t=>['electrical-watts','acoustic-watts'].includes(t.id)).map(t=>[t.id,t]));
@@ -473,7 +522,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.unitSelect.hidden = dualPower || units.length < 2;
     chart.unitSelect.replaceChildren();
     const quantityNames = {
-      dB: 'Power response (dB)', W: id==='apparent-driver-power'?'Apparent vs driver power (W)':'Input / output power (W)',
+      dB: id==='maximum-spl'?'Maximum SPL (dB)':'Power response (dB)', W: id==='apparent-driver-power'?'Apparent vs driver power (W)':'Input / output power (W)',
       '°': 'Wrapped (°)', 'deg': 'Unwrapped (°)', 'm/s': 'Peak velocity (m/s)',
       mm: 'Peak excursion (mm)', 'Ω': 'Impedance magnitude (Ω)', ms:'Group delay (ms)', 'Pa·s/m³':'Acoustical impedance (Pa·s/m³)'
     };
@@ -494,6 +543,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     if (!chart.traces.length || !bandContainsValues) {
       const fallback = !result ? getMessage() :
         bandRestricted && chart.traces.length && !bandContainsValues ? 'No data in the selected frequency band.' :
+        id === 'maximum-spl' ? 'Enter positive Xmax and/or Pmax in the driver parameters, then enable a supported limit in graph options.' :
         id === 'acoustic-impedance' ? 'No complex acoustic station response is available for this model.' :
         id === 'velocity' ? 'No velocity stations are available for this model.' :
         'This simulation did not return this graph.';
@@ -568,7 +618,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const traces=visible.map(item=>item.trace).filter(t=>!dualPower||t.unit==='W');
       const percentTraces=dualPower?visible.map(item=>item.trace).filter(t=>t.unit==='%'):[];
       const percentAxis=percentTraces.length?applyManualAxis(yAxis(percentTraces,targetTicks,start,end),axisConfig.vertical[id]?.['%'],targetTicks):null;
-      const auto=id==='power'&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
+      const auto=['power','maximum-spl'].includes(id)&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
         id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:targetTicks<5?[-180,0,180]:[-180,-90,0,90,180]} :
         yAxis(traces,targetTicks,start,end);
       const xmax=id==="excursion"&&unit==="mm"&&isNum(result?.xmaxMm)&&result.xmaxMm>0?result.xmaxMm:null;
@@ -802,7 +852,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       visibleRange:[start,end],canEditAxes:!chart.axisButton.disabled,
       hasManualAxis:Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.min) || Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.max) || (id==='driver-power'&&Number.isFinite(axisConfig.vertical[id]?.['%']?.min))};
   }
-  return {render,toggle:setVisibility,setAxes,contextFor,setModelVisible,visibleGraphs:()=>[...visibility]};
+  return {render,toggle:setVisibility,setAxes,contextFor,setModelVisible,setMaximumOutputOptions,visibleGraphs:()=>[...visibility]};
 }
 
 const countN = value => Math.max(0, Number(value) || 0);

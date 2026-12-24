@@ -61,7 +61,13 @@ export function buildComparisonResult(items) {
       for (const trace of curves) {
         if (!Array.isArray(trace?.values)||trace.values.length!==result.freq.length) continue;
         const values=interpolate(grid,trace.values,freq,panel==='phase'&&trace.unit==='°');
-        if (!values.some(finite)) continue;
+        if (!values.some(finite) && !(panel==="maximum-spl"&&trace.limitConfigured)) continue;
+        // Unknown/unbounded states remain distinct at exact native frequencies.
+        const limitStates=panel==='maximum-spl'&&Array.isArray(trace.limitStates)?freq.map((hz,i)=>{
+          if(finite(values[i]))return "bounded";
+          const native=grid.find(g=>g.hz===hz);
+          return native&&trace.limitStates[native.i]==="unbounded"?"unbounded":"unknown";
+        }):null;
         const unit=typeof trace.unit==='string'?trace.unit:'';
         const label=labelFor(trace.label,'Curve');
         const sourceId=String(trace.id??label);
@@ -72,7 +78,8 @@ export function buildComparisonResult(items) {
         (charts[panel]??=[]).push({
           id:JSON.stringify([id,panel,sourceId,occurrence]),
           label:name+' · '+label,
-          unit,values,...(Array.isArray(trace.phaseValues)?{phaseValues:interpolate(grid,trace.phaseValues,freq,true)}:{}),...(['phase','group-delay'].includes(panel)?{phaseSpeed:trace.phaseSpeed}:{}),defaultVisible:trace===showWatts||trace.defaultVisible!==false,
+          unit,values,...(limitStates?{limitStates,limitConfigured:trace.limitConfigured}:{}),
+          ...(Array.isArray(trace.bindingConstraint)?{bindingConstraint:freq.map(hz=>{const native=grid.find(g=>g.hz===hz);return native?trace.bindingConstraint[native.i]:null;})}:{}),...(Array.isArray(trace.phaseValues)?{phaseValues:interpolate(grid,trace.phaseValues,freq,true)}:{}),...(['phase','group-delay'].includes(panel)?{phaseSpeed:trace.phaseSpeed}:{}),defaultVisible:trace===showWatts||trace.defaultVisible!==false,
           comparisonIndex:index,comparisonTraceIndex:secondary,
           comparisonRecordId:id,sourceTraceId:sourceId
         });
@@ -83,5 +90,5 @@ export function buildComparisonResult(items) {
       for (const warning of clean) warnings.push(name+' · '+warning);
     }
   }
-  return {freq,charts:{...charts},warnings};
+  return {freq,charts:{...charts},warnings,...(records.some(r=>r.result.maximumOutput?.enabled)?{maximumOutput:{enabled:true}}:{})};
 }

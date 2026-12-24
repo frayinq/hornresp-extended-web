@@ -1,4 +1,4 @@
-const {driverXmax,setDriverXmax,driverDimensions,setDriverDimension}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
+const {driverXmax,setDriverXmax,driverPmax,setDriverPmax,driverDimensions,setDriverDimension}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 const {unitOptions,resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 /**
  * Focused E-M / Thiele-Small editor. Native metric numbers are maintained in
@@ -539,6 +539,24 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   xmaxInput.addEventListener("blur",()=>{
     if(!xmaxInput.checkValidity()){xmaxInput.setCustomValidity("");syncXmax();}
   });
+  const pmaxRow=el("tr"),pmaxHeading=el("th"),pmaxField=el("td"),pmaxResolved=el("td","hr-driver-value");
+  pmaxHeading.scope="row";
+  const pmaxLabel=el("label",null,"Pmax"),pmaxInput=el("input","editor-number"),pmaxEntry=el("span","hr-unit-entry hr-driver-entry");
+  pmaxInput.id=prefix+"-Pmax";pmaxLabel.htmlFor=pmaxInput.id;
+  pmaxInput.type="number";pmaxInput.step="any";pmaxInput.min="0";pmaxInput.dataset.desktopWheelStep="1";
+  pmaxInput.title=pmaxLabel.title="Rated thermal electrical input power (W) per physical driver. Optional; used for the linear maximum SPL estimate, not a thermal compression model.";
+  const paintPmax=()=>{pmaxResolved.textContent=display(driverPmax(state),1,"W")||"Unknown";};
+  const syncPmax=()=>{pmaxInput.value=display(driverPmax(state),1,"W");paintPmax();};
+  pmaxHeading.append(pmaxLabel);pmaxEntry.append(pmaxInput,el("span","hr-input-unit","W"));pmaxField.append(pmaxEntry);
+  pmaxRow.append(pmaxHeading,pmaxField,pmaxResolved);tbody.append(pmaxRow);syncPmax();
+  pmaxInput.addEventListener("input",()=>{
+    if(pmaxInput.validity.badInput)return;
+    if(pmaxInput.value==="")setDriverPmax(state,null);
+    else if(pmaxInput.valueAsNumber>0&&Number.isFinite(pmaxInput.valueAsNumber))setDriverPmax(state,pmaxInput.valueAsNumber);
+    else{pmaxInput.setCustomValidity("Enter a positive wattage or clear the field.");return;}
+    pmaxInput.setCustomValidity("");paintPmax();changed();
+  });
+  pmaxInput.addEventListener("blur",()=>{if(!pmaxInput.checkValidity()){pmaxInput.setCustomValidity("");syncPmax();}});
   const dimInputs={};
   for(const [key,label,tip] of [
     ["diameter","Driver diameter","Nominal outside frame diameter, not Sd. Used only for the size model; leave blank to estimate from Sd."],
@@ -655,6 +673,7 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   clear.addEventListener("click",()=>{
     source={}; malformed.clear(); leFrequencyHz=null; setLeSelect();
     setDriverXmax(state,null);xmaxInput.value="";xmaxInput.setCustomValidity("");paintXmax();
+    setDriverPmax(state,null);pmaxInput.value="";pmaxInput.setCustomValidity("");paintPmax();
     for(const [key,{input,paint}] of Object.entries(dimInputs)){setDriverDimension(state,key,null);input.value="";input.setCustomValidity("");paint();}
     for(const row of Object.values(rows)) row.input.value="";
     refresh(true); rows.Sd.input.focus();

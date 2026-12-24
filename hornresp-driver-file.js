@@ -44,6 +44,20 @@ export function setDriverXmax(state,value) {
   if(next)state.hornrespDriver=next;else delete state.hornrespDriver;
   return state;
 }
+/** Optional thermal/rated real electrical input watts per physical driver. */
+export function driverPmax(state){
+  const n=state?.hornrespDriver?.extra?.Pmax;
+  return Number.isFinite(n)&&n>0?n:undefined;
+}
+export function setDriverPmax(state,value){
+  const data=cleanHornrespDriverData(state.hornrespDriver)??{name:"",extra:{}};
+  if(value==null||value==="")delete data.extra.Pmax;
+  else if(Number.isFinite(value)&&value>0)data.extra.Pmax=value;
+  else throw new Error("Pmax must be a positive wattage per physical driver.");
+  const next=cleanHornrespDriverData(data);
+  if(next)state.hornrespDriver=next;else delete state.hornrespDriver;
+  return state;
+}
 // Cabinet-only values, intentionally NOT exported as nonstandard Hornresp TXT fields.
 export function driverDimensions(state){
   return cleanHornrespDriverData(state?.hornrespDriver)?.dimensionsCm??{};
