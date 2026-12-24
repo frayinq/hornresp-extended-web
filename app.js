@@ -12,6 +12,7 @@ const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles}=await import(moduleUrl('response-export.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
+const {updateGroupDelay}=await import(moduleUrl('group-delay.js'));
 const {createSpecSummaryDialog}=await import(moduleUrl('spec-summary.js'));
 const {beginDraftSession,listDraftSnapshots,saveDraftSnapshot,consumeRecoveredDrafts}=await import(moduleUrl('draft-recovery.js'));
 const {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage}=await import(moduleUrl('record-library.js'));
@@ -157,10 +158,10 @@ function normalizeAxes(a) {
   const f=a?.frequency;
   if(Number.isFinite(f?.min)&&Number.isFinite(f?.max)&&f.min>=1&&f.max<=40000&&f.min<f.max)
     out.frequency={min:f.min,max:f.max};
-  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W','%'],'apparent-driver-power':['W'],phase:['°','deg']};
+  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W','%'],'apparent-driver-power':['W'],phase:['°','deg'],'group-delay':['ms']};
   for(const [panel,units] of Object.entries(allowed))for(const unit of units){
     const r=a?.vertical?.[panel]?.[unit] ?? (panel==="driver-power"&&unit==="W" ? a?.vertical?.power?.W : null);
-    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(['dB','°','deg'].includes(unit)||r.min>=0))
+    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(['dB','°','deg','ms'].includes(unit)||r.min>=0))
       (out.vertical[panel] ||= {})[unit]={min:r.min,max:r.max};
   }
   return out;
@@ -486,6 +487,7 @@ async function solveRecord(tab,key,band){
       throw new Error('No response was returned.');
     roomOverlay(result,gain??null);
     updatePowerComparison(tab.record,result);
+    updateGroupDelay(result);
     const xmax=driverXmax(record);if(xmax!==undefined)result.xmaxMm=xmax;
     if(record.driveLimit&&record.driveLimit.rangeEnabled!==false)result.driveLimit={min:record.driveLimit.min,max:record.driveLimit.max};
     if(tabs.includes(tab)&&(tab.generation||0)===generation&&key===bandKey())rememberResult(tab,result,key);

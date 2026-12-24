@@ -1,3 +1,4 @@
+const {groupDelayWithFlight}=await import(new URL("./group-delay.js"+new URL(import.meta.url).search,import.meta.url));
 const {directSizeLayout,drawDirectSizeModel}=await import(new URL("./direct-size-model.js"+new URL(import.meta.url).search,import.meta.url));
 const {resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 const NS = 'http://www.w3.org/2000/svg';
@@ -8,7 +9,8 @@ const panels = [
   ['velocity', 'Particle velocity'],
   ['apparent-driver-power', 'Apparent vs driver power'],
   ['driver-power', 'Input / output power & efficiency'],
-  ['phase', 'Acoustic phase']
+  ['phase', 'Acoustic phase'],
+  ['group-delay', 'Group delay']
 ];
 const palette = ['#00729b', '#aa4b19', '#6b4f9a', '#237449', '#9a3659', '#826200', '#315db1', '#a32930'];
 const dashes = ['', '7 3', '2 3', '8 3 2 3', '10 3', '3 2'];
@@ -255,7 +257,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
   let start = 0, end = -1, cursor = -1;
   let lo = 0, hi = 0;
   let axisConfig = {frequency:{min:null,max:null},vertical:{}};
-  let bandRestricted=false, phaseFlight=false;
+  let bandRestricted=false, phaseFlight=false,delayFlight=false;
   let getMessage = () => 'Run a simulation to see this graph.';
 
   const observedFigures = new Map();
@@ -287,6 +289,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const header = html('div', 'hr-plot-header');
     const heading = html('h3', 'hr-plot-heading', label);
     if (id==='phase') heading.title='Phase relative to amplifier input for the selected Hornresp acoustic output, without room correction.';
+    if (id==='group-delay') heading.title='Group delay from the unwrapped acoustic phase, excluding common flight time by default.';
     if (id==='driver-power') heading.title='Electrical input watts (excluding amplifier resistance losses), acoustic output watts, and their ratio in percent';
     if (id==='apparent-driver-power') heading.title='Apparent: watts into a resistive nominal load before frequency-dependent impedance, including Signal filters and Rg. Not apparent electrical power (VA). Driver power: real electrical watts delivered to all drivers, from complex voltage and current. Read-only records may lack the reference.';
     const readout = html('output', 'hr-plot-readout');
@@ -314,6 +317,13 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       row.title='Add a common 1 m time of flight. Relative outlet path delays are unchanged.';
       row.append(flight,html('span','','Include 1 m flight time'));
       flight.addEventListener('change',()=>{phaseFlight=flight.checked;redraw(id);});
+      options.append(row);
+    }
+    if(id==='group-delay'){
+      const row=html('label','hr-plot-menu-curve'), flight=html('input','');flight.type='checkbox';
+      row.title='Include common 1 m travel time for the selected output.';
+      row.append(flight,html('span','','Include 1 m flight time'));
+      flight.addEventListener('change',()=>{delayFlight=flight.checked;redraw(id);});
       options.append(row);
     }
     options.append(menuTraces);
@@ -441,6 +451,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         return t.unit==='°'?wrapPhase(phase):phase;
       })};
     });
+    if(id==='group-delay' && delayFlight) sources=sources.map(t=>groupDelayWithFlight(t));
     if (id==='driver-power') {
       const byId=new Map((result?.charts?.power??[])
         .filter(t=>['electrical-watts','acoustic-watts'].includes(t.id)).map(t=>[t.id,t]));
@@ -462,7 +473,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const quantityNames = {
       dB: 'Power response (dB)', W: id==='apparent-driver-power'?'Apparent vs driver power (W)':'Input / output power (W)',
       '°': 'Wrapped (°)', 'deg': 'Unwrapped (°)', 'm/s': 'Peak velocity (m/s)',
-      mm: 'Peak excursion (mm)', 'Ω': 'Impedance magnitude (Ω)'
+      mm: 'Peak excursion (mm)', 'Ω': 'Impedance magnitude (Ω)', ms:'Group delay (ms)'
     };
     for (const name of units) {
       const option = html('option', '', quantityNames[name] ?? (name || 'Unspecified units'));
@@ -710,7 +721,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
           next.frequency=range;
         }else{
           const anchor=high-(high-low)*(point.y-t)/innerH;
-          const signed=['dB','°','deg'].includes(zoomUnit);
+          const signed=['dB','°','deg','ms'].includes(zoomUnit);
           const range=zoomAxisRange(low,high,anchor,factor,{min:signed?-Infinity:0});
           if(!range)return;
           (next.vertical[id]||={})[zoomUnit]=range;
