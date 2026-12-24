@@ -41,13 +41,22 @@ try {
     <button id="open-app-settings" type="button" aria-haspopup="dialog" aria-controls="app-settings">Settings</button>
   </nav>
 </header>
-<div id="record-tabs" class="hr-record-tabs-host" hidden></div>
+<div id="record-strip-row">
+  <div id="record-tabs" class="hr-record-tabs-host" hidden></div>
+  <section id="record-info" hidden></section>
+</div>
 <main class="workspace" id="workspace" hidden>
   <aside class="editor-pane" aria-label="Enclosure editor">
-    <section class="pane" id="record-info" hidden></section>
+    <div id="inspector-tabs" class="pane" hidden></div>
     <section class="pane" id="record-compare" hidden></section>
+    <section class="pane" id="parameter-pane">
+      <header class="section-bar"><h2 id="inspector-panel-title">Parameters</h2></header>
+      <div id="editor"></div>
+    </section>
+  </aside>
+  <section class="chart-workspace" aria-label="Model and response">
     <section class="pane" id="system-model-pane">
-      <header class="section-bar system-model-bar"><h2>System model</h2>
+      <header class="section-bar system-model-bar"><div class="system-model-heading"><h2>System model</h2><span id="inspector-topology-caption" hidden></span></div>
         <div id="model-views" role="group" aria-label="System model view">
           <button type="button" id="model-geometry" aria-pressed="true" aria-controls="schematic" title="Show the size-changing model of this record">Size model</button>
           <button type="button" id="model-topology" aria-pressed="false" aria-controls="schematic-topology" title="Show the same reference diagram as the New Record wizard">Topology diagram</button>
@@ -56,12 +65,7 @@ try {
       <div id="schematic"></div>
       <div id="schematic-topology" hidden></div>
     </section>
-    <section class="pane" id="parameter-pane">
-      <header class="section-bar"><h2>Parameters</h2></header>
-      <div id="editor"></div>
-    </section>
-  </aside>
-  <section class="pane charts-pane" aria-label="Response graphs">
+    <section class="pane charts-pane" aria-label="Response graphs">
     <header class="section-bar"><h2>Response</h2><span title="Calculations run on your device, not on a server.">Local Python solver</span></header>
     <p id="welcome" role="status" hidden></p>
     <div id="plots"></div>
@@ -69,6 +73,7 @@ try {
     <details class="fine-print"><summary>About the preview</summary>
       <p>The New Record menu lists supported templates. Curve availability depends on topology. Save As creates a Preview JSON record, not a stock Hornresp import file. A fresh browser session opens an example series sixth-order bandpass and tapped horn with the same driver. Use Save As to keep a record and its comments. Based on the <a href="https://github.com/robinchrist/hornresp" rel="noreferrer" target="_blank">Python Hornresp reconstruction</a>.</p>
     </details>
+    </section>
   </section>
 </main>
 <footer id="status" role="status" aria-live="polite">Loading…</footer>

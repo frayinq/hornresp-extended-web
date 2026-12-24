@@ -39,6 +39,7 @@ export const MENU = [
     {label:"Set drive level to Xmax…",action:"xmax-drive",when:"hasEditableRecord"}
   ]],
   ["Help",[
+    {label:"Keyboard shortcuts…",action:"shortcuts"},
     {label:"Credits",action:"about"}
   ]]
 ];

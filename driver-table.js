@@ -391,15 +391,20 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   });
   actions.append(clear);
   panel.append(actions);
-  const table=el("table","hr-driver-grid"); 
-  table.setAttribute("aria-label","Driver and Thiele–Small parameters");
-  const columns=el("colgroup");
-  for(const size of ["18%","54%","28%"]) { const c=el("col"); c.style.width=size; columns.append(c); }
-  const thead=el("thead"), header=el("tr");
-  for(const label of ["Field","Entered","Resolved"]) {const th=el("th",null,label); th.scope="col"; header.append(th);}
-  thead.append(header); table.append(columns,thead);
-  const tbody=el("tbody"); table.append(tbody);
-  panel.append(table);
+  const tableGroup=el("div","hr-driver-table-columns");
+  panel.append(tableGroup);
+  function makeTable(title){
+    const table=el("table","hr-driver-grid");
+    table.setAttribute("aria-label",title);
+    const columns=el("colgroup");
+    for(const size of ["18%","54%","28%"]) {const c=el("col");c.style.width=size;columns.append(c);}
+    const thead=el("thead"), header=el("tr");
+    for(const label of ["Field","Entered","Resolved"]){const th=el("th",null,label);th.scope="col";header.append(th);}
+    thead.append(header);table.append(columns,thead);
+    const tbody=el("tbody");table.append(tbody);tableGroup.append(table);
+    return tbody;
+  }
+  let tbody=makeTable("Hornresp EM parameters");
   const status=el("p","hr-driver-line");
   status.id=prefix+"-status";
   status.setAttribute("aria-live","polite");
@@ -487,6 +492,7 @@ export function renderDriverTable({container,state,template,units="metric",onUni
     input.value=k==="Cms"?cmsFromCanonical(source[k],cmsUnit):display(source[k],factor,unit);
   }
   addRows(DRIVER_KEYS,"Hornresp E-M");
+  tbody=makeTable("Datasheet T/S and optional dimensions");
   addRows(COMMON,"Datasheet T/S");
   // The stock driver extra already contains Xmax for imported/bundled presets.
   // Use that field so editing, copying, saving and exporting retain the value.

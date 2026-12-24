@@ -217,11 +217,15 @@ function schedulePersist(){
   if(persistTimer) clearTimeout(persistTimer);
   persistTimer=setTimeout(persistRecords,220);
 }
+function editorScroller(){
+  const target=$('editor');
+  return getComputedStyle(target).overflowY==='auto'?target:target.closest('.editor-pane');
+}
 function checkpointTab(){
   const t=activeTab();
   if(!t || !current || t.kind==='comparison') return;
   t.record=current;t.roomGain=roomGain;t.history=fileActions?.captureHistory();
-  t.scrollTop=document.querySelector('.editor-pane')?.scrollTop||0;
+  t.scrollTop=editorScroller()?.scrollTop||0;
 }
 function ensureTabSpace(){
   if(tabs.length>=maxTabs) throw new Error("There are 20 open tabs. Close a tab before opening another.");
@@ -400,7 +404,7 @@ function selectRecordTab(id){
   if(tab.kind==='comparison'){
     inlineCompare.hasPlot=false;stopWaiting();current=null;roomGain=null;
     $('workspace').hidden=false;$('record-compare').hidden=false;
-    $('system-model-pane').hidden=true;$('parameter-pane').hidden=true;
+    $('system-model-pane').hidden=true;$('parameter-pane').hidden=true;$('inspector-tabs').hidden=true;$('inspector-topology-caption').hidden=true;
     $('clear-room-gain').hidden=true;fileActions?.resetHistory(null);
     renderRecordTabs();syncMenu();schedulePersist();runComparison(tab);
     return;
@@ -412,7 +416,7 @@ function selectRecordTab(id){
   $('schematic').replaceChildren();
   activate(tab.record,{restore:tab.history});
   $('clear-room-gain').hidden=!roomGain;
-  const pane=document.querySelector('.editor-pane');
+  const pane=editorScroller();
   if(pane) pane.scrollTop=tab.scrollTop||0;
   renderRecordTabs();schedulePersist();scheduleInlineComparison();
 }
@@ -533,6 +537,8 @@ function changed(state,{estimateOnly=false}={}) {
   $('workspace').hidden=false;
   $('system-model-pane').hidden=!!current.stockReadOnly;
   $('parameter-pane').hidden=!!current.stockReadOnly;
+  $('inspector-tabs').hidden=!!current.stockReadOnly;
+  $('inspector-topology-caption').hidden=!!current.stockReadOnly;
   updateSchematic();
   if(loadingRecord && tab?.cached?.key===bandKey()){
     stopWaiting();showResult(tab.cached.result);
@@ -649,12 +655,13 @@ function startNewRecord(){
 function showEditorInputs() {
   ensureCurrent();
   if(current.stockReadOnly)return;
-  const target=$('editor'), pane=target.closest('.editor-pane');
+  const target=$('editor'), pane=editorScroller();
   // On desktop the document is intentionally not a user-scrollable surface.
   // scrollIntoView without a container restriction also scrolls that surface
   // despite overflow:hidden, making the main toolbar unreachable by wheel.
   if(pane && getComputedStyle(pane).overflowY==='auto'){
-    pane.scrollTop+=target.getBoundingClientRect().top-pane.getBoundingClientRect().top;
+    if(pane===target)pane.scrollTop=0;
+    else pane.scrollTop+=target.getBoundingClientRect().top-pane.getBoundingClientRect().top;
   }else target.scrollIntoView({block:'start'});
 }
 function ensureCurrent() {
@@ -1087,7 +1094,7 @@ async function initialize() {
     renderSchematic=visuals.renderSchematic;
     catalog=await workerCall('catalog');
     if(!Array.isArray(catalog?.templates)||!catalog.templates.length) throw new Error(catalog?.error||'No enclosure templates are available.');
-    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
+    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),inspectorTabs:$('inspector-tabs'),topologyCaption:$('inspector-topology-caption'),panelTitle:$('inspector-panel-title'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
     editor.setUnits(unitSettings.active);
     compareUI=compareView.createRecordCompare({host:$('record-compare'),onSelection:changeComparison});
     recordTabUI=tabViews.createRecordTabs({
@@ -1107,7 +1114,7 @@ async function initialize() {
           return;
         }
         const t=activeTab();if(t)t.cached=null;
-        const pane=document.querySelector('.editor-pane'), top=pane?.scrollTop;
+        const pane=editorScroller(), top=pane?.scrollTop;
         const page=document.scrollingElement, pageTop=page?.scrollTop;
         activate(state,{edit:true});
         if(pane) pane.scrollTop=top;

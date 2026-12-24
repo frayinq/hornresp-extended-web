@@ -584,3 +584,156 @@ html #editor select.hr-unit-select:focus-visible,html #wizard select.hr-unit-sel
 .hr-settings-row select,.hr-settings-row button{width:100%;min-width:0}
 .hr-settings-row input[type=checkbox]{justify-self:end;width:1.05rem;height:1.05rem;accent-color:var(--accent)}
 @media(max-width:490px){.hr-settings-row{grid-template-columns:1fr;gap:.35rem}.hr-settings-row input[type=checkbox]{justify-self:start}}
+
+/* Shared record context, persistent model, independent editing tabs. */
+.editor-header .editor-record-name{font-size:.92rem;margin:.08rem 0 .4rem}
+.editor-inspector-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.18rem;padding:0 0 .4rem;border-bottom:1px solid var(--line);margin-bottom:.4rem;position:sticky;top:0;z-index:3;background:var(--paper)}
+html .editor-inspector-tab{width:100%;min-width:0;padding:.38rem .2rem;white-space:normal;font-weight:550;font-size:.84rem}
+html .editor-inspector-tab[aria-selected=true]{background:var(--hr-theme-plot-button-on,var(--panel));color:var(--ink);border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+.editor-inspector-panel{min-width:0}
+.editor-inspector-panel>fieldset{margin:.2rem 0}
+.editor-inline-signal .hr-signal-form{gap:.36rem}
+.hr-driver-table-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;align-items:start}
+#editor .hr-driver-table-columns .hr-driver-grid{max-inline-size:none}
+@container hr-controls (min-width:32rem){
+  #editor .hr-driver-table-columns{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #editor .hr-driver-table-columns .hr-driver-grid col:nth-child(1){width:20%!important}
+  #editor .hr-driver-table-columns .hr-driver-grid col:nth-child(2){width:56%!important}
+  #editor .hr-driver-table-columns .hr-driver-grid col:nth-child(3){width:24%!important}
+  #editor .hr-driver-table-columns .hr-driver-grid :is(th,td){padding:.12rem .1rem;font-size:.76rem;overflow-wrap:anywhere}
+  #editor .hr-driver-table-columns .hr-driver-entry{gap:.15rem}
+  #editor .hr-driver-table-columns input.editor-number{min-width:2rem}
+}
+@media(min-width:1001px) and (min-height:650px){
+  .editor-pane{overflow:hidden}
+  .editor-pane>#record-info,.editor-pane>#system-model-pane{flex:none}
+  .editor-pane>#parameter-pane{display:flex;flex-direction:column;flex:1 1 0;min-height:0}
+  #parameter-pane>.section-bar{flex:none}
+  #editor{flex:1 1 0;min-height:0;overflow:auto;scrollbar-gutter:stable;overflow-anchor:none}
+  .editor-pane .hr-record-info{grid-template-columns:minmax(0,6rem) minmax(0,1fr);align-items:center;gap:.2rem .4rem;padding:.32rem .45rem}
+  .editor-pane .hr-record-info-heading{grid-column:1/-1;margin:0}
+  .editor-pane .hr-record-info-comments{min-height:1.75rem;height:1.85rem;max-height:3.25rem}
+  #system-model-pane :is(.hr-schematic-svg,.hr-topology-svg){max-height:18vh;max-width:100%}
+  #schematic,#schematic-topology{max-height:24vh;overflow:auto}
+}
+/* Each length visibly joins the area station above it to the next station. */
+#editor .editor-connected-grid{display:table;table-layout:fixed}
+#editor .editor-connected-grid :is(thead,tbody){display:table-row-group}
+#editor .editor-connected-grid colgroup{display:table-column-group}
+#editor .editor-connected-grid tr{display:table-row}
+#editor .editor-connected-grid :is(td,th){display:table-cell;width:auto!important;vertical-align:middle;padding:.24rem .25rem;overflow-wrap:anywhere}
+#editor .editor-connected-grid .editor-geometry-col-station{width:23%}
+#editor .editor-connected-grid .editor-geometry-col-area{width:49%}
+#editor .editor-connected-grid .editor-geometry-col-flare{width:28%}
+#editor .editor-connected-grid .editor-geometry-pair{background:color-mix(in srgb,var(--paper) 78%,var(--accent) 22%);border-bottom:1px solid var(--line)}
+#editor .editor-connected-grid .editor-geometry-station-only{border-bottom:1px solid var(--line)}
+#editor .editor-connected-grid .editor-geometry-station-only .editor-geometry-station{font-weight:650}
+#editor .editor-connected-grid .editor-geometry-segment{padding-inline-start:.65rem}
+.editor-segment-connection{display:block;font-weight:400;font-size:.72rem;color:var(--muted);white-space:nowrap}
+.editor-station-note{color:var(--muted);font-size:.76rem}
+#editor .editor-connected-grid .editor-geometry-flare>.editor-field>.editor-table-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#editor .editor-connected-grid .editor-geometry-flare select{min-width:0}
+
+
+/* A 1080p-class desktop still has room for two full-width numeric entries.
+   At narrower sidebar widths place each resolved reading above its input;
+   preserve the longer, untruncated numeric input and its full unit selector. */
+@container hr-controls (min-width:25rem) and (max-width:31.999rem){
+  #editor .hr-driver-table-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:.52rem}
+  #editor .hr-driver-table-columns .hr-driver-grid,
+  #editor .hr-driver-table-columns .hr-driver-grid tbody{display:block;min-width:0}
+  #editor .hr-driver-table-columns .hr-driver-grid :is(colgroup,thead){display:none}
+  #editor .hr-driver-table-columns .hr-driver-grid tr{display:grid;grid-template-columns:1fr auto;gap:.1rem .22rem;padding:.08rem .15rem;border-bottom:1px solid var(--line);align-items:center}
+  #editor .hr-driver-table-columns .hr-driver-grid :is(th,td){padding:0;min-width:0;width:auto!important}
+  #editor .hr-driver-table-columns .hr-driver-grid .hr-driver-section{display:block;border:0;margin-bottom:.2rem}
+  #editor .hr-driver-table-columns .hr-driver-grid tr:not(.hr-driver-section)>th{grid-column:1;grid-row:1;font-size:.78rem}
+  #editor .hr-driver-table-columns .hr-driver-grid tr:not(.hr-driver-section)>td:nth-child(2){grid-column:1/-1;grid-row:2}
+  #editor .hr-driver-table-columns .hr-driver-grid .hr-driver-value{grid-column:2;grid-row:1;text-align:right;font-size:.71rem}
+  #editor .hr-driver-table-columns .hr-driver-entry{gap:.2rem}
+  #editor .hr-driver-table-columns input.editor-number{flex:1 1 0;min-width:3rem}
+}
+@media(min-width:1001px) and (min-height:650px){#editor{scroll-padding-top:3rem}}
+
+
+/* Workshop navigation and record notes. All parameter views share the same
+   dedicated tab row, while project notes live next to the open record tabs. */
+#inspector-tabs{flex:none}
+#inspector-tabs .editor-inspector-tabs{position:static;margin:0;padding:.3rem;gap:.22rem;border:0}
+#inspector-tabs .editor-inspector-tab{min-height:2.15rem;font-size:.84rem}
+#record-strip-row{display:flex;align-items:stretch;min-width:0;background:var(--hr-theme-top-bar,var(--surface));border-bottom:1px solid var(--line);position:relative;z-index:5;flex:none}
+#record-strip-row:has(#record-tabs[hidden]){display:none}
+#record-strip-row #record-tabs{flex:1 1 auto;min-width:0}
+#record-strip-row .hr-record-tabstrip{border-bottom:0}
+#record-strip-row #record-info{flex:none;align-self:center;position:relative;margin-inline:.35rem .55rem}
+#record-strip-row .hr-record-info-summary{list-style:none;font:inherit;font-size:.84rem;font-weight:550;cursor:pointer;white-space:nowrap;padding:.32rem .48rem;border:1px solid transparent;border-radius:.22rem;color:var(--ink)}
+#record-strip-row .hr-record-info-summary::-webkit-details-marker{display:none}
+#record-strip-row .hr-record-info-summary:is(:hover,:focus-visible),#record-strip-row .hr-record-info-details[open] .hr-record-info-summary{background:var(--hr-theme-button-hover,var(--panel));border-color:var(--line)}
+#record-strip-row .hr-record-info-summary::before{content:"";display:inline-block;width:.75rem;height:.84rem;border:1px solid currentColor;border-radius:.08rem;margin-inline-end:.36rem;vertical-align:-.12rem;background:linear-gradient(currentColor,currentColor) center 35%/65% 1px no-repeat,linear-gradient(currentColor,currentColor) center 65%/65% 1px no-repeat}
+#record-strip-row .hr-record-info-details[open]>.hr-record-info{position:absolute;top:calc(100% + .3rem);right:0;width:min(27rem,calc(100vw - 1.2rem));z-index:20;display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;border:1px solid var(--line-strong);background:var(--paper);padding:.75rem;box-shadow:0 6px 22px #0005;box-sizing:border-box}
+#record-strip-row .hr-record-info-comments{min-height:7.25rem;max-height:36vh;resize:vertical}
+#record-strip-row .hr-record-info-label:nth-of-type(2){margin-top:.3rem}
+#inspector-panel-title{font-size:.9rem}
+
+/* Independent model and graph workspace. No model or record notes consume
+   the parameter inspector's height. Keep the drawing beside its dimensions. */
+.chart-workspace{min-width:0;display:flex;flex-direction:column;gap:.55rem}
+.chart-workspace>#system-model-pane{flex:none;min-width:0}
+.system-model-heading{display:flex;align-items:baseline;gap:.55rem;min-width:0;flex-wrap:wrap}
+#inspector-topology-caption{font-size:.78rem;color:var(--muted);font-weight:500;overflow-wrap:anywhere}
+#schematic>.hr-schematic-figure{max-width:none;width:100%;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:.75rem;align-items:center;min-width:0}
+#schematic>.hr-schematic-figure>.hr-schematic-svg{grid-column:1;grid-row:1;width:100%;height:clamp(7rem,15.5vh,12.25rem);max-width:100%;max-height:none}
+#schematic>.hr-schematic-figure:not(:has(.hr-schematic-readouts))>.hr-schematic-svg{grid-column:1/-1}
+#schematic .hr-schematic-readouts{grid-column:2;grid-row:1;margin:0;padding:.12rem .25rem .1rem .7rem;border-top:0;border-left:1px solid var(--line);max-height:clamp(7rem,15.5vh,12.25rem);overflow:auto;scrollbar-gutter:stable}
+#schematic .hr-schematic-readouts .hr-schematic-measures{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.45rem;row-gap:.12rem;font-size:.78rem}
+#schematic .hr-schematic-readout+ .hr-schematic-readout{border-top:1px solid var(--line);padding-top:.28rem}
+#schematic .hr-schematic-fit-warning{grid-row:2;grid-column:1/-1;margin:.25rem 0 0;font-size:.78rem}
+#schematic-topology{max-height:clamp(9rem,20vh,14.5rem);overflow:auto}
+#schematic-topology>.hr-topology-diagram{max-width:none}
+#schematic-topology .hr-topology-diagram{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:.75rem;align-items:start}
+#schematic-topology .hr-topology-svg{max-height:clamp(7rem,15.5vh,12.25rem);width:100%}
+@media(min-width:1001px) and (min-height:650px){
+  .editor-pane>#inspector-tabs{flex:none}
+  #editor{scroll-padding-top:.5rem}
+  .chart-workspace{min-height:0;overflow:hidden}
+  .chart-workspace>.charts-pane{flex:1 1 0;min-height:0;overflow:auto}
+}
+@media(max-width:850px){
+  #schematic>.hr-schematic-figure,#schematic-topology .hr-topology-diagram{grid-template-columns:minmax(0,1fr)}
+  #schematic .hr-schematic-readouts{grid-column:1;grid-row:2;max-height:none;overflow:visible;border-left:0;border-top:1px solid var(--line);padding:.3rem}
+  #schematic .hr-schematic-fit-warning{grid-row:3}
+  #schematic-topology{max-height:none;overflow:visible}
+}
+.workspace:has(#parameter-pane[hidden]):has(#record-compare[hidden]){grid-template-columns:minmax(0,1fr)}
+.workspace:has(#parameter-pane[hidden]):has(#record-compare[hidden])>.editor-pane{display:none}
+
+/* Keep stations and connecting lengths in distinct, independently readable groups. */
+.editor-path-groups{display:grid;grid-template-columns:minmax(0,1fr);gap:.55rem;align-items:start;min-width:0}
+.editor-path-group{border:1px solid var(--line);padding:.24rem .3rem;min-width:0}
+.editor-path-group .editor-grid-caption{text-align:left;font-weight:650;font-size:.85rem;padding:.28rem .18rem .35rem;color:var(--ink)}
+#editor .editor-area-grid .editor-geometry-col-station{width:22%}
+#editor .editor-area-grid .editor-geometry-col-area{width:78%}
+#editor .editor-length-grid .editor-geometry-col-segment{width:19%}
+#editor .editor-length-grid .editor-geometry-col-length{width:51%}
+#editor .editor-length-grid .editor-geometry-col-flare{width:30%}
+#editor .editor-length-grid .editor-geometry-pair{background:transparent}
+#editor .editor-length-grid .editor-geometry-segment{padding-inline-start:.25rem}
+#editor .editor-path-group .editor-geometry-grid thead th{padding-inline-start:.25rem;font-size:.77rem;color:var(--muted)}
+#editor .editor-path-group .editor-geometry-grid tr:last-child{border-block-end:0}
+@container(min-width:21rem){
+  #editor .editor-area-grid .editor-numeric-row{grid-template-columns:minmax(1.75rem,1fr) clamp(4rem,30%,5.4rem) var(--hr-unit-selector-width);gap:.3rem}
+  #editor .editor-area-grid .editor-numeric-row>.editor-range{grid-column:1;grid-row:1}
+  #editor .editor-area-grid .editor-numeric-row>.editor-number{grid-column:2;grid-row:1}
+  #editor .editor-area-grid .editor-numeric-row>.hr-input-unit{grid-column:3;grid-row:1}
+}
+@container(min-width:48rem){
+  .editor-path-groups{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+}
+
+/* With the fixed model above the chart area, scroll the graph grid rather than
+   squeezing the plot figures and letting legends cross their tile borders. */
+@media(min-width:1001px) and (min-height:650px){
+  .chart-workspace #plots.hr-plot-dashboard{flex:1 0 auto;min-height:auto}
+  .chart-workspace .hr-plot-grid{grid-auto-rows:minmax(13rem,1fr);flex:1 0 auto;min-height:auto}
+  .chart-workspace .hr-plot{min-height:13rem}
+  .chart-workspace .hr-plot:has(.hr-plot-legend>.hr-trace-toggle:nth-child(5)){min-height:14.5rem}
+}

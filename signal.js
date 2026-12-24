@@ -44,7 +44,7 @@ const el=(tag,caption,cls)=>{
   if(cls)n.className=cls;
   return n;
 };
-export function showSignal(dialog,{record,apply}){
+export function showSignal(dialog,{record,apply,embedded=false}){
   const rows=record.drivers?.rows??[{mount:'single'}],count=rows.length;
   const draft=cleanSignal(record.signal,count)??{system:blank(),independent:false,mounts:{}};
   const invoker=document.activeElement;
@@ -52,7 +52,7 @@ export function showSignal(dialog,{record,apply}){
   dialog.replaceChildren();
   const form=el('form',null,'hr-signal-form');
   const title=el('h2','Signal · Filters and delay');
-  title.id='hr-signal-title';
+  title.id=embedded?'hr-signal-inline-title':'hr-signal-title';
   const hint=el('p','Parametric peaking EQ changes both gain and phase. Settings are saved with this record.');
   const address=el('label','Apply to ');
   const select=el('select');
@@ -67,14 +67,17 @@ export function showSignal(dialog,{record,apply}){
   const status=el('p',null,'hr-signal-error');status.setAttribute('role','alert');
   const actions=el('div',null,'editor-actions');
   const reset=btn('Clear all');
-  const cancel=btn('Cancel',()=>dialog.close());
+  const cancel=btn(embedded?'Reset draft':'Cancel',()=>{
+    if(embedded)showSignal(dialog,{record,apply,embedded});else dialog.close();
+  });
   const save=el('button','Apply');save.type='submit';
   actions.append(reset,cancel,save);
-  form.append(title,hint);
+  if(!embedded)form.append(title);
+  form.append(hint);
   if(count>1)form.append(modeLabel,modelNote);
   form.append(address,content,footnote,status,actions);
   dialog.append(form);
-  dialog.setAttribute('aria-labelledby',title.id);
+  if(!embedded)dialog.setAttribute('aria-labelledby',title.id);
   function btn(label,fn){
     const b=el('button',label);b.type='button';if(fn)b.addEventListener('click',fn);return b;
   }
@@ -147,9 +150,12 @@ export function showSignal(dialog,{record,apply}){
     e.preventDefault();
     try{
       apply(cleanSignal({...draft,mounts:count===1||draft.independent?draft.mounts:{}},count));
-      dialog.close();
+      if(!embedded)dialog.close();
     }catch(error){status.textContent=error.message;}
   });
-  dialog.addEventListener('close',()=>invoker?.isConnected&&invoker.focus({preventScroll:true}),{once:true});
-  setOpt();render();dialog.showModal();select.focus({preventScroll:true});
+  setOpt();render();
+  if(!embedded){
+    dialog.addEventListener('close',()=>invoker?.isConnected&&invoker.focus({preventScroll:true}),{once:true});
+    dialog.showModal();select.focus({preventScroll:true});
+  }
 }

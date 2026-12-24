@@ -33,9 +33,10 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
   tabsHost.replaceChildren(strip);
 
   const info=el("section","hr-record-info");
-  const heading=el("h3","hr-record-info-heading","Record info");
-  heading.id=uid+"-heading";
-  info.setAttribute("aria-labelledby",heading.id);
+  const details=el("details","hr-record-info-details");
+  const disclosure=el("summary","hr-record-info-summary","Record notes");
+  disclosure.id=uid+"-heading";
+  info.setAttribute("aria-labelledby",disclosure.id);
   const nameLabel=el("label","hr-record-info-label","Record name");
   const name=el("input","hr-record-info-name");
   name.type="text";
@@ -47,15 +48,22 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
   const commentsLabel=el("label","hr-record-info-label","Comments");
   const comments=el("textarea","hr-record-info-comments");
   comments.id=uid+"-comments";
-  comments.rows=3;
+  comments.rows=7;
   comments.maxLength=COMMENTS_LIMIT;
-  comments.placeholder="Add notes about this record…";
+  comments.placeholder="Add enclosure dimensions, design notes, or test results…";
   comments.title="Plain-text notes saved with this record.";
   commentsLabel.htmlFor=comments.id;
-  info.append(heading,nameLabel,name,commentsLabel,comments);
+  info.append(nameLabel,name,commentsLabel,comments);
+  details.append(disclosure,info);
+  globalThis.document?.addEventListener?.("pointerdown",event=>{
+    if(details.open&&!details.contains(event.target))details.open=false;
+  });
+  details.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&details.open){event.preventDefault();details.open=false;disclosure.focus({preventScroll:true});}
+  });
   infoHost.id ||= uid+"-panel";
   infoHost.setAttribute("role","tabpanel");
-  infoHost.replaceChildren(info);
+  infoHost.replaceChildren(details);
   infoHost.hidden=true;
   if(compareHost) {
     compareHost.id ||= uid+"-compare-panel";
@@ -189,6 +197,7 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
     const isComparison=current?.kind==="comparison";
     const metaId=current && !isComparison ? activeId : null;
     const changedRecord=activeMetaId!==metaId;
+    if(changedRecord)details.open=false;
     activeMetaId=metaId;
     infoHost.hidden=metaId==null;
     if(compareHost) {

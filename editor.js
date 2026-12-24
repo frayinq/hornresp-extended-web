@@ -1,6 +1,7 @@
 const { ampPowerEstimate } = await import(new URL("./amp-power.js"+new URL(import.meta.url).search,import.meta.url));
 const {unitOptions,resolveUnit,normalizeUnitProfile}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 /** Hornresp geometry editor and draft-only New Record wizard. */
+const {showSignal}=await import(new URL("./signal.js"+new URL(import.meta.url).search,import.meta.url));
 const { DRIVER_KEYS, renderDriverTable } = await import(new URL("./driver-table.js"+new URL(import.meta.url).search,import.meta.url));
 const diagramModule = (path) => new URL(path+new URL(import.meta.url).search,import.meta.url);
 const { relativeSliderValue, fineSliderValue, sliderPosition, sliderZeroStep, heldEdgeTick, sliderLimitPosition, sliderRestPosition, sliderGesturePosition } = await import(diagramModule("./relative-slider.js"));
@@ -320,7 +321,7 @@ function showParam(p, values) {
   return Object.entries(p.showWhen).every(([k,v]) => matches(v,values[k]));
 }
 
-export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {}, onUnitChange = () => {} }) {
+export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {}, onUnitChange = () => {}, inspectorTabs = null, topologyCaption = null, panelTitle = null }) {
   const T = new Map((catalog?.templates || []).map((t) => [t.id,t]));
   if (!T.size) throw new Error("No Hornresp templates were supplied.");
   if (!container || !wizard) throw new Error("The record editor and wizard need a container.");
@@ -328,6 +329,9 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   const dialog = wizard.tagName === "DIALOG" ? wizard : wizard.closest?.("dialog");
   let serial = 0, units = "metric", active = newEditorRecord(T.values().next().value);
   let paramGroup, selectedParam;
+  let inspectorView="driver";
+  const inspectorScroll={driver:0,enclosure:0,signal:0};
+  const editorScroller=()=>getComputedStyle(container).overflowY==="auto"?container:container.closest(".editor-pane");
   const tapWarnings=new WeakSet();
   const sharedChamberWarnings=new WeakSet();
   const lastThroat=new WeakMap();
@@ -520,7 +524,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     function restoreDragScroll(gesture){
         if(!gesture)return;
         for(const [node,top,left] of gesture.scroll){node.scrollTop=top;node.scrollLeft=left;}
-        const panel=gesture.scroll.find(([node])=>node.matches(".editor-pane,.editor-step"))?.[0];
+        const panel=gesture.scroll.find(([node])=>node.matches("#editor,.editor-pane,.editor-step"))?.[0];
         if(panel&&slider.isConnected)panel.scrollTop+=slider.getBoundingClientRect().top-gesture.anchorTop;
       }
     function setSliderValue(x) {
@@ -850,11 +854,17 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       tableBox.setAttribute("role","region");
       tableBox.setAttribute("aria-label",(path.label || path.group)+" segment geometry");
       box.append(tableBox);
-      const body=shellTable(tableBox,null,[
-        {key:"station",label:"Station"},{key:"area",label:"Area"},
-        {key:"segment",label:"Segment"},{key:"length",label:"Length"},
-        {key:"flare",label:"Flare"}
-      ],"editor-geometry-grid");
+      const groups=el("div","editor-path-groups");
+      tableBox.append(groups);
+      const stationGroup=el("div","editor-path-group");
+      const segmentGroup=el("div","editor-path-group");
+      groups.append(stationGroup,segmentGroup);
+      const stationBody=shellTable(stationGroup,"Cross-sectional areas",[
+        {key:"station",label:"Station"},{key:"area",label:"Area"}
+      ],"editor-geometry-grid editor-connected-grid editor-area-grid");
+      const body=shellTable(segmentGroup,"Segment lengths",[
+        {key:"segment",label:"Segment"},{key:"length",label:"Length"},{key:"flare",label:"Flare profile"}
+      ],"editor-geometry-grid editor-connected-grid editor-length-grid");
       function addArea(row,n) {
         rowLabel(row,n.label,"station");
         const td=el("td","editor-geometry-area");
@@ -867,17 +877,16 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       function addStationOnly(n) {
         const row=el("tr","editor-geometry-station-only");
         addArea(row,n);
-        const empty=el("td","editor-geometry-empty","—");
-        empty.colSpan=3; row.append(empty);
-        body.append(row);
+        stationBody.append(row);
       }
       for (let i=0;i<list.length;i++) {
         const segment=list[i], idx=i+offset;
         const label="L"+idx+(idx<9 ? "" : "–")+(idx+1);
         if(i>0 && start[i]!==end[i-1]) addStationOnly(end[i-1]);
+        addStationOnly(start[i]);
         const row=el("tr","editor-geometry-pair");
-        addArea(row,start[i]);
         rowLabel(row,label,"segment");
+
         const lengthCell=el("td","editor-geometry-length");
         numeric(lengthCell,{label:label+" · Length",unit:"cm",unitKey:"geometry:"+path.group+":"+label+":length",min:.0001,max:1e7,table:true,
           rangeMax:Math.min(1e7,Math.max(segment.l*3,1)),tip:"Length along the acoustic path between the two stations."},
@@ -989,10 +998,62 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     updateActivePower=()=>{};
     const model = template(active);
     dismissTooltip(); container.replaceChildren();
-    const header = el("div","editor-header");
-    header.append(el("h3","editor-record-name",model.label));
-    container.append(header);
-    const wrapper = el("div","editor-form"); container.append(wrapper);
+    if(topologyCaption){topologyCaption.textContent=model.label;topologyCaption.hidden=false;}
+    else {const header = el("div","editor-header");header.append(el("h3","editor-record-name",model.label));container.append(header);}
+    const tabs=el("div","editor-inspector-tabs");
+    tabs.setAttribute("role","tablist");
+    tabs.setAttribute("aria-label","Record parameter views");
+    const views=[["driver","Driver"],["enclosure","Enclosure"],["signal","Signal & Power"]];
+    const panels={},buttons={};
+    if(inspectorTabs){inspectorTabs.replaceChildren(tabs);inspectorTabs.hidden=false;}
+    else container.append(tabs);
+    for(const [key,label] of views){
+      const button=el("button","editor-inspector-tab",label);button.type="button";
+      button.id=prefix+"-inspector-tab-"+key;
+      button.setAttribute("role","tab");
+      const panel=el("div","editor-form editor-inspector-panel");
+      panel.id=prefix+"-inspector-"+key;
+      panel.setAttribute("role","tabpanel");
+      panel.setAttribute("aria-labelledby",button.id);
+      button.setAttribute("aria-controls",panel.id);
+      buttons[key]=button;panels[key]=panel;tabs.append(button);container.append(panel);
+      button.addEventListener("click",()=>chooseInspector(key,true));
+      button.addEventListener("keydown",e=>{
+        const i=views.findIndex(([k])=>k===key);
+        const index=e.key==="ArrowLeft"?(i+views.length-1)%views.length:e.key==="ArrowRight"?(i+1)%views.length:e.key==="Home"?0:e.key==="End"?views.length-1:-1;
+        if(index<0)return;e.preventDefault();chooseInspector(views[index][0],true);buttons[views[index][0]].focus({preventScroll:true});
+      });
+    }
+    let signalSignature="";
+    function chooseInspector(key,restore){
+      if(restore){inspectorScroll[inspectorView]=editorScroller()?.scrollTop||0;}
+      inspectorView=key;
+      if(panelTitle)panelTitle.textContent={driver:"Driver parameters",enclosure:"Enclosure parameters",signal:"Signal and power"}[key];
+      for(const [k] of views){
+        panels[k].hidden=k!==key;
+        buttons[k].setAttribute("aria-selected",String(k===key));
+        buttons[k].tabIndex=k===key?0:-1;
+      }
+      dismissTooltip();
+      if(key==="signal")refreshSignal();
+      if(restore){const scroller=editorScroller();if(scroller)scroller.scrollTop=inspectorScroll[key]||0;}
+    }
+    const wrapper=panels.enclosure;
+    const signalPanel=panels.signal;
+    const signalHost=el("fieldset","editor-inline-signal");
+    signalHost.append(el("legend",null,"Filters and delay"));
+    const signalBody=el("div","editor-inline-signal-body");
+    signalHost.append(signalBody);
+    function refreshSignal(){
+      const signature=JSON.stringify([active.drivers?.rows?.map(r=>r.mount),active.signal]);
+      if(signature===signalSignature)return;
+      signalSignature=signature;
+      showSignal(signalBody,{record:active,embedded:true,apply:signal=>{
+        const scroller=editorScroller(),top=scroller?.scrollTop||0;
+        if(signal)active.signal=copy(signal);else delete active.signal;
+        renderEditor();if(scroller)scroller.scrollTop=top;notify();
+      }});
+    }
     for (const p of (model.params || []).filter((p)=>groupFor(p)==="radiation" && showParam(p,active.values))) {
       field(wrapper,p,active,notify,false);
     }
@@ -1005,7 +1066,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       repaintGeometry=()=>{
         const focus=document.activeElement;
         const key=controls.contains(focus) ? focus.dataset?.editorGeometryFocus : "";
-        const scroller=controls.closest(".editor-pane");
+        const scroller=editorScroller();
         const top=scroller?.scrollTop ?? 0;
         const pathScroll=new Map([...controls.querySelectorAll(".editor-geometry-scroll")].map(node=>
           [node.dataset.editorGeometryPath,node.scrollLeft]));
@@ -1028,7 +1089,9 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       settingsHost.append(el("legend",null,model.family==="direct"?"Enclosure geometry":"Horn geometry"));
       wrapper.append(settingsHost);
     }
-    driverPanel(wrapper,active,notify,{repaintGeometry,registerArrangement:fn=>{repaintArrangement=fn;}});
+    driverPanel(panels.driver,active,notify,{driveParent:signalPanel,repaintGeometry,registerArrangement:fn=>{repaintArrangement=fn;}});
+    signalPanel.append(signalHost);
+    chooseInspector(inspectorView,false);
     if (!pool.length) return;
     const settings=el("fieldset","editor-parameters");
     settings.append(el("legend",null,"Additional model settings"));
@@ -1073,7 +1136,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   function keepInPlace(anchor, action) {
     const scrollers=[];
     for(let e=anchor;e;e=e.parentElement) {
-      if(e.matches(".editor-pane,.editor-step")) scrollers.push([e,e.scrollTop]);
+      if(e.matches("#editor,.editor-pane,.editor-step")) scrollers.push([e,e.scrollTop]);
     }
     const fixed=scrollers.find(([e])=>/(auto|scroll)/.test(getComputedStyle(e).overflowY))?.[0]
       || document.scrollingElement;
@@ -1228,7 +1291,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     function render() {
       const focus=document.activeElement;
       const key=controls.contains(focus) ? focus.dataset?.editorArrangementFocus : "";
-      const scroller=controls.closest(".editor-step,.editor-pane");
+      const scroller=controls.closest(".editor-step")||editorScroller();
       const scrollTop=scroller?.scrollTop ?? 0;
       dismissTooltip();controls.replaceChildren();
       const n=tapCount(), config=readArrangement(state,n);
@@ -1344,14 +1407,16 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     render();
     return render;
   }
-  function driverPanel(parent,state,onEdit,{repaintGeometry=()=>{},registerArrangement=()=>{}}={}) {
+  function driverPanel(parent,state,onEdit,{driveParent=parent,repaintGeometry=()=>{},registerArrangement=()=>{}}={}) {
     const model=template(state);
     const driver=(model.params || []).filter(p=>groupFor(p)==="driver" && showParam(p,state.values));
     const arrangements=arrangementAvailable(model);
     let updatePower=()=>{};
     const edited=()=>{updatePower();onEdit();};
-    if (arrangements) registerArrangement(driverArrangementPanel(parent,state,edited,repaintGeometry));
-    if (!driver.length) return arrangements;
+    if (!driver.length) {
+      if(arrangements) registerArrangement(driverArrangementPanel(parent,state,edited,repaintGeometry));
+      return arrangements;
+    }
     if (driver.some(isTS)) {
       const section=el("fieldset","editor-driver");
       section.append(el("legend",null,"Driver / T-S parameters"));
@@ -1359,11 +1424,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       section.append(controls);parent.append(section);
       renderDriverTable({container:controls,state,template:model,units,changed:edited,setStatus,onUnitChange});
     }
+    if (arrangements) registerArrangement(driverArrangementPanel(parent,state,edited,repaintGeometry));
     const drive=driver.filter(p=>!isTS(p));
     if (drive.length) {
       const section=el("fieldset","editor-drive");
       section.append(el("legend",null,"Amplifier and drive"));
-      parent.append(section);
+      driveParent.append(section);
       for (const p of drive) field(section,p,state,edited,false);
       if (drive.some(p=>p.key==="Eg")) {
         updatePower=powerReadouts(section,state);
@@ -1723,7 +1789,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   function setUnits(value) {
     const next=normalizeUnitProfile(value);
     if (JSON.stringify(normalizeUnitProfile(units))===JSON.stringify(next)) return;
-    const scroller=container.closest(".editor-pane"), top=scroller?.scrollTop;
+    const scroller=editorScroller(), top=scroller?.scrollTop;
     const focused=document.activeElement?.dataset?.unitKey;
     units=next;renderEditor();if (draft) renderWizard();
     if(scroller)scroller.scrollTop=top;
@@ -1735,13 +1801,13 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   renderEditor();
   return {load,setUnits,newRecord,getState:()=>copy(active),setSignal(signal){
     if(JSON.stringify(signal)===JSON.stringify(active.signal))return;
-    const scroller=container.closest(".editor-pane"), top=scroller?.scrollTop;
+    const scroller=editorScroller(), top=scroller?.scrollTop;
     if(signal)active.signal=copy(signal);else delete active.signal;
     renderEditor();
     if(scroller)scroller.scrollTop=top;
     notify();
   },setDriveLimit(settings,voltage,signal){
-    const scroller=container.closest(".editor-pane"),top=scroller?.scrollTop;
+    const scroller=editorScroller(),top=scroller?.scrollTop;
     if(settings)active.driveLimit=copy(settings);else delete active.driveLimit;
     if(Number.isFinite(voltage)&&voltage>0){
       active.values.Eg=voltage;
