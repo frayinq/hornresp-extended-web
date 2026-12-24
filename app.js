@@ -22,6 +22,7 @@ const unitSettingsKey='hornresp.preview.units.v2';
 const graphVisibilityKey="hornresp.preview.visible-graphs.v1";
 const rememberGraphVisibilityKey="hornresp.preview.remember-graphs.v1";
 const modelViewKey = 'hornresp.preview.system-view.v1';
+const modelAutoFitKey = 'hornresp.preview.experimental-auto-fit.v1';
 const layoutPriorityKey = 'hornresp.preview.layout-priority.v1';
 let worker, editor, plots, renderSchematic, getTopologyDiagram, getClassicTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
 let requested, calculating = false, stateRevision = 0;
@@ -163,6 +164,7 @@ function normalizeAxes(a) {
   return out;
 }
 let modelView = getLocal(modelViewKey)==='geometry'?'geometry':'topology';
+let modelAutoFit = getLocal(modelAutoFitKey)!=='false';
 let layoutPriority = getLocal(layoutPriorityKey)==='graphs'?'graphs':'controls';
 let modelDetailsOpen=false;
 function applyLayoutPriority(value){
@@ -281,6 +283,8 @@ function updateSchematic() {
   $('model-topology').disabled=!data;
   $('model-topology').setAttribute('aria-pressed',String(showTopology));
   $('model-geometry').setAttribute('aria-pressed',String(!showTopology));
+  $('model-auto-fit').hidden=showTopology||template.id!=='bp6s';
+  $('model-auto-fit').setAttribute('aria-pressed',String(modelAutoFit));
   $('schematic').hidden=showTopology;
   const reference=$('schematic-topology');
   reference.hidden=!showTopology;
@@ -291,7 +295,7 @@ function updateSchematic() {
       makeModelDetails(reference,'.hr-topology-caption','Diagram details');
     }
   }else{
-    renderSchematic($('schematic'),current,template,unitSettings.active);
+    renderSchematic($('schematic'),current,template,unitSettings.active,{autoLayout:modelAutoFit});
     makeModelDetails($('schematic'),'.hr-schematic-readouts','Measurements & details');
   }
 }
@@ -1125,6 +1129,7 @@ $('jump-system-model').addEventListener('click',()=>{
   const model=$('system-model-pane');
   if(!model.hidden)model.scrollIntoView({block:'start'});
 });
+$('model-auto-fit').addEventListener('click',()=>{modelAutoFit=!modelAutoFit;saveLocal(modelAutoFitKey,String(modelAutoFit));updateSchematic();});
 for(const view of ['geometry','topology']){
   $('model-'+view).addEventListener('click',()=>{
     if(modelView===view)return;

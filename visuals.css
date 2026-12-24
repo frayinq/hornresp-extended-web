@@ -151,3 +151,5 @@ html[data-theme="dark"] .hr-chart-xmax-label{fill:#ffb759}
 /* The plot body remains scrollable; only the axis-label gutters zoom. */
 .hr-chart-axis-zoom-x{cursor:ew-resize}
 .hr-chart-axis-zoom-y{cursor:ns-resize}
+.hr-direct-duct-outline{stroke:var(--cabinet-edge,var(--hr-v-ink))}
+.hr-direct-duct-air{stroke:color-mix(in srgb,var(--paper) 87%,#b89454)}

@@ -820,7 +820,7 @@ export function profileRadius(section, t) {
 }
 
 /** Draw a physical scale diagram from the current canonical input, not from output curves. */
-export function renderSchematic(container, state, template, units = 'metric') {
+export function renderSchematic(container, state, template, units = 'metric', {autoLayout=false}={}) {
   container.classList.add('hr-system-schematic');
   if (!state || !template) {
     container.replaceChildren(html('p','hr-visual-empty','Select an enclosure to see its schematic.'));
@@ -1052,7 +1052,7 @@ export function renderSchematic(container, state, template, units = 'metric') {
     }
   }
   const directLayout=template.family==='direct'&&!usable.length?directSizeLayout({
-    id:template.id,parts:geometry,driverArea,driverDimensions:state.hornrespDriver?.dimensionsCm,passiveArea,baffleArea,frontDepth,rearDepth
+    id:template.id,parts:geometry,autoLayout,driverArea,driverDimensions:state.hornrespDriver?.dimensionsCm,passiveArea,baffleArea,frontDepth,rearDepth
   }):null;
   if(directLayout && drawDirectSizeModel(model,directLayout,template.id,{
     lengthLabel:n=>lengthLabel(n,units),areaLabel:n=>areaLabel(n,units),volumeLabel:n=>volumeLabel(n,units)
@@ -1170,11 +1170,13 @@ export function renderSchematic(container, state, template, units = 'metric') {
   const componentSlots=(template.params||[]).filter(p=>/^(Vc\d+|Vrc|Ap\d*|Apt)$/.test(p.key)).length;
   figure.dataset.modelRows=String(Math.max(1,Math.min(3,(template.sections||[]).length||(singleLayout?1:Math.ceil(componentSlots/2)))));
   figure.append(model);
-  if(directLayout&&template.id==='bp6s')figure.append(html('p','hr-schematic-model-note','Series bandpass: P2 joins C2 and C1; P1 alone vents C1 to outside air.'));
+  if(directLayout&&template.id==='bp6s')figure.append(html('p','hr-schematic-model-note','Series bandpass: P2 joins C2 and C1; P1 alone vents C1 to outside air. Ducts use the entered area and centreline length; mitred bends and minimum half-bore mouth clearance are layout assumptions.'));
+  if(directLayout?.autoLayout)figure.append(html('p','hr-schematic-model-note','Auto layout: preview-only chamber depths and driver placement. Modeled chamber depths and driver offsets remain unchanged. '+directLayout.chambers.map(c=>c.part.label+' '+lengthLabel(c.part.depth,units)+' deep').join(' · ')+'.'));
   if(directLayout?.assumedWidth!==null&&directLayout?.assumedWidth!==undefined)
-    figure.append(html('p','hr-schematic-model-note','Rectangular chamber sections · assumed internal width '+lengthLabel(directLayout.assumedWidth,units)+'. Volumes and depths are unchanged.'));
+    figure.append(html('p','hr-schematic-model-note','Rectangular chamber sections · assumed internal width '+lengthLabel(directLayout.assumedWidth,units)+(directLayout.autoLayout?'. Volumes are unchanged.':'. Volumes and depths are unchanged.')));
   if(directLayout&&directLayout.assumedWidth===null&&directLayout.chambers.length)
     figure.append(html('p','hr-schematic-model-note','Equivalent circular chamber sections · illustrative cabinet placement.'));
+  if(directLayout&&(!state.hornrespDriver?.dimensionsCm?.diameter||!state.hornrespDriver?.dimensionsCm?.depth))figure.append(html('p','hr-schematic-fit-warning','Driver size estimated; enter measured diameter and mounting depth to check fit. Cabinet thickness and displacement are excluded.'));
   if(directLayout?.notes.length)figure.append(html('p','hr-schematic-fit-warning','Illustrative layout needs a different partition or duct route: '+directLayout.notes.join(' ')));
   if(usable.length)figure.append(html('p','hr-schematic-model-note',template.mode==='paraflex'
     ?'One physical scale. Section-local station numbers; use System Topology for the actual Paraflex connections. Cabinet folding is not specified.'
