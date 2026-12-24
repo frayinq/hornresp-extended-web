@@ -1,3 +1,4 @@
+const {buildInputOutputPower}=await import(new URL("./power-comparison.js"+new URL(import.meta.url).search,import.meta.url));
 // Comparison uses the sorted union of positive sample frequencies. Interpolation
 // is linear on the chart's log-frequency axis, and never fills missing samples.
 const finite=n=>typeof n==='number' && Number.isFinite(n);
@@ -49,13 +50,8 @@ export function buildComparisonResult(items) {
   const charts=Object.create(null), warnings=[];
   for (const {id,name,grid,result,index} of records) {
     const sourceCharts={...result.charts};
-    // Preserve both watt traces in comparison, just as the single-record
-    // graph does. The solver normally places them in the power response.
-    const existingWatts=Array.isArray(sourceCharts['driver-power'])?sourceCharts['driver-power']:[];
-    const watts=(Array.isArray(sourceCharts.power)?sourceCharts.power:[])
-      .filter(t=>['electrical-watts','acoustic-watts'].includes(t?.id)&&t.unit==='W'&&!existingWatts.some(x=>x?.id===t.id))
-      .map(t=>({...t,label:t.id==='electrical-watts'?'Electrical input (all drivers)':'Acoustic output',defaultVisible:true}));
-    if(watts.length)sourceCharts['driver-power']=[...existingWatts,...watts];
+    const power=buildInputOutputPower(result);
+    if(power.length)sourceCharts['driver-power']=power;
     for (const [panel,curves] of Object.entries(sourceCharts)) {
       if (!Array.isArray(curves)) continue;
       const occurrences=new Map(), unitCounts=new Map();

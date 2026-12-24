@@ -7,7 +7,7 @@ const panels = [
   ['impedance', 'Impedance'],
   ['velocity', 'Particle velocity'],
   ['apparent-driver-power', 'Apparent vs driver power'],
-  ['driver-power', 'Input / output power'],
+  ['driver-power', 'Input / output power & efficiency'],
   ['phase', 'Acoustic phase']
 ];
 const palette = ['#00729b', '#aa4b19', '#6b4f9a', '#237449', '#9a3659', '#826200', '#315db1', '#a32930'];
@@ -141,6 +141,7 @@ export function axisZoomHit(point,bounds){
   const {l,t,innerW,innerH,w,h}=bounds;
   if(point.y>=t+innerH&&point.y<=h&&point.x>=l&&point.x<=l+innerW)return 'x';
   if(point.x>=0&&point.x<l&&point.y>=t&&point.y<=t+innerH)return 'y';
+  if(bounds.percentAxis&&point.x>l+innerW&&point.x<=w&&point.y>=t&&point.y<=t+innerH)return 'percent';
   return null;
 }
 
@@ -286,7 +287,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const header = html('div', 'hr-plot-header');
     const heading = html('h3', 'hr-plot-heading', label);
     if (id==='phase') heading.title='Phase relative to amplifier input for the selected Hornresp acoustic output, without room correction.';
-    if (id==='driver-power') heading.title='Electrical power into all wired drivers and acoustic power radiated';
+    if (id==='driver-power') heading.title='Electrical input watts (excluding amplifier resistance losses), acoustic output watts, and their ratio in percent';
     if (id==='apparent-driver-power') heading.title='Apparent: watts into a resistive nominal load before frequency-dependent impedance, including Signal filters and Rg. Not apparent electrical power (VA). Driver power: real electrical watts delivered to all drivers, from complex voltage and current. Read-only records may lack the reference.';
     const readout = html('output', 'hr-plot-readout');
     readout.setAttribute('aria-live', 'off');
@@ -454,7 +455,9 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const units = [...new Set(available.map(t => t.unit ?? ''))];
     let unit = unitsByPanel.get(id);
     if (!units.includes(unit)) unit = units[0] ?? '';
-    chart.unitSelect.hidden = units.length < 2;
+    const dualPower=id==='driver-power';
+    if(dualPower)unit='W';
+    chart.unitSelect.hidden = dualPower || units.length < 2;
     chart.unitSelect.replaceChildren();
     const quantityNames = {
       dB: 'Power response (dB)', W: id==='apparent-driver-power'?'Apparent vs driver power (W)':'Input / output power (W)',
@@ -469,7 +472,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.unitSelect.value = unit;
     chart.unit=unit;
     chart.axisButton.disabled=!unit || typeof editAxes!=='function';
-    chart.traces = available.filter(t => (t.unit ?? '') === unit);
+    chart.traces = available.filter(t => dualPower ? ['W','%'].includes(t.unit) : (t.unit ?? '') === unit);
     const bandContainsSamples=start>=0 && end>=start;
     const bandContainsValues=chart.traces.some(trace=>{
       for (let i=start;bandContainsSamples&&i<=end;i++) if (isNum(trace.values[i])) return true;
@@ -501,7 +504,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const paletteIndex = (compareIndex ?? i) % palette.length;
       const color = palette[paletteIndex];
       const traceColor = {'data-trace-color':paletteIndex+1};
-      const within=Number.isInteger(trace.comparisonTraceIndex)?trace.comparisonTraceIndex:0;
+      const within=trace.unit==='%'&&dualPower?2:Number.isInteger(trace.comparisonTraceIndex)?trace.comparisonTraceIndex:0;
       const dash = compareIndex===null
         ? dashes[Math.floor(i / palette.length) % dashes.length] || dashes[i % dashes.length]
         : dashes[(within+compareIndex%3+Math.floor(compareIndex/palette.length))%dashes.length];
@@ -548,24 +551,28 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.paint = () => {
       const {w,h} = chart.size;
       const targetTicks=Math.max(3,Math.min(10,Math.floor((h-29)/31)));
-      const traces=visible.map(item=>item.trace);
+      const traces=visible.map(item=>item.trace).filter(t=>!dualPower||t.unit==='W');
+      const percentTraces=dualPower?visible.map(item=>item.trace).filter(t=>t.unit==='%'):[];
+      const percentAxis=percentTraces.length?applyManualAxis(yAxis(percentTraces,targetTicks,start,end),axisConfig.vertical[id]?.['%'],targetTicks):null;
       const auto=id==='power'&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
         id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:targetTicks<5?[-180,0,180]:[-180,-90,0,90,180]} :
         yAxis(traces,targetTicks,start,end);
       const xmax=id==="excursion"&&unit==="mm"&&isNum(result?.xmaxMm)&&result.xmaxMm>0?result.xmaxMm:null;
       const axis=applyManualAxis(auto,axisConfig.vertical[id]?.[unit],targetTicks);
       const l = Math.max(34,Math.min(78,Math.max(...axis.ticks.map(n=>pretty(n).length))*6 + 12));
-      const r = 12, t = 11, b = 23;
+      const r = percentAxis ? Math.max(39,Math.min(78,Math.max(...percentAxis.ticks.map(n=>pretty(n).length))*6+13)) : 12, t = 11, b = 23;
       const innerW = Math.max(1,w-l-r), innerH = Math.max(1,h-t-b);
       const y = n => t + innerH * (axis.high-n)/(axis.high-axis.low);
+      const percentY=n=>t+innerH*(percentAxis.high-n)/(percentAxis.high-percentAxis.low);
       const logLo=Math.log(lo), logSpan=Math.log(hi)-logLo;
       chart.xScale = n => l + innerW * (Math.log(n)-logLo) / logSpan;
-      chart.axisBounds = {l,innerW,t,innerH,w,h,low:axis.low,high:axis.high};
+      chart.axisBounds = {l,innerW,t,innerH,w,h,low:axis.low,high:axis.high,percentAxis};
       draw.setAttribute('viewBox',`0 0 ${w} ${h}`);
       draw.setAttribute('data-x-min',lo);
       draw.setAttribute('data-x-max',hi);
       draw.setAttribute('data-y-min',axis.low);
       draw.setAttribute('data-y-max',axis.high);
+      if(percentAxis){draw.setAttribute('data-percent-min',percentAxis.low);draw.setAttribute('data-percent-max',percentAxis.high);}else{draw.removeAttribute('data-percent-min');draw.removeAttribute('data-percent-max');}
       draw.replaceChildren(svg('title',{},`${chart.label}${unit?' ('+unit+')':''}`));
       const addGrid = (x1,x2,y1,y2,major=false) => draw.append(
         svg('line',{x1,x2,y1,y2,class:major?'hr-chart-gridline hr-chart-major':'hr-chart-gridline'}));
@@ -595,6 +602,15 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         addGrid(l,l+innerW,yy,yy,tick===0);
         draw.append(svg('text',{x:l-5,y:yy+4,'text-anchor':'end',class:'hr-chart-label'},pretty(tick)));
       }
+      if(percentAxis){
+        for(const tick of percentAxis.ticks){
+          if(tick<percentAxis.low||tick>percentAxis.high)continue;
+          const yy=percentY(tick);
+          draw.append(svg('line',{x1:l+innerW,x2:l+innerW+4,y1:yy,y2:yy,class:'hr-chart-gridline hr-chart-major'}));
+          draw.append(svg('text',{x:l+innerW+7,y:yy+4,'text-anchor':'start',class:'hr-chart-label','data-percent-tick':tick},pretty(tick)));
+        }
+        draw.append(svg('text',{x:w-4,y:h-6,'text-anchor':'end',class:'hr-chart-label hr-axis-unit'},'%'));
+      }
       // Compact axis units in opposite corners leave the whole centre to the plot.
       draw.append(svg('rect',{x:l,y:t,width:innerW,height:innerH,fill:'none',class:'hr-chart-box'}));
       const defs=svg('defs');
@@ -623,12 +639,14 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       }
       chart.marks = [];
       for (const {trace,valueNode,color,dash,traceColor} of visible) {
+        const traceAxis=dualPower&&trace.unit==='%'?percentAxis:axis;
+        const traceY=dualPower&&trace.unit==='%'?percentY:y;
         const path = [];
         let pen = false, lastPhase;
         for (let j=start;j<=end;j++) {
           const value=trace.values[j];
           if (!isNum(value)||!isNum(points[j])||points[j]<=0) { pen=false; continue; }
-          const xx=chart.xScale(points[j]), yy=y(value);
+          const xx=chart.xScale(points[j]), yy=traceY(value);
           if (!isNum(xx)||!isNum(yy)) { pen=false; continue; }
           if(id==='phase' && unit==='°' && pen && Math.abs(value-lastPhase)>180)pen=false;
           path.push((pen?'L':'M')+`${xx.toFixed(2)},${yy.toFixed(2)}`);
@@ -643,7 +661,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
             'stroke-dasharray':dash,'vector-effect':'non-scaling-stroke',...traceColor}));
         }
         chart.marks.push({marker:svg('circle',{r:3.3,fill:color,class:'hr-chart-dot',visibility:'hidden',...traceColor}),
-          trace,valueNode,y,axis});
+          trace,valueNode,y:traceY,axis:traceAxis});
       }
       if(onAxesChange){
         const xZone=svg('rect',{x:l,y:t+innerH,width:innerW,height:b,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-x','data-axis-zoom':'x'});
@@ -651,6 +669,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         const yZone=svg('rect',{x:0,y:t,width:l,height:innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'y'});
         yZone.append(svg('title',{},'Scroll on Y-axis labels to zoom only this graph. Double-click to restore Auto.'));
         draw.append(xZone,yZone);
+        if(percentAxis){const zone=svg('rect',{x:l+innerW,y:t,width:r,height:innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'percent'});zone.append(svg('title',{},'Scroll efficiency labels to zoom percentage axis. Double-click to restore Auto.'));draw.append(zone);}
       }
       chart.line=svg('line',{y1:t,y2:t+innerH,class:'hr-chart-cursor',visibility:'hidden'});
       clipped.append(chart.line,...chart.marks.map(item=>item.marker));
@@ -673,11 +692,13 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const point=axisPoint(event),hit=axisZoomHit(point,chart.axisBounds);
       if(!hit)return; // Wheel over the actual plot body keeps normal page scrolling.
       event.preventDefault();
-      const {l,t,innerW,innerH,low,high}=chart.axisBounds;
+      const {l,t,innerW,innerH}=chart.axisBounds;
+      const {low,high}=hit==='percent'?chart.axisBounds.percentAxis:chart.axisBounds;
+      const zoomUnit=hit==='percent'?'%':unit;
       const next=structuredClone(axisConfig);
       if(reset){
         if(hit==='x')next.frequency={min:10,max:2000};
-        else if(next.vertical[id])delete next.vertical[id][unit];
+        else if(next.vertical[id])delete next.vertical[id][zoomUnit];
       }else{
         const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?chart.size.h:1);
         if(!delta)return;
@@ -689,10 +710,10 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
           next.frequency=range;
         }else{
           const anchor=high-(high-low)*(point.y-t)/innerH;
-          const signed=['dB','°','deg'].includes(unit);
+          const signed=['dB','°','deg'].includes(zoomUnit);
           const range=zoomAxisRange(low,high,anchor,factor,{min:signed?-Infinity:0});
           if(!range)return;
-          (next.vertical[id]||={})[unit]=range;
+          (next.vertical[id]||={})[zoomUnit]=range;
         }
       }
       onAxesChange(next);
@@ -765,7 +786,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const traces=chart.traces.filter(t=>!muted.has(id+':'+t.id));
     return {id,label:chart.label,unit:chart.unit,traces,frequencies:points,charts:result?.charts??null,
       visibleRange:[start,end],canEditAxes:!chart.axisButton.disabled,
-      hasManualAxis:Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.min) || Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.max)};
+      hasManualAxis:Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.min) || Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.max) || (id==='driver-power'&&Number.isFinite(axisConfig.vertical[id]?.['%']?.min))};
   }
   return {render,toggle:setVisibility,setAxes,contextFor,setModelVisible,visibleGraphs:()=>[...visibility]};
 }

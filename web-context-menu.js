@@ -13,7 +13,7 @@ function csvValue(value) {
 
 export function graphCsv(graph) {
   const {frequencies,traces,visibleRange:[start,end],unit}=graph;
-  const rows=[['Frequency (Hz)', ...traces.map(t=>csvValue(t.label+(unit?' ('+unit+')':'')))].join(',')];
+  const rows=[['Frequency (Hz)', ...traces.map(t=>csvValue(t.label+((t.unit??unit)?' ('+(t.unit??unit)+')':'')))].join(',')];
   for(let i=start;i<=end;i++) {
     if(!Number.isFinite(frequencies[i])||!traces.some(t=>Number.isFinite(t.values[i]))) continue;
     rows.push([frequencies[i],...traces.map(t=>Number.isFinite(t.values[i])?t.values[i]:'')].join(','));

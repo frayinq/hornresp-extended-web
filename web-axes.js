@@ -12,6 +12,7 @@ const RANGES=Object.freeze([
   {keys:["vertical","velocity","m/s"],label:"Particle velocity (m/s)",name:"Particle velocity",unit:"m/s"},
   {keys:["vertical","apparent-driver-power","W"],label:"Apparent vs driver power (W)",name:"Apparent vs driver power",unit:"W"},
   {keys:["vertical","driver-power","W"],label:"Input / output power (W)",name:"Input / output power",unit:"W"},
+  {keys:["vertical","driver-power","%"],label:"Efficiency (%)",name:"Efficiency",unit:"%"},
   {keys:["vertical","phase","°"],label:"Wrapped acoustic phase (°)",name:"Acoustic phase",unit:"°",signed:true},
   {keys:["vertical","phase","deg"],label:"Unwrapped acoustic phase (°)",name:"Acoustic phase",unit:"deg",signed:true}
 ]);
@@ -33,6 +34,7 @@ export function autoGraphAxes(){
 export function rangesForGraph(panel,unit) {
   if (!panel) return RANGES;
   const matches=RANGES.filter(r=>r.keys[1]===panel);
+  if(panel==="driver-power")return [RANGES[0],...matches];
   const row=matches.find(r=>r.unit===unit)??matches[0];
   return row?[RANGES[0],row]:RANGES;
 }

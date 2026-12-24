@@ -49,7 +49,23 @@ export function buildPowerComparison(record,result){
   }
   return ref?[{id:"nominal-watts",label:"Apparent (nominal load)",unit:"W",values:ref.map(x=>finite(x)?x:null),defaultVisible:true},driver]:[driver];
 }
+/** The actual transducer-terminal input watts and total radiated acoustic watts,
+ * with efficiency derived at native frequency samples. Zero drive is undefined. */
+export function buildInputOutputPower(result){
+  const f=result?.freq??[], existing=result?.charts?.["driver-power"]??[], power=result?.charts?.power??[];
+  const byId=new Map(power.filter(t=>["electrical-watts","acoustic-watts"].includes(t.id)&&t.unit==="W").map(t=>[t.id,t]));
+  for(const t of existing)if(["electrical-watts","acoustic-watts"].includes(t.id)&&t.unit==="W")byId.set(t.id,t);
+  const watts=["electrical-watts","acoustic-watts"].map(id=>byId.get(id)).filter(t=>t?.values?.length===f.length)
+    .map(t=>({...t,defaultVisible:true,label:t.id==="electrical-watts"?"Electrical input (all drivers)":"Acoustic output"}));
+  const input=watts.find(t=>t.id==="electrical-watts"), output=watts.find(t=>t.id==="acoustic-watts");
+  if(!input||!output)return watts;
+  const values=input.values.map((w,i)=>{
+    const out=output.values[i], pct=100*out/w;
+    return finite(w)&&w>0&&finite(out)&&out>=0&&finite(pct)?pct:null;
+  });
+  return [...watts,{id:"efficiency",label:"Efficiency",unit:"%",values,defaultVisible:true}];
+}
 export function updatePowerComparison(record,result){
-  if(result?.charts)result.charts[POWER_PANEL]=buildPowerComparison(record,result);
+  if(result?.charts){result.charts[POWER_PANEL]=buildPowerComparison(record,result);result.charts["driver-power"]=buildInputOutputPower(result);}
   return result;
 }

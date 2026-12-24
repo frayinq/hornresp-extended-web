@@ -42,7 +42,8 @@ test("comparison keeps both new traces and both existing I/O traces, individual 
   const r=result();updatePowerComparison({values:{Eg:10,Re:3.8,Rg:0}},r);
   const c=buildComparisonResult([{id:"a",name:"A",result:r},{id:"b",name:"B",result:r}]);
   assert.equal(c.charts[POWER_PANEL].length,4);
-  assert.equal(c.charts["driver-power"].length,4);
+  assert.equal(c.charts["driver-power"].length,6);
+  assert.deepEqual(c.charts["driver-power"].filter(t=>t.unit==="%").map(t=>t.values),[[10,25,10],[10,25,10]]);
   assert.ok(c.charts[POWER_PANEL].every(t=>t.defaultVisible));
   assert.deepEqual(rangesForGraph(POWER_PANEL,"W")[1].keys,["vertical",POWER_PANEL,"W"]);
   assert.deepEqual(buildPowerComparison({stockReadOnly:true},r).map(t=>t.id),["driver-watts"]);

@@ -157,10 +157,10 @@ function normalizeAxes(a) {
   const f=a?.frequency;
   if(Number.isFinite(f?.min)&&Number.isFinite(f?.max)&&f.min>=1&&f.max<=40000&&f.min<f.max)
     out.frequency={min:f.min,max:f.max};
-  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W'],'apparent-driver-power':['W'],phase:['°','deg']};
+  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W','%'],'apparent-driver-power':['W'],phase:['°','deg']};
   for(const [panel,units] of Object.entries(allowed))for(const unit of units){
-    const r=a?.vertical?.[panel]?.[unit] ?? (panel==="driver-power" ? a?.vertical?.power?.W : null);
-    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(unit==='dB'||unit==='°'||unit==='deg'||r.min>=0))
+    const r=a?.vertical?.[panel]?.[unit] ?? (panel==="driver-power"&&unit==="W" ? a?.vertical?.power?.W : null);
+    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(['dB','°','deg'].includes(unit)||r.min>=0))
       (out.vertical[panel] ||= {})[unit]={min:r.min,max:r.max};
   }
   return out;
@@ -635,7 +635,7 @@ function showResult(result){
   if(current?.stockReadOnly) warnings.unshift('Stock Hornresp record is open for calculation only; this layout is not editable in the wizard.');
   $('warnings').textContent=warnings.join(' ');
   $('warnings').hidden=!$('warnings').textContent;
-  status('Ready · '+result.freq.length+' frequencies');
+  status('Ready'+' · '+result.freq.length+' frequencies');
 }
 const globalRoomGain=()=>roomGain;
 function roomOverlay(result,roomGain=globalRoomGain()) {
