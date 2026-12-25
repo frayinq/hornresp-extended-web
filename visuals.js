@@ -501,10 +501,28 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     }
   }
 
+  // A transient legend hover is presentation-only: never change the trace
+  // visibility, curve data, cursor readout or the original draw order.
+  function highlightLegendTrace(chart,traceId){
+    chart.hoveredLegendTrace=traceId;
+    const items=chart.legendTraceNodes??[];
+    const selected=items.find(item=>item.traceId===traceId);
+    for(const item of items){
+      item.node.classList.toggle('hr-legend-trace-dimmed',!!selected&&item!==selected);
+      item.node.classList.toggle('hr-legend-trace-emphasized',item===selected);
+    }
+    const layer=chart.legendTraceLayer;
+    if(layer){
+      for(const item of items)layer.append(item.node);
+      if(selected)layer.append(selected.node);
+    }
+  }
+
   function redraw(id) {
     const chart = charts.get(id);
     chart.line = null;
     chart.marks = [];
+    chart.hoveredLegendTrace=null;chart.legendTraceNodes=[];chart.legendTraceLayer=null;
     chart.paint = null;
     chart.figure.replaceChildren();
     chart.legend.replaceChildren();
@@ -620,7 +638,13 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const traceLabel = html('span', 'hr-trace-label', label);
       const valueNode = html('output','hr-trace-value');
       valueNode.setAttribute('aria-live','off');
-      button.append(swatch, traceLabel, valueNode);
+      const close=html('span','hr-trace-close');
+      close.setAttribute('aria-hidden','true');
+      button.append(swatch, traceLabel, valueNode,close);
+      button.addEventListener('pointerenter',()=>highlightLegendTrace(chart,trace.id));
+      button.addEventListener('pointerleave',()=>highlightLegendTrace(chart,null));
+      button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))highlightLegendTrace(chart,trace.id);});
+      button.addEventListener('blur',()=>highlightLegendTrace(chart,null));
       button.addEventListener('click', () => {
         if (on) muted.add(key); else muted.delete(key);
         redraw(id);
@@ -743,6 +767,9 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         }
       }
       chart.marks = [];
+      chart.legendTraceNodes=[];
+      const traceLayer=svg('g',{class:'hr-chart-trace-layer'});
+      clipped.append(traceLayer);chart.legendTraceLayer=traceLayer;
       for (const {trace,valueNode,color,dash,traceColor} of visible) {
         const traceAxis=dualPower&&trace.unit==='%'?percentAxis:axis;
         const traceY=dualPower&&trace.unit==='%'?percentY:y;
@@ -758,12 +785,17 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
           lastPhase=value;
           pen=true;
         }
+        let traceNode;
         if (path.length===1) {
           const [cx,cy]=path[0].slice(1).split(',');
-          clipped.append(svg('circle',{cx,cy,r:2.6,fill:color,class:'hr-chart-dot',...traceColor}));
+          traceNode=svg('circle',{cx,cy,r:2.6,fill:color,class:'hr-chart-dot',...traceColor});
         } else if (path.length) {
-          clipped.append(svg('path',{d:path.join(' '),fill:'none',stroke:color,'stroke-width':1.6,
-            'stroke-dasharray':dash,...(id==='maximum-spl'&&dash?{'stroke-linecap':'round'}:{}),'vector-effect':'non-scaling-stroke',...traceColor}));
+          traceNode=svg('path',{d:path.join(' '),fill:'none',stroke:color,'stroke-width':1.6,
+            'stroke-dasharray':dash,...(id==='maximum-spl'&&dash?{'stroke-linecap':'round'}:{}),'vector-effect':'non-scaling-stroke',...traceColor});
+        }
+        if(traceNode){
+          traceNode.setAttribute('data-legend-trace',trace.id);
+          traceLayer.append(traceNode);chart.legendTraceNodes.push({traceId:trace.id,node:traceNode});
         }
         chart.marks.push({marker:svg('circle',{r:3.3,fill:color,class:'hr-chart-dot',visibility:'hidden',...traceColor}),
           trace,valueNode,y:traceY,axis:traceAxis});
@@ -778,6 +810,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       }
       chart.line=svg('line',{y1:t,y2:t+innerH,class:'hr-chart-cursor',visibility:'hidden'});
       clipped.append(chart.line,...chart.marks.map(item=>item.marker));
+      highlightLegendTrace(chart,chart.hoveredLegendTrace);
     };
     draw.addEventListener('pointermove', event => {
       const matrix = draw.getScreenCTM();
