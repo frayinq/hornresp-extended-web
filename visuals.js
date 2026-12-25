@@ -1,4 +1,4 @@
-const {selectMaximumSplCurves,XMAX_LIMIT_ID,PMAX_LIMIT_ID,VOLTAGE_LIMIT_ID}=await import(new URL("./maximum-spl.js"+new URL(import.meta.url).search,import.meta.url));
+const {selectMaximumSplCurves,MAXIMUM_SPL_ID,XMAX_LIMIT_ID,PMAX_LIMIT_ID,VOLTAGE_LIMIT_ID}=await import(new URL("./maximum-spl.js"+new URL(import.meta.url).search,import.meta.url));
 const {PORT_COMPRESSION_LIMIT_ID}=await import(new URL("./port-compression.js"+new URL(import.meta.url).search,import.meta.url));
 const {groupDelayWithFlight}=await import(new URL("./group-delay.js"+new URL(import.meta.url).search,import.meta.url));
 const {directSizeLayout,drawDirectSizeModel}=await import(new URL("./direct-size-model.js"+new URL(import.meta.url).search,import.meta.url));
@@ -18,6 +18,11 @@ const panels = [
 ];
 const palette = ['#00729b', '#aa4b19', '#6b4f9a', '#237449', '#9a3659', '#826200', '#315db1', '#a32930'];
 const dashes = ['', '7 3', '2 3', '8 3 2 3', '10 3', '3 2'];
+// For this panel the combined lower envelope is always the primary curve.
+export function maximumSplDash(trace){
+  return (trace?.sourceTraceId??trace?.id)===MAXIMUM_SPL_ID?'':'1 4';
+}
+
 const wrapPhase = degree => ((degree + 180) % 360 + 360) % 360 - 180;
 const defaultChartSize = {w: 500, h: 225};
 let clipSerial = 0;
@@ -593,11 +598,11 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const key = `${id}:${trace.id}`;
       const on = !muted.has(key);
       const compareIndex=Number.isInteger(trace.comparisonIndex) && trace.comparisonIndex>=0 ? trace.comparisonIndex : null;
-      const paletteIndex = (compareIndex ?? i) % palette.length;
+      const paletteIndex = id==="maximum-spl"&&compareIndex===null&&(trace.sourceTraceId??trace.id)===MAXIMUM_SPL_ID?7:(compareIndex ?? i) % palette.length;
       const color = palette[paletteIndex];
       const traceColor = {'data-trace-color':paletteIndex+1};
       const within=trace.unit==='%'&&dualPower?2:Number.isInteger(trace.comparisonTraceIndex)?trace.comparisonTraceIndex:0;
-      const dash = compareIndex===null
+      const dash = id==="maximum-spl"?maximumSplDash(trace):compareIndex===null
         ? dashes[Math.floor(i / palette.length) % dashes.length] || dashes[i % dashes.length]
         : dashes[(within+compareIndex%3+Math.floor(compareIndex/palette.length))%dashes.length];
       const button = html('button', 'hr-trace-toggle');
@@ -609,7 +614,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const swatch = html('span', 'hr-trace-swatch');
       swatch.style.color = color;
       swatch.setAttribute('data-trace-color',traceColor['data-trace-color']);
-      swatch.classList.toggle('hr-dashed', Boolean(dash));
+      swatch.classList.toggle('hr-dashed', Boolean(dash)&&id!=='maximum-spl');
+      swatch.classList.toggle('hr-dotted', Boolean(dash)&&id==='maximum-spl');
       swatch.setAttribute('aria-hidden','true');
       const traceLabel = html('span', 'hr-trace-label', label);
       const valueNode = html('output','hr-trace-value');
@@ -757,7 +763,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
           clipped.append(svg('circle',{cx,cy,r:2.6,fill:color,class:'hr-chart-dot',...traceColor}));
         } else if (path.length) {
           clipped.append(svg('path',{d:path.join(' '),fill:'none',stroke:color,'stroke-width':1.6,
-            'stroke-dasharray':dash,'vector-effect':'non-scaling-stroke',...traceColor}));
+            'stroke-dasharray':dash,...(id==='maximum-spl'&&dash?{'stroke-linecap':'round'}:{}),'vector-effect':'non-scaling-stroke',...traceColor}));
         }
         chart.marks.push({marker:svg('circle',{r:3.3,fill:color,class:'hr-chart-dot',visibility:'hidden',...traceColor}),
           trace,valueNode,y:traceY,axis:traceAxis});

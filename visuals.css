@@ -35,6 +35,7 @@
 .hr-trace-toggle{display:inline-flex;align-items:center;gap:.25rem;font-size:.8rem;line-height:1.15;max-width:100%;min-height:1.32rem;padding:.06rem .28rem;border-color:transparent}
 .hr-trace-swatch{width:.85rem;flex:none;border-top:2px solid currentColor}
 .hr-trace-swatch.hr-dashed{border-top-style:dashed}
+.hr-trace-swatch.hr-dotted{border-top-style:dotted}
 .hr-trace-value{font-variant-numeric:tabular-nums;font-size:.8rem;white-space:nowrap;color:var(--hr-v-dim)}
 .hr-trace-value:empty{display:none}
 .hr-visual-empty{font-size:.92rem;color:var(--hr-v-dim,#4e616a);padding:.65rem;text-align:center;margin:0}
@@ -159,3 +160,6 @@ html[data-theme="dark"] .hr-chart-xmech-label{fill:#ff5252}
 .hr-chart-axis-zoom-y{cursor:ns-resize}
 .hr-direct-duct-outline{stroke:var(--cabinet-edge,var(--hr-v-ink))}
 .hr-direct-duct-air{stroke:color-mix(in srgb,var(--paper) 87%,#b89454)}
+
+/* Match the red maximum-SPL curve to its legend in the default dark theme. */
+html[data-theme="dark"] .hr-plot .hr-trace-swatch[data-trace-color="8"]{border-top-color:var(--desk-trace-8,#ff777f)}

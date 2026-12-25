@@ -14,3 +14,12 @@ test('only offer acoustical impedance when there are valid modeled station sampl
   assert.equal(graphAvailable('power',null),true);
 });
 
+test('maximum SPL envelope stays solid, limits dotted, including comparison trace IDs',async()=>{
+  const {maximumSplDash}=await import('../visuals.js');
+  assert.equal(maximumSplDash({id:'maximum-spl'}),'');
+  assert.equal(maximumSplDash({id:'record-a:max-spl',sourceTraceId:'maximum-spl'}),'');
+  for(const id of ['maximum-spl-xmax','maximum-spl-pmax','maximum-spl-voltage','maximum-spl-port-compression']){
+    assert.equal(maximumSplDash({id}),'1 4');
+    assert.equal(maximumSplDash({id:'comparison-curve',sourceTraceId:id}),'1 4');
+  }
+});
