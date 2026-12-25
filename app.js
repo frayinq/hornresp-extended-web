@@ -1,32 +1,65 @@
 const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
-const {normalizeUnitSettings,applyUnitPreset,changeUnitSetting,changeUnitScope,presetName,unitPreview}=await import(moduleUrl('unit-preferences.js'));
-
-const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},{cleanHornrespDriverData,driverXmax,driverXmech}]=await Promise.all([
-  import(moduleUrl('driver-arrangement.js')),import(moduleUrl('web-theme.js')),
-  import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),import(moduleUrl('hornresp-driver-file.js'))
+// Start the Python worker while the independent interface modules load. The
+// worker begins fetching the solver and runtime on warmup, not on first solve.
+let worker,workerFailure=null,sequence=0;
+const pending=new Map();
+function failWorker(error){
+  workerFailure=error instanceof Error?error:new Error(String(error||'Browser solver could not start.'));
+  for(const p of pending.values())p.reject(workerFailure);
+  pending.clear();
+}
+try{
+  worker=new Worker(moduleUrl('solver-worker.js'));
+  worker.onmessage=({data})=>{
+    const request=pending.get(data.id);
+    if(!request)return;
+    pending.delete(data.id);
+    data.error?request.reject(new Error(data.error)):request.resolve(data.result);
+  };
+  worker.onerror=error=>failWorker(error.message||'Browser solver could not start.');
+  worker.postMessage({kind:'warmup'});
+}catch(error){failWorker(error);}
+const catalogPromise=import(moduleUrl('solver-catalog.js')).catch(()=>null).then(async snapshot=>{
+  const usable=snapshot?.catalog?.schemaVersion===1&&Array.isArray(snapshot.catalog.templates)&&snapshot.catalog.templates.length;
+  const result=await workerCall('catalog',usable?{bundleSha256:snapshot.bundleSha256}:undefined);
+  return result?.snapshotVerified&&usable?snapshot.catalog:result;
+});
+catalogPromise.catch(()=>{});
+const editorModules=Promise.all([
+  import(moduleUrl('editor.js')),import(moduleUrl('visuals.js')),import(moduleUrl('record-tabs.js')),
+  import(moduleUrl('record-compare.js')),import(moduleUrl('compare-curves.js')),
+  import(moduleUrl('topology-diagram-data.js')),import(moduleUrl('topology-diagram.js'))
 ]);
-const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
-const {parseLocalDriver,SUPPORTED_DRIVER_EXTENSIONS}=await import(moduleUrl('local-driver-import.js'));
-const {duplicateRecordSnapshot}=await import(moduleUrl('record-tabs.js'));
-const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('workshop-starter.js'));
-const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
-const {showRewRoomGain}=await import(moduleUrl('rew-room-gain.js'));
-const {validateRoomProfile:validateProfile,roomResponseView}=await import(moduleUrl('room-response.js'));
-const {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles}=await import(moduleUrl('response-export.js'));
-const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
-const {cleanDriveInput}=await import(moduleUrl('amp-power.js'));
-const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
-const {updateGroupDelay}=await import(moduleUrl('group-delay.js'));
-const {updateMaximumSpl}=await import(moduleUrl('maximum-spl.js'));
-const {maximumOutputView,DEFAULT_VOLTAGE_LIMIT}=await import(moduleUrl('maximum-output.js'));
+// Observe an early failure until initialize installs its normal error handler.
+editorModules.catch(()=>{});
+const [
+  {normalizeUnitSettings,applyUnitPreset,changeUnitSetting,changeUnitScope,presetName,unitPreview},
+  {cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},
+  {cleanHornrespDriverData,driverXmax,driverXmech},{createWebContextMenu},
+  {parseLocalDriver,SUPPORTED_DRIVER_EXTENSIONS},{duplicateRecordSnapshot},
+  {createWorkshopRecords,WORKSHOP_STARTER_NAMES},{rewCurves,sendRewGraph},
+  {showRewRoomGain},{validateRoomProfile:validateProfile,roomResponseView},
+  {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles},
+  {cleanDriveLimit,limitingDrive,showXmaxDrive},{cleanDriveInput},{updatePowerComparison},
+  {updateGroupDelay},{updateMaximumSpl},{maximumOutputView,DEFAULT_VOLTAGE_LIMIT},
+  {createSpecSummaryDialog},{beginDraftSession,listDraftSnapshots,saveDraftSnapshot,saveClosedRecordDraft,consumeRecoveredDrafts},
+  {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage},
+  {enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND},{createShortcutSettings}
+]=await Promise.all([
+  import(moduleUrl('unit-preferences.js')),import(moduleUrl('driver-arrangement.js')),
+  import(moduleUrl('web-theme.js')),import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),
+  import(moduleUrl('hornresp-driver-file.js')),import(moduleUrl('web-context-menu.js')),
+  import(moduleUrl('local-driver-import.js')),import(moduleUrl('record-tabs.js')),
+  import(moduleUrl('workshop-starter.js')),import(moduleUrl('web-rew.js')),
+  import(moduleUrl('rew-room-gain.js')),import(moduleUrl('room-response.js')),
+  import(moduleUrl('response-export.js')),import(moduleUrl('xmax-drive.js')),
+  import(moduleUrl('amp-power.js')),import(moduleUrl('power-comparison.js')),
+  import(moduleUrl('group-delay.js')),import(moduleUrl('maximum-spl.js')),import(moduleUrl('maximum-output.js')),
+  import(moduleUrl('spec-summary.js')),import(moduleUrl('draft-recovery.js')),import(moduleUrl('record-library.js')),
+  import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js')),import(moduleUrl('web-shortcuts.js'))
+]);
 let maximumOutputOptions={enabled:false,voltageEnabled:true,voltageLimit:DEFAULT_VOLTAGE_LIMIT,portCompressionEnabled:false,portCompressionMargin:0};
-const {createSpecSummaryDialog}=await import(moduleUrl('spec-summary.js'));
-const {beginDraftSession,listDraftSnapshots,saveDraftSnapshot,saveClosedRecordDraft,consumeRecoveredDrafts}=await import(moduleUrl('draft-recovery.js'));
-const {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage}=await import(moduleUrl('record-library.js'));
-const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
-  import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
-]);
 const $ = (id) => document.getElementById(id);
 const unitsKey = 'hornresp.preview.units.v1';
 const unitSettingsKey='hornresp.preview.units.v2';
@@ -35,8 +68,8 @@ const rememberGraphVisibilityKey="hornresp.preview.remember-graphs.v1";
 const modelViewKey = 'hornresp.preview.system-view.v1';
 const modelAutoFitKey = 'hornresp.preview.experimental-auto-fit.v1';
 const layoutPriorityKey = 'hornresp.preview.layout-priority.v1';
-let worker, editor, plots, renderSchematic, getTopologyDiagram, getClassicTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
-let requested, calculating = false, stateRevision = 0;
+let editor, plots, renderSchematic, getTopologyDiagram, getClassicTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, timer;
+let requested, calculating = false, stateRevision = 0, initializing=true;
 let roomGain=null, fileActions, webMenu, loadingRecord=false, newPending=false, recordTabUI;
 let compareUI,buildComparisonResult,compareVersion=0,inlineCompareTimer;
 const inlineCompare={id:'tab-strip-compare',enabled:false,initialized:false,selectedIds:[],hasPlot:false};
@@ -54,7 +87,6 @@ const draftKey='hornresp.preview.resume-after-update.v3';
 let draftSession;
 try{draftSession=beginDraftSession(sessionStorage);}catch{draftSession=beginDraftSession(null);}
 let supersededDraftId=null,lastDraftPersistOk=true,draftWarningShown=false;
-const pending = new Map();
 const saveLocal = (name, value) => { try { localStorage.setItem(name,value); } catch {} };
 const getLocal = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 let autosavePreference=normalizeAutosavePreference(),autosaveTimer=null,saveAsTabId=null;
@@ -217,9 +249,10 @@ const status = (message, error=false, {persistent=false}={}) => {
 };
 function workerCall(kind, payload) {
   return new Promise((resolve,reject) => {
+    if(workerFailure||!worker){reject(workerFailure??new Error('Browser solver could not start.'));return;}
     const id = ++sequence;
     pending.set(id,{resolve,reject});
-    worker.postMessage({kind,id,payload});
+    try{worker.postMessage({kind,id,payload});}catch(error){pending.delete(id);reject(error);}
   });
 }
 function cleanState(state) {
@@ -763,7 +796,7 @@ function queueSimulation() {
   }
   requested={tab,revision,key:bandKey(),band:graphAxes.frequency.min===null?null:{...graphAxes.frequency}};
   if(!inline){showCalculating(true);status('Calculating…',false,{persistent:true});}
-  timer=setTimeout(runLatest,175);
+  timer=setTimeout(runLatest,initializing?0:175);
 }
 async function runLatest() {
   if(calculating || !requested) return;
@@ -1226,7 +1259,6 @@ function scheduleInspectorFit(){
 new MutationObserver(scheduleInspectorFit).observe(editorViewport,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
 if(typeof ResizeObserver==='function')new ResizeObserver(scheduleInspectorFit).observe(editorViewport);
 addEventListener('resize',scheduleInspectorFit);
-const {createShortcutSettings}=await import(moduleUrl('web-shortcuts.js'));
 const shortcutSettings=createShortcutSettings(document);
 let sendingRew=false;
 createWebContextMenu({
@@ -1310,26 +1342,11 @@ for(const b of settingsDialog.querySelectorAll("[data-settings-action]"))b.addEv
 
 async function initialize() {
   try {
-    const [ui,visuals,tabViews,compareView,compareCurves,topologies,topologyRenderer]=await Promise.all([
-      import(moduleUrl('editor.js')),import(moduleUrl('visuals.js')),import(moduleUrl('record-tabs.js')),
-      import(moduleUrl('record-compare.js')),import(moduleUrl('compare-curves.js')),
-      import(moduleUrl('topology-diagram-data.js')),import(moduleUrl('topology-diagram.js'))
-    ]);
+    const [ui,visuals,tabViews,compareView,compareCurves,topologies,topologyRenderer]=await editorModules;
     getTopologyDiagram=topologies.getTopologyDiagram;
     getClassicTopologyDiagram=topologies.getClassicTopologyDiagram;
     renderTopologyDiagram=topologyRenderer.renderTopologyDiagram;
     buildComparisonResult=compareCurves.buildComparisonResult;
-    worker=new Worker(moduleUrl('solver-worker.js'));
-    worker.onmessage=({data})=>{
-      const request=pending.get(data.id);
-      if(!request) return;
-      pending.delete(data.id);
-      data.error ? request.reject(new Error(data.error)) : request.resolve(data.result);
-    };
-    worker.onerror=(error)=>{
-      for(const p of pending.values()) p.reject(new Error(error.message||'Browser solver could not start.'));
-      pending.clear();
-    };
     plots=visuals.createPlots($('plots'),{
       modelTile:$('system-model-pane'),controlsHost:$('graph-visibility-controls'),
       initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,onAxesChange:applyGraphAxes,onMaximumOutputChange:changeMaximumOutput,
@@ -1339,7 +1356,7 @@ async function initialize() {
     });
     plots.setAxes(graphAxes);
     renderSchematic=visuals.renderSchematic;
-    catalog=await workerCall('catalog');
+    catalog=await catalogPromise;
     if(!Array.isArray(catalog?.templates)||!catalog.templates.length) throw new Error(catalog?.error||'No enclosure templates are available.');
     editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),inspectorTabs:$('inspector-tabs'),topologyCaption:$('inspector-topology-caption'),panelTitle:$('inspector-panel-title'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,getMaximumOutputOptions:()=>maximumOutputOptions,onMaximumOutputChange:changeMaximumOutput,getRoomProfile:()=>roomGain,onRoomResponseChange:changeRoomResponse,onRoomImport:action=>browserRun(action).catch(error=>status(error.message,true)),openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
     editor.setUnits(unitSettings.active);
@@ -1459,6 +1476,6 @@ async function initialize() {
     $('welcome').textContent=message;
     $('welcome').dataset.error='true';
     status('App could not start: '+message,true,{persistent:true});
-  }
+  }finally{initializing=false;}
 }
 initialize();

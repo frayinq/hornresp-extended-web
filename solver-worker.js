@@ -5,8 +5,27 @@ const asset = (path) => {
   url.searchParams.set("v", version);
   return url;
 };
-let backend;
+let backend,bundle,bundleHash,exchange;
+function loadBundle(){
+  if(!bundle){
+    bundle=fetch(asset("solver.zip"),{cache:"force-cache",credentials:"same-origin"}).then(async response=>{
+      if(!response.ok)throw new Error("Could not load the Python solver bundle.");
+      return new Uint8Array(await response.arrayBuffer());
+    });
+    // Runtime startup and archive download run in parallel. Observe a
+    // rejection even if the other operation fails before awaiting the zip.
+    bundle.catch(()=>{});
+  }
+  return bundle;
+}
+async function matchesSnapshot(expected){
+  if(typeof expected!=="string"||!/^[0-9a-f]{64}$/.test(expected)||!globalThis.crypto?.subtle)return false;
+  if(!bundleHash)bundleHash=loadBundle().then(async bytes=>
+    Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join(""));
+  try{return (await bundleHash)===expected;}catch{return false;}
+}
 async function start() {
+  const bytes=loadBundle();
   const local = new URL("vendor/", location.href).href;
   const hosted = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
   const haveLocal = await fetch(asset("vendor/pyodide.asm.wasm"), { method: "HEAD", cache: "force-cache" })
@@ -15,19 +34,32 @@ async function start() {
   const indexURL = haveLocal ? local : hosted;
   importScripts(haveLocal ? asset("vendor/pyodide.js").href : new URL("pyodide.js", indexURL).href);
   const python = await loadPyodide({ indexURL });
-  const response = await fetch(asset("solver.zip"), { cache: "force-cache", credentials: "same-origin" });
-  if (!response.ok) throw new Error("Could not load the Python solver bundle.");
-  python.unpackArchive(new Uint8Array(await response.arrayBuffer()), "zip", { extractDir: "/hornresp" });
+  python.unpackArchive(await bytes, "zip", { extractDir: "/hornresp" });
   python.runPython("import sys\nsys.path.insert(0, '/hornresp')");
-  return { bridge: python.pyimport("hr_gui_bridge"), exchange: python.pyimport("desktop_exchange") };
+  return { python,bridge:python.pyimport("hr_gui_bridge") };
+}
+function ensureBackend(){
+  if(!backend){
+    backend=start();
+    // A warmup does not have a caller to reject; actual requests receive
+    // the original failure instead of an unhandled rejection.
+    backend.catch(()=>{});
+  }
+  return backend;
 }
 self.onmessage = async ({ data }) => {
   const { kind, id, payload } = data;
+  if(kind==="warmup"){ensureBackend();return;}
   try {
-    backend ||= start();
-    const { bridge, exchange } = await backend;
+    const ready=ensureBackend();
+    // The generated catalog is safe to display before Python is ready only
+    // if it was generated from these exact downloaded solver bytes.
+    if(kind==="catalog"&&await matchesSnapshot(payload?.bundleSha256)){
+      self.postMessage({id,result:{snapshotVerified:true}});return;
+    }
+    const { python, bridge } = await ready;
     const text = kind === "catalog" ? bridge.catalog_json() :
-      kind === "exchange" ? exchange.exchange_json(JSON.stringify(payload)) :
+      kind === "exchange" ? (exchange??=python.pyimport("desktop_exchange")).exchange_json(JSON.stringify(payload)) :
       bridge.solve_json(JSON.stringify(payload));
     self.postMessage({ id, result: JSON.parse(text) });
   } catch (error) {
