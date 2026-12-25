@@ -1,0 +1,299 @@
+/* Compact application chrome and form rhythm. The plot grid, plot headers,
+   trace buttons and SVGs intentionally keep their own dimensions. */
+:root{
+  --hr-space-xs:.25rem;
+  --hr-space-sm:.375rem;
+  --hr-space-md:.5rem;
+  --hr-space-lg:.75rem;
+  --hr-space-xl:1rem;
+  --hr-control-radius:4px;
+  --hr-surface-radius:6px;
+  --hr-control-height:1.875rem;
+  --hr-table-control-height:1.75rem;
+  --hr-control-pad-block:.1875rem;
+  --hr-control-pad-inline:.4375rem;
+  --hr-body-leading:1.35;
+}
+
+/* Control families, including HTML inputs with implicit type=text and multiline
+   notes. A unit selector, color chip, radio, checkbox, slider or tab icon is
+   not a text field and has its existing specialized sizing. */
+html :is(#editor,#wizard,dialog,.app-bar,.hr-record-info,.hr-record-compare)
+  :is(input:not([type]),input:is([type=text],[type=search],[type=number]),textarea,select:not(.hr-unit-select),button:not(.hr-theme-help,.hr-theme-info,.hr-theme-color-chip)){
+  border-radius:var(--hr-control-radius);
+  line-height:1.25;
+}
+html :is(#editor,#wizard,dialog,.hr-record-info)
+  :is(input:not([type]),input:is([type=text],[type=search]),textarea){
+  border:1px solid var(--line-strong);
+  background-color:var(--hr-theme-input,var(--paper));
+  color:var(--hr-theme-input-text,var(--ink));
+  font:inherit;font-size:.875rem;
+  padding:var(--hr-control-pad-block) var(--hr-control-pad-inline);
+  min-width:0;
+}
+html :is(#editor,#wizard,dialog,.app-bar,.hr-record-info,.hr-record-compare)
+  :is(input:not([type]),input:is([type=text],[type=search],[type=number]),select:not(.hr-unit-select):not([size]),button:not(.hr-theme-help,.hr-theme-info,.hr-theme-color-chip,.hr-theme-reset-one)){
+  min-height:var(--hr-control-height);
+  padding-block:var(--hr-control-pad-block);
+}
+html :is(#editor,#wizard,dialog,.app-bar,.hr-record-info)
+  :is(input:not([type]),input:is([type=text],[type=search],[type=number])){
+  padding-inline:var(--hr-control-pad-inline);
+}
+html :is(#editor,#wizard,dialog,.app-bar)
+  select:not(.hr-unit-select):not([size]):not([multiple]){
+  padding-inline-start:var(--hr-control-pad-inline);
+  padding-inline-end:1.4rem;
+}
+html :is(#editor,#wizard,dialog,.app-bar,.hr-record-compare)
+  button:not(.hr-theme-help,.hr-theme-info,.hr-theme-color-chip,.hr-theme-reset-one,.hr-web-menu-title,.hr-web-menu-item){
+  padding-inline:var(--hr-space-md);
+}
+html :is(#editor,#wizard,dialog) :is(input[type=checkbox],input[type=radio]){
+  flex:none;margin:0;accent-color:var(--accent);
+}
+html :is(#editor,#wizard,dialog) :is(input[type=number],input:not([type])){font-variant-numeric:tabular-nums}
+html :is(#editor,#wizard,dialog) :is(p,label,legend,.editor-muted,.hr-driver-note){line-height:var(--hr-body-leading)}
+html :is(#editor,#wizard,dialog) :is(h1,h2,h3){line-height:1.25}
+html :is(#editor,#wizard) :is(.editor-form,.editor-section,.editor-group,.editor-direct-controls,.editor-model-settings,.editor-direct-group,.editor-arrangement-setup,.editor-driver-arrangement-controls){
+  gap:var(--hr-space-sm);
+}
+
+/* Chrome, notes and editor panels. Keep the selected record outline and the
+   close/new icons' geometry unchanged; only match the surrounding radii. */
+.app-bar{gap:var(--hr-space-md) var(--hr-space-lg);padding:var(--hr-space-md) var(--hr-space-lg)}
+.app-bar .identity{gap:var(--hr-space-md)}
+.app-bar .toolbar{gap:var(--hr-space-sm)}
+.app-bar .unit-field,.app-bar #open-app-settings,.app-bar .app-autosave{margin-inline-start:0}
+.app-autosave{gap:var(--hr-space-sm)}
+html #autosave-interval{padding-inline-start:var(--hr-space-sm);padding-inline-end:1.2rem}
+.hr-record-tab-item,.hr-record-tabstrip>.hr-record-compare-mode{border-radius:var(--hr-control-radius)}
+.hr-record-tabstrip :is(.hr-record-tab,.hr-record-tab-close,.hr-record-tab-new){border-radius:var(--hr-control-radius)}
+#record-strip-row .hr-record-info-summary{border-radius:var(--hr-control-radius)}
+#record-strip-row .hr-record-info-details[open]>.hr-record-info{border-radius:var(--hr-surface-radius);padding:var(--hr-space-lg);gap:var(--hr-space-sm)}
+#record-strip-row .hr-record-info-label:nth-of-type(2){margin-top:var(--hr-space-xs)}
+#record-strip-row .hr-record-info textarea{padding:var(--hr-space-sm)}
+.editor-pane>.pane,#parameter-pane{border-radius:var(--hr-surface-radius)}
+#parameter-pane>.section-bar{border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0;padding:var(--hr-space-xs) var(--hr-space-md)}
+#inspector-tabs .editor-inspector-tabs{padding:var(--hr-space-xs);gap:var(--hr-space-xs);border-radius:var(--hr-surface-radius)}
+#editor{padding:var(--hr-space-md)}
+#editor .editor-inspector-panel>fieldset{margin:0}
+html :is(#editor,#wizard,dialog) fieldset:not(.editor-choice-set){
+  border-radius:var(--hr-control-radius);
+  padding:var(--hr-space-md);
+  min-inline-size:0;
+}
+html :is(#editor,#wizard,dialog) legend{padding-inline:var(--hr-space-xs)}
+html :is(#editor,#wizard) .editor-field{column-gap:var(--hr-space-sm);row-gap:var(--hr-space-xs)}
+html :is(#editor,#wizard) .editor-numeric-row{column-gap:var(--hr-space-xs)}
+html :is(#editor,#wizard,dialog) .hr-unit-entry{gap:var(--hr-space-xs)}
+html :is(#editor,#wizard) .editor-muted{margin-block:var(--hr-space-xs)}
+html :is(#editor,#wizard) .editor-field>.editor-label{overflow-wrap:anywhere}
+html :is(#editor,#wizard) .editor-direct-group+.editor-direct-group{padding-top:var(--hr-space-md)}
+html :is(#editor,#wizard) :is(.editor-path-group,.hr-driver-semi,.editor-compact-structure,.editor-compact-advanced){
+  border-radius:var(--hr-control-radius);padding:var(--hr-space-md);
+}
+html :is(#editor,#wizard) .editor-path-group .editor-grid-caption{padding:var(--hr-space-xs) var(--hr-space-xs) var(--hr-space-sm)}
+html :is(#editor,#wizard) .editor-geometry-grid{margin-bottom:0}
+html :is(#editor,#wizard) :is(.editor-geometry-grid,.editor-arrangement-table,.hr-driver-grid,.hr-signal-table) :is(th,td){
+  vertical-align:middle;line-height:1.25;
+}
+html :is(#editor,#wizard,dialog) :is(.editor-geometry-grid,.editor-arrangement-table,.hr-driver-grid,.hr-signal-table)
+  :is(input[type=number],select:not(.hr-unit-select),button){
+  min-height:var(--hr-table-control-height);padding-block:.125rem;
+}
+html :is(#editor,#wizard,dialog) :is(.editor-geometry-grid,.editor-arrangement-table,.hr-driver-grid,.hr-signal-table)
+  input[type=number]{padding-inline:var(--hr-space-xs)}
+html :is(#editor,#wizard) .hr-driver-panel{margin-block:var(--hr-space-xs)}
+html :is(#editor,#wizard) .hr-driver-caption{margin:0 0 var(--hr-space-xs)}
+html :is(#editor,#wizard) .hr-driver-note{margin:var(--hr-space-xs) 0 var(--hr-space-md)}
+html :is(#editor,#wizard) .hr-driver-actions{gap:var(--hr-space-sm);margin-bottom:var(--hr-space-xs)}
+html :is(#editor,#wizard) .hr-driver-line{margin:var(--hr-space-xs) 0}
+html :is(#editor,#wizard) .hr-driver-table-columns{gap:var(--hr-space-md)}
+/* Every T/S row reserves the same unit lane even when the unit is absent. */
+html :is(#editor,#wizard) .hr-driver-entry{
+  display:grid;grid-template-columns:minmax(0,8rem) var(--hr-unit-selector-width);
+  align-items:center;gap:var(--hr-space-xs);min-width:0;
+}
+html :is(#editor,#wizard) .hr-driver-grid .hr-driver-entry>input.editor-number{
+  inline-size:100%;width:100%;min-width:0;max-width:100%;
+}
+html :is(#editor,#wizard) .hr-driver-grid .hr-driver-entry>.hr-input-unit{min-width:0}
+html :is(#editor,#wizard) .hr-driver-semi{margin:var(--hr-space-md) 0}
+html :is(#editor,#wizard) .hr-driver-semi>label{margin-block:var(--hr-space-sm)}
+html :is(#editor,#wizard) .hr-driver-semi-grid{gap:var(--hr-space-xs) var(--hr-space-md)}
+html :is(#editor,#wizard) .hr-driver-semi-row .hr-unit-entry{gap:var(--hr-space-xs)}
+
+/* Align the drive rating and Rg fields, including their unit labels. */
+html :is(#editor,#wizard) .editor-signal-drive{gap:var(--hr-space-sm)}
+html :is(#editor,#wizard) .editor-signal-drive-row{
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+  align-items:center;gap:var(--hr-space-sm);
+}
+html :is(#editor,#wizard) .editor-signal-drive-choice{min-width:0;gap:var(--hr-space-xs)}
+html :is(#editor,#wizard) .editor-signal-rating{
+  display:grid;grid-template-columns:minmax(0,7.05rem) max-content minmax(0,5.5rem);
+  align-items:center;justify-content:start;gap:var(--hr-space-xs);width:100%;
+}
+html :is(#editor,#wizard) .editor-signal-rating>.hr-unit-entry{width:100%;min-width:0}
+html :is(#editor,#wizard) .editor-signal-rating>.hr-unit-entry>input{flex:1 1 0;min-width:0}
+html :is(#editor,#wizard) .editor-signal-rating>.editor-muted{margin:0}
+html :is(#editor,#wizard) .editor-signal-drive .editor-number{width:min(6rem,100%)}
+html :is(#editor,#wizard) .editor-signal-rating .hr-unit-entry:last-child .editor-number{width:min(3.5rem,100%)}
+html :is(#editor,#wizard) .editor-drive>.editor-numeric-field>.editor-numeric-row:not(.editor-row-with-slider){
+  grid-template-columns:minmax(0,6rem) minmax(0,1fr);
+}
+html :is(#editor,#wizard) .editor-drive>.editor-numeric-field>.editor-numeric-row:not(.editor-row-with-slider)>.editor-number{grid-column:1}
+html :is(#editor,#wizard) .editor-drive>.editor-numeric-field>.editor-numeric-row:not(.editor-row-with-slider)>.hr-input-unit{grid-column:2}
+.editor-maximum-option{gap:var(--hr-space-sm);min-width:0}
+.editor-maximum-option:has(.hr-unit-entry){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.editor-maximum-option .hr-unit-entry input{width:6rem;max-width:100%;min-width:0}
+.editor-drive-limit-button{margin-top:var(--hr-space-sm)}
+.hr-signal-form,.hr-xmax-form,.hr-signal-editor{gap:var(--hr-space-md);min-width:0}
+.hr-signal-form p,.hr-xmax-form>p,.hr-xmax-result p,.hr-highpass p{line-height:var(--hr-body-leading);margin:var(--hr-space-xs) 0}
+.hr-signal-table .hr-unit-entry{min-width:0;gap:var(--hr-space-xs)}
+.hr-signal-table :is(th,td){padding:var(--hr-space-xs) .1875rem}
+.hr-signal-table input[type=number]{min-width:2.5rem}
+.hr-signal-delay,.hr-signal-mode{gap:var(--hr-space-sm)}
+.hr-highpass-fields{gap:var(--hr-space-sm) var(--hr-space-md);margin-top:var(--hr-space-sm)}
+.hr-highpass-fields label{gap:var(--hr-space-xs)}
+.hr-xmax-result:not(:empty){border-radius:var(--hr-control-radius);padding:var(--hr-space-md)}
+@container hr-controls (max-width:24rem){
+  html #editor .editor-signal-drive-row{grid-template-columns:minmax(0,1fr)}
+  html #editor .editor-maximum-option:has(.hr-unit-entry){grid-template-columns:minmax(0,1fr)}
+}
+@container hr-controls (max-width:20rem){
+  html #editor .hr-driver-entry{grid-template-columns:minmax(0,1fr) minmax(3.45rem,var(--hr-unit-selector-width))}
+  html #editor .hr-signal-table{display:block;overflow-x:auto;max-width:100%}
+}
+
+/* Wizard stays 4:3, with even edges, consistent group spacing and no
+   changes to the preview diagrams or their drawn labels. */
+html #wizard{padding:var(--hr-space-lg);border-radius:var(--hr-surface-radius)}
+#wizard>.editor-step{padding:var(--hr-space-md) var(--hr-space-sm) var(--hr-space-sm) 0}
+#wizard>.editor-step>.editor-field{margin-block:var(--hr-space-sm)}
+#wizard .editor-wizard-heading{margin:0 0 var(--hr-space-xs)}
+#wizard .editor-choice-set{margin:var(--hr-space-md) 0}
+#wizard .editor-choice-hint{margin:var(--hr-space-xs) 0 var(--hr-space-md)}
+#wizard .editor-choice-grid{gap:var(--hr-space-sm)}
+#wizard .editor-choice-card{padding:var(--hr-space-md);gap:var(--hr-space-md);border-radius:var(--hr-control-radius)}
+#wizard .editor-angular-option{border-radius:var(--hr-control-radius)}
+#wizard .editor-compact-layout,#wizard .editor-chamber-layout{gap:var(--hr-space-lg)}
+#wizard .editor-compact-controls{gap:var(--hr-space-md)}
+#wizard .editor-compact-structure>.editor-path{margin:var(--hr-space-xs) 0}
+#wizard .editor-compact-profile-buttons,#wizard .editor-live-path-summary{gap:var(--hr-space-xs);margin-block:var(--hr-space-sm)}
+#wizard .editor-preview-header{padding:var(--hr-space-xs) var(--hr-space-sm);border-radius:var(--hr-control-radius) var(--hr-control-radius) 0 0}
+#wizard .editor-preview-section .editor-topology-diagram-pane{border-radius:0 0 var(--hr-control-radius) var(--hr-control-radius)}
+#wizard .editor-preview-views{gap:.125rem;padding:.125rem;border-radius:var(--hr-control-radius)}
+html #wizard .editor-preview-views button{min-height:1.5rem;padding:.125rem var(--hr-space-xs);border-radius:var(--hr-control-radius)}
+#wizard>.editor-nav{gap:var(--hr-space-sm);margin-top:var(--hr-space-xs);padding-top:var(--hr-space-xs)}
+
+/* Menus and non-graph dialog surfaces use the same spacing and radii. */
+.hr-web-menu-popup,.hr-context{padding:var(--hr-space-xs);border-radius:var(--hr-surface-radius);gap:.125rem}
+html .hr-web-menubar :is(.hr-web-menu-title,.hr-web-menu-item){
+  border-radius:var(--hr-control-radius);min-height:var(--hr-control-height);
+  padding:var(--hr-control-pad-block) var(--hr-space-md);line-height:1.25;
+}
+html .hr-context>button[role=menuitem]{border-radius:var(--hr-control-radius);padding:var(--hr-space-xs) var(--hr-space-md)}
+.hr-web-menu-divider,.hr-context>[role=separator]{margin:var(--hr-space-xs)}
+.hr-context-title{padding:var(--hr-space-xs) var(--hr-space-md)}
+html dialog{border-radius:var(--hr-surface-radius)}
+html dialog:not(#app-settings):not(.hr-keys-dialog):not(#wizard){padding:var(--hr-space-lg)}
+html dialog:not(.hr-keys-dialog) :is(h2,header h2){margin-block-end:var(--hr-space-xs)}
+html dialog :is(.editor-actions,.hr-axis-controls,.spec-summary-actions){gap:var(--hr-space-sm)}
+html dialog .editor-actions{padding-top:var(--hr-space-md)}
+html dialog :is(.hr-save-as-form,.hr-xmax-form,.hr-signal-form){gap:var(--hr-space-md)}
+html dialog .hr-save-as-form header{margin:0}
+html dialog .hr-save-as-form>label{margin-top:0}
+html dialog .hr-save-as-form fieldset{margin:0}
+html dialog .hr-save-destination{padding:var(--hr-space-xs) 0;gap:var(--hr-space-md)}
+html dialog .hr-save-destination small{margin-top:.125rem}
+html dialog .hr-save-as-form textarea{padding:var(--hr-space-sm)}
+#web-recover-drafts header p{margin:var(--hr-space-xs) 0 var(--hr-space-lg)}
+#recover-draft-records{gap:var(--hr-space-xs)}
+.hr-recover-record{padding:var(--hr-space-xs);gap:var(--hr-space-sm)}
+.hr-settings-heading,.hr-settings-section{padding:var(--hr-space-lg) var(--hr-space-xl)}
+.hr-settings-heading{gap:var(--hr-space-md)}
+.hr-settings-heading p,.hr-settings-row small{margin-top:var(--hr-space-xs)}
+.hr-settings-row{gap:var(--hr-space-lg);padding:var(--hr-space-md) 0}
+.hr-settings-section h3{margin-bottom:var(--hr-space-xs)}
+.hr-keys-header,.hr-keys-footer,.hr-keys-scroll{padding:var(--hr-space-lg)}
+.hr-keys-group,.hr-keys-cap,.hr-theme-rows,.hr-theme-sample,.hr-theme-popup{border-radius:var(--hr-control-radius)}
+.hr-keys-row{padding:var(--hr-space-sm) 0;gap:var(--hr-space-sm)}
+.hr-keys-fixed{gap:var(--hr-space-md)}
+.hr-keys-footer-controls{gap:var(--hr-space-md)}
+.hr-theme-dialog[open]{gap:var(--hr-space-md)}
+.hr-theme-selectors,.hr-theme-select-label{gap:var(--hr-space-md)}
+.hr-theme-group-heading,.hr-theme-color-row{padding-block:var(--hr-space-xs);padding-inline:var(--hr-space-md)}
+.hr-theme-dialog .hr-theme-reset-one{border-radius:var(--hr-control-radius)}
+.hr-credit-list{gap:var(--hr-space-md);margin:var(--hr-space-lg) 0}
+.hr-credit-list li{padding:var(--hr-space-md) var(--hr-space-lg);border-radius:var(--hr-control-radius)}
+.hr-credits-foot{margin:var(--hr-space-lg) 0}
+.hr-axis-dialog .hr-axis-row{padding:var(--hr-space-xs);gap:var(--hr-space-md)}
+html .hr-axis-dialog input.hr-axis-bound{height:var(--hr-control-height);min-height:var(--hr-control-height);padding:var(--hr-control-pad-block) var(--hr-space-xs);border-radius:var(--hr-control-radius)}
+.hr-record-compare{padding:var(--hr-space-md);gap:var(--hr-space-md);border-radius:var(--hr-surface-radius)}
+.hr-record-compare-row{padding:var(--hr-space-xs);gap:var(--hr-space-sm);border-radius:var(--hr-control-radius)}
+.hr-driver-picker-list,.hr-desktop-library-list{border-radius:var(--hr-control-radius)}
+.hr-driver-picker-option{padding:var(--hr-space-xs) var(--hr-space-md);gap:var(--hr-space-sm)}
+.hr-driver-picker-wrap{gap:var(--hr-space-sm)}
+.spec-summary-notes{gap:var(--hr-space-sm);margin:var(--hr-space-md) 0}
+.spec-summary-preview{border-radius:var(--hr-control-radius)}
+@media(max-width:480px){
+  html dialog:not(#app-settings):not(.hr-keys-dialog):not(#wizard){padding:var(--hr-space-md)}
+  .hr-settings-heading,.hr-settings-section{padding:var(--hr-space-md)}
+  .hr-settings-row{gap:var(--hr-space-sm)}
+  .app-bar{gap:var(--hr-space-sm);padding:var(--hr-space-sm)}
+  html #wizard{padding:var(--hr-space-md)}
+  html .hr-axis-dialog .hr-axis-row{gap:var(--hr-space-xs);padding-inline:0}
+}
+
+/* Standalone selectors use the same label/control lanes as numeric inputs.
+   Table cells and compact unit selectors remain in their own column layouts. */
+html :is(#editor,#wizard) .editor-field:has(>select:not(.hr-unit-select)):not(.editor-geometry-grid *):not(.editor-arrangement-table *){
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;
+}
+html :is(#editor,#wizard) .editor-field:has(>select:not(.hr-unit-select)):not(.editor-geometry-grid *):not(.editor-arrangement-table *)>select{
+  width:100%;min-width:0;max-width:18rem;
+}
+#wizard .editor-compact-controls>fieldset{margin:0}
+#wizard .editor-compact-structure .editor-field+.editor-field{margin-top:var(--hr-space-xs)}
+@container hr-controls (max-width:24rem){
+  html #editor .editor-field:has(>select:not(.hr-unit-select)):not(.editor-geometry-grid *):not(.editor-arrangement-table *){
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+@media(max-width:560px){
+  html #wizard .editor-field:has(>select:not(.hr-unit-select)):not(.editor-geometry-grid *):not(.editor-arrangement-table *){
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+/* Driver and record pickers: keep the two selector starts and widths identical. */
+.hr-library-sort{grid-template-columns:minmax(0,1fr) auto}
+.hr-library-sort>label{min-width:0}
+.hr-library-sort>label>select{width:100%;min-width:0}
+.hr-library-sort>button{justify-self:end}
+
+/* A fixed unit lane keeps two-column range/filter/axis values the same width,
+   regardless of whether they use Hz, dB/oct, Ω or no unit. */
+.hr-highpass-fields label>.hr-unit-entry{
+  display:grid;grid-template-columns:minmax(0,1fr) 3.1rem;align-items:center;gap:var(--hr-space-xs);
+  width:100%;min-width:0;
+}
+.hr-highpass-fields label>select,.hr-highpass-fields label>input{
+  width:calc(100% - 3.35rem);
+}
+.hr-axis-field{
+  display:grid;grid-template-columns:minmax(0,1fr) 3.1rem;
+  align-items:center;gap:var(--hr-space-xs);
+}
+.hr-axis-field .hr-input-unit{white-space:normal;overflow-wrap:anywhere}
+#wizard>.editor-step>.editor-field:has(>select:not(.hr-unit-select)){max-width:36rem}
+@media(max-width:420px){.hr-axis-field{grid-template-columns:minmax(0,1fr) 2.6rem}}
+
+/* Room transfer capture uses the same dialog form rhythm as Signal and Xmax. */
+#web-rew-room-gain{width:min(36rem,calc(100vw - 1rem))}
+.hr-rew-room-form{display:grid;gap:var(--hr-space-md);min-width:0}
+.hr-rew-room-form .hr-highpass-fields{margin-top:0}
+.hr-rew-room-form .hr-highpass-fields label>select{width:100%}
+.hr-rew-room-form p:empty{display:none}

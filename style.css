@@ -941,10 +941,10 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 .hr-driver-semi{margin:.55rem 0 .35rem;padding:.32rem .45rem;border:1px solid var(--line)}
 .hr-driver-semi summary{cursor:pointer;font-size:.87rem;font-weight:650}
 .hr-driver-semi>label{display:flex;align-items:center;gap:.35rem;margin-block:.42rem;font-size:.84rem}
-.hr-driver-semi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.2rem,1fr));max-width:31rem;gap:.24rem .5rem}
-.hr-driver-semi-row{display:flex;align-items:center;gap:.3rem;font-size:.84rem}
-.hr-driver-semi-row .hr-unit-entry{margin-inline-start:auto}
-.hr-driver-semi-row input{width:5.3rem}
+.hr-driver-semi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));max-width:31rem;gap:.24rem .5rem}
+.hr-driver-semi-row{display:grid;grid-template-columns:2.35rem minmax(0,1fr);align-items:center;gap:.3rem;font-size:.84rem;min-width:0}
+.hr-driver-semi-row .hr-unit-entry{display:grid;grid-template-columns:minmax(0,1fr) 3.2rem;align-items:center;gap:.35rem;width:100%}
+.hr-driver-semi-row input{width:100%;min-width:0;box-sizing:border-box}
 
 /* Explicit driver rows allow a real semi-inductance badge, unlike native options
    which only support one unstyled text label. The badge never shrinks. */
@@ -959,6 +959,7 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 
 html[data-hr-theme=dark] .hr-driver-picker-sle{border-color:#658e85;background:#24453f;color:#c0e6dc}
 @media(forced-colors:active){.hr-driver-picker-sle{border-color:ButtonText;color:ButtonText;background:ButtonFace}}
+
 .editor-signal-drive{display:grid;gap:.35rem;min-width:0}
 .editor-signal-drive-row{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem .6rem}
 .editor-signal-drive-choice{display:flex;align-items:center;gap:.3rem;font-size:.875rem;min-width:9.5rem}

@@ -184,17 +184,17 @@ function editGroup(before, after) {
 function dialogShell(title,description) {
   const modal=document.createElement("dialog");
   modal.className="hr-desktop-library-dialog";
-  modal.style.cssText="width:min(38rem, calc(100vw - 1.5rem)); max-height:calc(100dvh - 1.5rem); color:inherit; background:var(--paper,Canvas); padding:1.1rem; border:1px solid var(--line-strong,GrayText);";
+  modal.style.cssText="width:min(38rem, calc(100vw - 1.5rem)); max-height:calc(100dvh - 1.5rem); color:inherit; background:var(--paper,Canvas); padding:var(--hr-space-lg,.75rem); border:1px solid var(--line-strong,GrayText);";
   const invoker=document.activeElement;
   const titleNode=document.createElement("h2");
   titleNode.textContent=title;
-  titleNode.style.margin="0 0 .4rem";
+  titleNode.style.margin="0 0 var(--hr-space-xs,.25rem)";
   modal.setAttribute("aria-label",title);
   modal.append(titleNode);
   if(description) {
     const p=document.createElement("p");
     p.textContent=description;
-    p.style.margin="0 0 .9rem";
+    p.style.margin="0 0 var(--hr-space-lg,.75rem)";
     modal.append(p);
   }
   const content=document.createElement("div");
@@ -204,7 +204,7 @@ function dialogShell(title,description) {
   status.hidden=true;
   modal.append(status);
   const controls=document.createElement("div");
-  controls.style.cssText="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem;margin-top:1rem";
+  controls.style.cssText="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--hr-space-sm,.375rem);margin-top:var(--hr-space-lg,.75rem)";
   modal.append(controls);
   const dismiss = ()=>modal.close();
   modal.addEventListener("close",()=>{
@@ -229,7 +229,7 @@ function dialogShell(title,description) {
 }
 function labeledInput(container, text, type="text") {
   const label=document.createElement("label");
-  label.style.cssText="display:grid;gap:.35rem;margin-bottom:.8rem";
+  label.style.cssText="display:grid;gap:var(--hr-space-xs,.25rem);margin-bottom:var(--hr-space-md,.5rem)";
   label.append(document.createTextNode(text));
   const input=document.createElement("input");
   input.type=type; input.maxLength=160;
@@ -239,7 +239,7 @@ function labeledInput(container, text, type="text") {
 }
 function selectList(container,label) {
   const wrap=document.createElement("label");
-  wrap.style.cssText="display:grid;gap:.35rem";
+  wrap.style.cssText="display:grid;gap:var(--hr-space-xs,.25rem)";
   wrap.append(document.createTextNode(label));
   const list=document.createElement("select");
   list.size=7;
@@ -264,9 +264,9 @@ function createPickerSort(container,{storage,purpose,record=false,topologies=[],
   let filter=filters.some(([id])=>id===saved?.filter)?saved.filter:"all";
   const toolbar=document.createElement("div");
   toolbar.className="hr-library-sort";
-  toolbar.style.cssText="display:flex;align-items:end;flex-wrap:wrap;gap:.45rem .6rem;margin-bottom:.65rem";
+  toolbar.style.cssText="display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:var(--hr-space-sm,.375rem) var(--hr-space-md,.5rem);margin-bottom:var(--hr-space-md,.5rem)";
   const label=document.createElement("label");
-  label.style.cssText="display:flex;align-items:center;gap:.45rem";
+  label.style.cssText="display:grid;grid-template-columns:4rem minmax(0,1fr);align-items:center;gap:var(--hr-space-sm,.375rem)";
   label.append("Sort by");
   const primary=document.createElement("select");
   primary.className="hr-library-sort-mode";
