@@ -257,6 +257,21 @@ function applyManualAxis(automatic, limits, targetTicks) {
   return {low,high,ticks};
 }
 
+/** The secondary percentage axis must keep every visible efficiency sample in
+ * view, including when a previously saved zoom is too narrow for a new record.
+ * Leave the independent wattage axis and underlying percentage data unchanged. */
+export function efficiencyAxis(traces,targetTicks,start,end,limits){
+  const automatic=yAxis(traces,targetTicks,start,end);
+  const manual=applyManualAxis(automatic,limits,targetTicks);
+  const stats=statsFor(traces,start,end);
+  if(!stats.length)return manual;
+  const min=Math.min(...stats.map(s=>s.min)),max=Math.max(...stats.map(s=>s.max));
+  if(manual.low<=min && manual.high>=max)return manual;
+  const low=manual.low>min ? automatic.low : manual.low;
+  const high=manual.high<max ? automatic.high : manual.high;
+  return {low,high,ticks:autoTicks(low,high,targetTicks)};
+}
+
 function chartTraceLabel(panel, label) {
   if (panel!=='velocity') return label;
   return label.replace(/\s*\(\s*downstream of (?:the )?tap\s*\)/gi,'')
@@ -675,7 +690,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const targetTicks=Math.max(3,Math.min(10,Math.floor((h-29)/31)));
       const traces=visible.map(item=>item.trace).filter(t=>!dualPower||t.unit==='W');
       const percentTraces=dualPower?visible.map(item=>item.trace).filter(t=>t.unit==='%'):[];
-      const percentAxis=percentTraces.length?applyManualAxis(yAxis(percentTraces,targetTicks,start,end),axisConfig.vertical[id]?.['%'],targetTicks):null;
+      const percentAxis=percentTraces.length?efficiencyAxis(percentTraces,targetTicks,start,end,axisConfig.vertical[id]?.['%']):null;
       const auto=['power','maximum-spl'].includes(id)&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
         id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:targetTicks<5?[-180,0,180]:[-180,-90,0,90,180]} :
         yAxis(traces,targetTicks,start,end);
@@ -806,7 +821,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         const yZone=svg('rect',{x:0,y:t,width:l,height:innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'y'});
         yZone.append(svg('title',{},'Scroll on Y-axis labels to zoom only this graph. Double-click to restore Auto.'));
         draw.append(xZone,yZone);
-        if(percentAxis){const zone=svg('rect',{x:l+innerW,y:t,width:r,height:innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'percent'});zone.append(svg('title',{},'Scroll efficiency labels to zoom percentage axis. Double-click to restore Auto.'));draw.append(zone);}
+        if(percentAxis){const zone=svg('rect',{x:l+innerW,y:t,width:r,height:innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'percent'});zone.append(svg('title',{},'Scroll efficiency labels to adjust percentage-axis range; visible curves stay in view. Double-click to restore Auto.'));draw.append(zone);}
       }
       chart.line=svg('line',{y1:t,y2:t+innerH,class:'hr-chart-cursor',visibility:'hidden'});
       clipped.append(chart.line,...chart.marks.map(item=>item.marker));
