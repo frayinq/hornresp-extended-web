@@ -802,7 +802,6 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 /* The grid may scroll in Fit controls; keep the model a single click away
    without floating a sticky tile over another graph. */
 .response-bar #jump-system-model{font-size:.75rem;min-height:1.45rem;padding:.1rem .35rem;margin-inline-start:auto}
-.charts-pane:has(#system-model-pane[hidden]) #jump-system-model{display:none}
 @media(min-width:1001px) and (min-height:650px){
   .response-bar{position:sticky;top:0;z-index:6;flex:none}
   #system-model-pane{scroll-margin-top:2.5rem}
@@ -873,7 +872,6 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
   --hr-v-ink:var(--ink);--hr-v-paper:var(--paper);--hr-v-line:var(--line);
 }
 .independent-model-workspace[data-model-visible=false] #response-controls{grid-column:1/-1}
-.independent-model-workspace[data-model-visible=false] #jump-system-model{display:none}
 .independent-model-workspace .response-bar{position:static;z-index:auto}
 .independent-model-workspace #graph-visibility-controls{padding:.24rem .35rem}
 .independent-model-workspace #graph-visibility-controls .hr-plot-toolbar{gap:.2rem}

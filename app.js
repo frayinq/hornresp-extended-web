@@ -1206,10 +1206,22 @@ async function checkForUpdate() {
     showPreviewUpdate(next);
   } catch{} finally {polling=false;}
 }
-$('jump-system-model').addEventListener('click',()=>{
-  const model=$('system-model-pane');
-  if(!model.hidden)model.scrollIntoView({block:'start'});
+// The response area scrolls independently on desktop; compact layouts
+// scroll the document instead. Only offer the shortcut when it can help.
+const responseScrollPane=$('response-controls').closest('.chart-workspace');
+const jumpToTop=$('jump-system-model');
+function updateJumpToTop(){
+  jumpToTop.hidden=!(responseScrollPane.scrollTop>8 || window.scrollY>8);
+}
+responseScrollPane.addEventListener('scroll',updateJumpToTop,{passive:true});
+window.addEventListener('scroll',updateJumpToTop,{passive:true});
+window.addEventListener('resize',updateJumpToTop,{passive:true});
+jumpToTop.addEventListener('click',()=>{
+  responseScrollPane.scrollTo({top:0,behavior:'auto'});
+  if(window.scrollY>8)window.scrollTo({top:0,behavior:'auto'});
+  updateJumpToTop();
 });
+updateJumpToTop();
 $('model-auto-fit').addEventListener('click',()=>{modelAutoFit=!modelAutoFit;saveLocal(modelAutoFitKey,String(modelAutoFit));updateSchematic();});
 for(const view of ['geometry','topology']){
   $('model-'+view).addEventListener('click',()=>{
