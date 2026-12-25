@@ -53,8 +53,11 @@ test("Legacy library entries link by existing identity and get a durable ID only
  const next=updateLinkedLocalRecord(storage,link,{state:model(51),name:"Legacy",meta:{comments:"old"}},opts);
  assert.equal(next.id,"fixture-1");assert.equal(next.lastUsed,95);assert.equal(records(storage).length,1);
 });
-test("Autosave preference defaults off and interval must be a supported option",()=>{
- assert.deepEqual(normalizeAutosavePreference(null),{enabled:false,seconds:60});
+test("Autosave defaults to two minutes while preserving explicit saved settings",()=>{
+ assert.deepEqual(normalizeAutosavePreference(null),{enabled:true,seconds:120});
+ assert.deepEqual(normalizeAutosavePreference(),{enabled:true,seconds:120});
+ assert.deepEqual(normalizeAutosavePreference({enabled:false,seconds:60}),{enabled:false,seconds:60});
+ assert.deepEqual(normalizeAutosavePreference({enabled:true,seconds:300}),{enabled:true,seconds:300});
  assert.deepEqual(normalizeAutosavePreference({enabled:true,seconds:5}),{enabled:true,seconds:60});
  assert.deepEqual(normalizeAutosavePreference({enabled:true,seconds:0}),{enabled:true,seconds:60});
  assert.equal(normalizeLibraryLink({name:"x",topology:"bp6s",updated:0}).updated,0);
@@ -83,7 +86,7 @@ test("one Autosave dropdown restores older on/off preferences and picks fixed in
  assert.equal(autosaveDropdownValue(previous),"120");
  for(const seconds of [5,15,30]){assert.equal(autosaveDropdownValue({enabled:true,seconds}),"60");assert.equal(autosaveDropdownValue({enabled:false,seconds}),"off");}
  assert.equal(autosaveDropdownValue({enabled:false,seconds:15}),"off");
- assert.equal(autosaveDropdownValue(null),"off");
+ assert.equal(autosaveDropdownValue(null),"120");
  assert.deepEqual(autosavePreferenceFromDropdown("off",previous),{enabled:false,seconds:120});
  for(const seconds of [60,120,300,600])assert.deepEqual(autosavePreferenceFromDropdown(String(seconds),null),{enabled:true,seconds});
  assert.deepEqual(autosavePreferenceFromDropdown("invalid",previous),previous);

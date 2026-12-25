@@ -69,6 +69,7 @@ export function updateLinkedLocalRecord(storage,rawLink,{state,name,meta={}},{no
   return clone(entry);
 }
 export function normalizeAutosavePreference(value){
+  if(value==null)return {enabled:true,seconds:120};
   const seconds=Number(value?.seconds);
   return {enabled:value?.enabled===true,seconds:AUTOSAVE_INTERVALS.includes(seconds)?seconds:60};
 }
