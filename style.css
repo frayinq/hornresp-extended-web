@@ -512,6 +512,8 @@ html[data-theme] select.hr-desktop-library-list{appearance:none;background-image
 .editor-compact-controls{display:grid;gap:.6rem;min-width:0}
 .editor-compact-layout>.editor-preview-section{position:sticky;top:0;margin-top:0;min-width:0}
 .editor-compact-structure,.editor-compact-advanced{min-width:0;border:1px solid var(--line);border-radius:.3rem;padding:.5rem;display:block}
+#wizard .editor-compact-structure>.editor-compact-advanced{margin-block-start:.5rem}
+#wizard .editor-compact-advanced>summary{font-size:.78rem;cursor:pointer}
 .editor-compact-structure>.editor-path{padding:.25rem .35rem;margin:.2rem 0}
 .editor-compact-structure .editor-choice-set{margin:.35rem 0;padding:.25rem}
 .editor-compact-structure .editor-choice-grid{display:flex;flex-wrap:wrap;gap:.3rem}
