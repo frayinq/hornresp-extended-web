@@ -228,7 +228,8 @@ export function chamberSide(p,model){
 }
 export function wizardRoute(){return [0,1,2,8];}
 export function wizardRearOptions(model){
-  const options=choices((model.params||[]).find(p=>p.key==="rear_kind")?.choices);
+  let options=choices((model.params||[]).find(p=>p.key==="rear_kind")?.choices);
+  if(model.family==="horn"||model.mode==="tapped")options=options.map(o=>({...o,label:o.value==="none"?"None":o.value==="closed"?"Use chamber":o.label}));
   return model.id==="front-loaded"?options.filter(o=>o.value!=="none"):options;
 }
 export function wizardSetChamber(model,state,side,next,units="metric",memory={}){
@@ -1203,7 +1204,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         for(const [i,input] of [...row.querySelectorAll("input")].entries())
           input.dataset.settingFocus=k+"-"+i;
       }
-      const choices=[{value:false,label:"None · direct to tap"},{value:true,label:"Use chamber"}];
+      const choices=[{value:false,label:"None"},{value:true,label:"Use chamber"}];
       function chamberChoice(label,value,tip,change,key){
         if(record===draft)radioField(host,label,choices,value,tip,change,{focusKey:key});
         else selectField(host,label,choices,value,tip,change).dataset.settingFocus=key;
