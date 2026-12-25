@@ -541,10 +541,10 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   });
   const pmaxRow=el("tr"),pmaxHeading=el("th"),pmaxField=el("td"),pmaxResolved=el("td","hr-driver-value");
   pmaxHeading.scope="row";
-  const pmaxLabel=el("label",null,"PRMS"),pmaxInput=el("input","editor-number"),pmaxEntry=el("span","hr-unit-entry hr-driver-entry");
+  const pmaxLabel=el("label",null,"Pmax"),pmaxInput=el("input","editor-number"),pmaxEntry=el("span","hr-unit-entry hr-driver-entry");
   pmaxInput.id=prefix+"-Pmax";pmaxLabel.htmlFor=pmaxInput.id;
   pmaxInput.type="number";pmaxInput.step="any";pmaxInput.min="0";pmaxInput.dataset.desktopWheelStep="1";
-  pmaxInput.title=pmaxLabel.title="Continuous RMS power rating (W) per physical driver. Optional; used as Pmax for the linear maximum SPL estimate. Not a thermal compression model.";
+  pmaxInput.title=pmaxLabel.title="Rated thermal electrical input power (W) per physical driver. Optional; used for the linear maximum SPL estimate, not a thermal compression model.";
   const paintPmax=()=>{pmaxResolved.textContent=display(driverPmax(state),1,"W")||"Unknown";};
   const syncPmax=()=>{pmaxInput.value=display(driverPmax(state),1,"W");paintPmax();};
   pmaxHeading.append(pmaxLabel);pmaxEntry.append(pmaxInput,el("span","hr-input-unit","W"));pmaxField.append(pmaxEntry);
