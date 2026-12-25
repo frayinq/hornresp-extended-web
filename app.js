@@ -12,6 +12,7 @@ const {duplicateRecordSnapshot}=await import(moduleUrl('record-tabs.js'));
 const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('workshop-starter.js'));
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {showRewRoomGain}=await import(moduleUrl('rew-room-gain.js'));
+const {validateRoomProfile:validateProfile,roomResponseView}=await import(moduleUrl('room-response.js'));
 const {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles}=await import(moduleUrl('response-export.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {cleanDriveInput}=await import(moduleUrl('amp-power.js'));
@@ -499,7 +500,7 @@ async function solveRecord(tab,key,band){
   let requests=inFlightRecordSolves.get(tab);
   if(!requests){requests=new Map();inFlightRecordSolves.set(tab,requests);}
   if(requests.has(requestKey))return requests.get(requestKey);
-  const record=tab.record, gain=tab.roomGain;
+  const record=tab.record;
   const promise=(async()=>{
     if(record.driverInputs?.missing?.length||record.driverInputs?.errors?.length)
       throw new Error('Check its driver parameters.');
@@ -507,7 +508,6 @@ async function solveRecord(tab,key,band){
     if(result?.error)throw new Error(result.error);
     if(!Array.isArray(result?.freq)||!result.freq.length||!result.charts)
       throw new Error('No response was returned.');
-    roomOverlay(result,gain??null);
     updatePowerComparison(tab.record,result);
     updateGroupDelay(result);
     updateMaximumSpl(tab.record,result);
@@ -554,7 +554,7 @@ async function runComparison(tab){
       try{
         const result=await solveRecord(t,key,band);
         if(!valid())return;
-        results.push({id:tab.id+':'+t.id,name:label,result:maximumOutputView(result,maximumOutputOptions,t.record),colorIndex:i});
+        results.push({id:tab.id+':'+t.id,name:label,result:roomResponseView(maximumOutputView(result,maximumOutputOptions,t.record),t.roomGain),colorIndex:i});
       }catch(e){failures.push(label+': '+(e.message||'Calculation failed.'));}
     }
     if(!valid())return;
@@ -664,14 +664,14 @@ function showResult(result){
   const minimum=(impedance?.values||[]).reduce((min,v)=>Number.isFinite(v)&&v>0?Math.min(min,v):min,Infinity);
   if(!current?.stockReadOnly)editor?.setImpedanceMinimum(minimum);
   if(inlineGraphs())return;
-  const shown=maximumOutputView(result,maximumOutputOptions,current);
+  const shown=roomResponseView(maximumOutputView(result,maximumOutputOptions,current),roomGain);
   plots.render(shown);
   $('welcome').hidden=true;
   const warnings=[...(shown.warnings||[])];
   if(current?.stockReadOnly) warnings.unshift('Stock Hornresp record is open for calculation only; this layout is not editable in the wizard.');
   $('warnings').textContent=warnings.join(' ');
   $('warnings').hidden=!$('warnings').textContent;
-  status('Ready'+(maximumOutputOptions.enabled?' · Maximum output mode':'')+' · '+result.freq.length+' frequencies');
+  status('Ready'+(roomGain&&roomGain.enabled!==false?' · In room':'')+(maximumOutputOptions.enabled?' · Maximum output mode':'')+' · '+result.freq.length+' frequencies');
 }
 function changeMaximumOutput(options){
   maximumOutputOptions={...options};
@@ -683,28 +683,6 @@ function changeMaximumOutput(options){
   if(inlineGraphs()){scheduleInlineComparison(0);return;}
   if(tab.cached?.key===bandKey())showResult(tab.cached.result);
   else queueSimulation();
-}
-const globalRoomGain=()=>roomGain;
-function roomOverlay(result,roomGain=globalRoomGain()) {
-  if(!roomGain) return;
-  const dry = result.charts.power.find(x=>x.unit==='dB' && x.id==='spl') || result.charts.power.find(x=>x.unit==='dB');
-  if(!dry) return;
-  const samples=roomGain.records?.length ? roomGain.records :
-    roomGain.freq.map((f,i)=>[f,roomGain.gainDb[i]]).filter(([,v])=>Number.isFinite(v));
-  function gainAt(f) {
-    if(!samples.length||f<samples[0][0]||f>samples.at(-1)[0])return null;
-    let lo=0,hi=samples.length-1;
-    while(lo<hi){const mid=(lo+hi)>>1; if(samples[mid][0]<f)lo=mid+1;else hi=mid;}
-    if(samples[lo][0]===f||lo===0)return samples[lo][1];
-    const [x,a]=samples[lo-1], [y,b]=samples[lo];
-    return a+(f-x)*(b-a)/(y-x);
-  }
-  const values=result.freq.map((f,i)=>{
-    const gain=gainAt(f), source=dry.values[i];
-    return Number.isFinite(gain)&&Number.isFinite(source)?source+gain:null;
-  });
-  if(values.some(Number.isFinite))result.charts.power.push({id:'room-gain',label:'With room gain',unit:'dB',values});
-  else (result.warnings ||= []).push('The room-gain profile has no usable overlap with this frequency sweep.');
 }
 function changed(state,{estimateOnly=false}={}) {
   const next=structuredClone(state);
@@ -841,23 +819,23 @@ const exchange = async(kind,payload) => {
   if(!result?.ok) throw new Error(result?.error || 'This exchange format is not available.');
   return result;
 };
-function validateProfile(p) {
-  if(!p||!Array.isArray(p.freq)||!Array.isArray(p.gainDb)||p.freq.length!==p.gainDb.length||p.freq.length>10000
-     ||!p.freq.every(Number.isFinite)||!p.gainDb.every(x=>x==null||Number.isFinite(x)))return null;
-  const records=Array.isArray(p.records) &&
-    p.records.every((r,i,a)=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[0]>0&&(!i||r[0]>a[i-1][0]))?p.records:null;
-  return {name:String(p.name||'Room gain').slice(0,180),freq:p.freq,gainDb:p.gainDb,...(records?{records}:{})};
-}
 function setProfile(profile,id=activeTabId) {
   const tab=tabs.find(t=>t.id===id);
   if(!tab)return;
-  tab.roomGain=validateProfile(profile);tab.dirty=true;tab.cached=null;tab.generation=(tab.generation||0)+1;
+  tab.roomGain=validateProfile(profile);tab.dirty=true;tab.generation=(tab.generation||0)+1;
   if(id===activeTabId){
     roomGain=tab.roomGain;
     $('clear-room-gain').hidden=!roomGain;
-    queueSimulation();
+    editor?.setRoomResponseControls();
+    if(inlineGraphs())scheduleInlineComparison(0);
+    else if(tab.cached?.key===bandKey())showResult(tab.cached.result);
+    else queueSimulation();
   }else if(inlineCompare.selectedIds.includes(id))scheduleInlineComparison(100);
   renderRecordTabs();schedulePersist();
+}
+function changeRoomResponse(enabled){
+  if(!roomGain)return;
+  setProfile({...roomGain,enabled:!!enabled});
 }
 function startNewRecord(){
   ensureTabSpace();
@@ -1363,7 +1341,7 @@ async function initialize() {
     renderSchematic=visuals.renderSchematic;
     catalog=await workerCall('catalog');
     if(!Array.isArray(catalog?.templates)||!catalog.templates.length) throw new Error(catalog?.error||'No enclosure templates are available.');
-    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),inspectorTabs:$('inspector-tabs'),topologyCaption:$('inspector-topology-caption'),panelTitle:$('inspector-panel-title'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,getMaximumOutputOptions:()=>maximumOutputOptions,onMaximumOutputChange:changeMaximumOutput,openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
+    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),inspectorTabs:$('inspector-tabs'),topologyCaption:$('inspector-topology-caption'),panelTitle:$('inspector-panel-title'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,getMaximumOutputOptions:()=>maximumOutputOptions,onMaximumOutputChange:changeMaximumOutput,getRoomProfile:()=>roomGain,onRoomResponseChange:changeRoomResponse,onRoomImport:action=>browserRun(action).catch(error=>status(error.message,true)),openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
     editor.setUnits(unitSettings.active);
     compareUI=compareView.createRecordCompare({host:$('record-compare'),onSelection:changeComparison});
     recordTabUI=tabViews.createRecordTabs({

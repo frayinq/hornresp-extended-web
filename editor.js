@@ -321,7 +321,7 @@ function showParam(p, values) {
   return Object.entries(p.showWhen).every(([k,v]) => matches(v,values[k]));
 }
 
-export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {}, getMaximumOutputOptions = () => ({enabled:false}), onMaximumOutputChange = () => {}, onUnitChange = () => {}, inspectorTabs = null, topologyCaption = null, panelTitle = null }) {
+export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {}, getMaximumOutputOptions = () => ({enabled:false}), onMaximumOutputChange = () => {}, getRoomProfile = () => null, onRoomResponseChange = () => {}, onRoomImport = () => {}, onUnitChange = () => {}, inspectorTabs = null, topologyCaption = null, panelTitle = null }) {
   const T = new Map((catalog?.templates || []).map((t) => [t.id,t]));
   if (!T.size) throw new Error("No Hornresp templates were supplied.");
   if (!container || !wizard) throw new Error("The record editor and wizard need a container.");
@@ -336,7 +336,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   const sharedChamberWarnings=new WeakSet();
   const lastThroat=new WeakMap();
   const impedanceMinimums=new WeakMap();
-  let updateActivePower=()=>{},updateMaximumOutputControls=()=>{};
+  let updateActivePower=()=>{},updateMaximumOutputControls=()=>{},updateRoomResponseControls=()=>{};
   const wizardDrafts=new Map();
   let draft = null, family = "horn", location = 2, step = 0, opener = null, previewView = "cabinet";
   const stages = wizardStages;
@@ -994,7 +994,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     return meta?.[profile] ?? null;
   }
   function renderEditor() {
-    updateActivePower=()=>{};updateMaximumOutputControls=()=>{};
+    updateActivePower=()=>{};updateMaximumOutputControls=()=>{};updateRoomResponseControls=()=>{};
     const model = template(active);
     dismissTooltip(); container.replaceChildren();
     if(topologyCaption){topologyCaption.textContent=model.label;topologyCaption.hidden=false;}
@@ -1089,7 +1089,24 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       wrapper.append(settingsHost);
     }
     driverPanel(panels.driver,active,notify,{driveParent:signalPanel,repaintGeometry,registerArrangement:fn=>{repaintArrangement=fn;}});
-    signalPanel.append(signalHost);
+    const roomSection=el("fieldset","editor-maximum-output");
+    roomSection.append(el("legend",null,"Room response"));
+    const roomRow=el("label","editor-maximum-option"),roomCheck=el("input");roomCheck.type="checkbox";
+    roomRow.append(roomCheck,el("span",null,"In-room response"));roomSection.append(roomRow);
+    const roomHint=el("p","editor-muted");roomSection.append(roomHint);
+    roomCheck.addEventListener("change",()=>onRoomResponseChange(roomCheck.checked));
+    updateRoomResponseControls=()=>{
+      const profile=getRoomProfile();
+      roomCheck.disabled=!profile;roomCheck.checked=!!profile&&profile.enabled!==false;
+      roomHint.textContent=profile?profile.name+(profile.phaseDeg?" · Magnitude and phase":" · Magnitude only (no phase or group delay)")+". Applies the same room transfer to acoustic traces within its measured range.":"Import a profile via File → Import → Room gain from REW (or Room gain profile locally).";
+    };
+    const roomImports=el("div","editor-actions");
+    for(const [label,action] of [["Room gain profile locally","import-room-gain"],["Room gain from REW","import-rew-room-gain"]]){
+      const button=el("button",null,label);button.type="button";
+      button.addEventListener("click",()=>onRoomImport(action));roomImports.append(button);
+    }
+    roomSection.append(roomImports);
+    updateRoomResponseControls();signalPanel.append(roomSection,signalHost);
     chooseInspector(inspectorView,false);
     if (!pool.length) return;
     const settings=el("fieldset","editor-parameters");
@@ -1867,7 +1884,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     }
   }
   renderEditor();
-  return {load,setUnits,newRecord,getState:()=>copy(active),setMaximumOutputOptions(){updateMaximumOutputControls();},setSignal(signal){
+  return {load,setUnits,newRecord,getState:()=>copy(active),setMaximumOutputOptions(){updateMaximumOutputControls();},setRoomResponseControls(){updateRoomResponseControls();},setSignal(signal){
     if(JSON.stringify(signal)===JSON.stringify(active.signal))return;
     const scroller=editorScroller(), top=scroller?.scrollTop;
     if(signal)active.signal=copy(signal);else delete active.signal;

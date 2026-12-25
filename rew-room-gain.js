@@ -1,5 +1,6 @@
 /** Read-only REW API integration. A and B must use the same source and
  * reference level; the difference of their SPL magnitudes is room gain. */
+const {unwrapDegrees,interpolateRoomSample}=await import(new URL("./room-response.js"+new URL(import.meta.url).search,import.meta.url));
 const API='http://127.0.0.1:4735';
 const finite=Number.isFinite;
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
@@ -45,6 +46,15 @@ export function decodeRewMagnitude(response){
     view.getFloat32(i*4,false)
   ]);
 }
+function responsePhase(response,grid){
+  if(typeof response?.phase!=='string'||!response.phase)return null;
+  try{
+    const bytes=Uint8Array.from(atob(response.phase),c=>c.charCodeAt(0));
+    if(bytes.length!==grid.length*4)return null;
+    const view=new DataView(bytes.buffer);
+    return unwrapDegrees(grid.map((_,i)=>view.getFloat32(i*4,false)));
+  }catch{return null;}
+}
 export function roomGainFromResponses(room,anechoic,{name='REW room gain'}={}){
   // REW may return the original spacing/smoothing for generated or imported
   // curves even if the requested spacing/smoothing was different.
@@ -57,8 +67,10 @@ export function roomGainFromResponses(room,anechoic,{name='REW room gain'}={}){
   // on a log-frequency axis. Never extrapolate or fill undefined samples.
   const min=Math.max(10,a[0][0],b[0][0]),max=Math.min(20000,a.at(-1)[0],b.at(-1)[0]);
   const records=[];
+  const phaseA=responsePhase(room,a),phaseB=responsePhase(anechoic,b),bFreq=b.map(r=>r[0]);
+  const relativePhase=[];
   let j=0;
-  for(const [f,m] of a){
+  for(const [i,[f,m]] of a.entries()){
     if(f<min||f>max)continue;
     while(j<b.length-2&&b[j+1][0]<f)j++;
     const [lo,l]=b[j],[hi,h]=b[j+1];
@@ -73,12 +85,15 @@ export function roomGainFromResponses(room,anechoic,{name='REW room gain'}={}){
     }
     if(!finite(m)||!finite(r))throw new Error('A measurement contains an undefined response. No room gain was imported.');
     records.push([f,m-r]);
+    const pa=phaseA?.[i],pb=phaseB?interpolateRoomSample(bFreq,phaseB,f):null;
+    relativePhase.push(finite(pa)&&finite(pb)?pa-pb:null);
   }
   if(records.length<2)throw new Error('The two measurements have no usable overlapping frequency span.');
   // Cap very large curves to the maximum supported profile samples. Retain
   // both endpoints and original values (no interpolated or outside samples).
-  const samples=records.length>10000?Array.from({length:10000},(_,i)=>records[Math.round(i*(records.length-1)/9999)]):records;
-  return {name,freq:samples.map(r=>r[0]),gainDb:samples.map(r=>r[1]),records:samples};
+  const indices=records.length>10000?Array.from({length:10000},(_,i)=>Math.round(i*(records.length-1)/9999)):records.map((_,i)=>i);
+  const samples=indices.map(i=>records[i]),phaseDeg=indices.map(i=>relativePhase[i]);
+  return {name,enabled:true,freq:samples.map(r=>r[0]),gainDb:samples.map(r=>r[1]),records:samples,...(phaseDeg.some(finite)?{phaseDeg}:{})};
 }
 export async function importRewRoomGain(a,b,{request=rewRoomRequest,onProgress=()=>{}}={}){
   if(!uuid(a?.id)||!uuid(b?.id)||a.id===b.id)throw new Error('Choose two different measurements.');
@@ -98,9 +113,9 @@ export function showRewRoomGain(dialog,{apply,list=listRewMeasurements,extract=i
   dialog.replaceChildren();
   const form=node('div',undefined,'hr-rew-room-form');
   const title=node('h2','Import room gain from REW');title.id='hr-rew-room-title';
-  const intro=node('p','Select the in-room response (A) and the matching anechoic response (B). Hornresp Extended reads both directly from REW and calculates A/B as a relative room-gain curve.');
+  const intro=node('p','Select the in-room response (A) and the matching anechoic response (B). Hornresp Extended reads both directly from REW and calculates A/B as a relative room transfer (magnitude and phase when available).');
   const requirement=node('p','Required: REW must be open with its local HTTP API running. Go to Preferences → API, start the server on port 4735, then allow local network access if your browser asks.');
-  const warning=node('p','Use the same source, listening position, crossover and level for both measurements. Only their overlapping frequencies are imported; phase is not used. Nothing is changed in REW.','editor-muted');
+  const warning=node('p','Use the same source, listening position, crossover and level for both measurements. Use a matching timing reference for phase. Only overlapping frequencies are imported. Nothing is changed in REW.','editor-muted');
   const fields=node('div',undefined,'hr-highpass-fields');
   const choose=(label)=>{const row=node('label'),select=node('select');select.setAttribute('aria-label',label);select.disabled=true;row.append(node('span',label,'hr-hp-label'),select);fields.append(row);return select;};
   const room=choose('A · In-room response'),reference=choose('B · Anechoic response');
