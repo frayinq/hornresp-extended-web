@@ -212,6 +212,48 @@ export function newEditorRecord(template, system="metric") {
   if(template.mode==="tapped")Object.assign(record.values,{Vtc:0,Atc:0,rear_kind:"none",Vrc:0,Lrc:0,Ap1:0,Lp:0,Ap:0,Lpt:0});
   return record;
 }
+// These presets belong to the New Record wizard, not the solver catalog or
+// existing records. Sample the original continuous taper at equally spaced
+// stations, preserving its total length, terminal areas and flare family.
+function wizardPresetSegments(rows,count) {
+  if(rows.length===count)return rows;
+  const length=rows.reduce((total,row)=>total+row.l,0);
+  const areaAt=position=>{
+    if(position<=0)return rows[0].a;
+    if(position>=length)return rows.at(-1).b;
+    let start=0;
+    for(const row of rows){
+      if(position<=start+row.l){
+        const t=(position-start)/row.l;
+        if(row.profile==="Bes"&&row.param!==0){
+          return row.a*(1+t*((row.b/row.a)**(1/row.param)-1))**row.param;
+        }
+        // The conical catalog paths interpolate radius, not cross-sectional area.
+        return (Math.sqrt(row.a)+t*(Math.sqrt(row.b)-Math.sqrt(row.a)))**2;
+      }
+      start+=row.l;
+    }
+    return rows.at(-1).b;
+  };
+  const areas=Array.from({length:count+1},(_,i)=>areaAt(length*i/count));
+  const {profile,param}=rows[0];
+  return Array.from({length:count},(_,i)=>({a:areas[i],b:areas[i+1],l:length/count,profile,...(param==null?{}:{param})}));
+}
+export function newWizardRecord(template,system="metric") {
+  const counts=({
+    th:{main:5},"front-loaded":{main:3},"rear-loaded":{main:3},
+    sh1:{main:3},ch:{front:3,rear:3}
+  })[canonicalWizardId(template.id)];
+  if(!counts)return newEditorRecord(template,system);
+  const sections=(template.sections||[]).map(path=>{
+    const count=counts[path.group];
+    const rows=path.items||[];
+    if(!count||!rows.length)return path;
+    return {...path,items:wizardPresetSegments(rows,count)};
+  });
+  const preset={...template,sections,...(canonicalWizardId(template.id)==="th"?{taps:[2,4]}:{})};
+  return newEditorRecord(preset,system);
+}
 function groupFor(p) {
   if (p.group && owns(groups, p.group)) return p.group;
   if (["space","radiation"].includes(p.key)) return "radiation";
@@ -1604,7 +1646,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     if (!model) return;
     if(draft?.id!==id){
       if(draft)wizardDrafts.set(canonicalWizardId(draft.id),draft);
-      draft=wizardDrafts.get(canonicalWizardId(id))||newEditorRecord(model,units);
+      draft=wizardDrafts.get(canonicalWizardId(id))||newWizardRecord(model,units);
     }
     const spaces=spacesFor(template(draft));
     if (spaces.length && spaces.some(s=>String(s.value)===String(location))) draft.values.space=location;
@@ -1852,7 +1894,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   }
   function newRecord() {
     opener=document.activeElement;wizardDrafts.clear();
-    draft=newEditorRecord(T.get(canonicalWizardId(active.id))||template(active),units); family=template(active).family;
+    draft=newWizardRecord(T.get(canonicalWizardId(active.id))||template(active),units); family=template(active).family;
     location=active.values.space ?? 2; step=0; previewView="cabinet";
     wizard.hidden=false;
     if (dialog?.showModal && !dialog.open) dialog.showModal();
