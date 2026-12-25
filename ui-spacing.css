@@ -108,13 +108,13 @@ html :is(#editor,#wizard,dialog) :is(.editor-geometry-grid,.editor-arrangement-t
 html :is(#editor,#wizard) .hr-driver-panel{margin-block:var(--hr-space-xs)}
 html :is(#editor,#wizard) .hr-driver-caption{margin:0 0 var(--hr-space-xs)}
 html :is(#editor,#wizard) .hr-driver-note{margin:var(--hr-space-xs) 0 var(--hr-space-md)}
-html :is(#editor,#wizard) .hr-driver-actions{gap:var(--hr-space-sm);margin-bottom:var(--hr-space-xs)}
+html :is(#editor,#wizard) .hr-driver-actions{gap:var(--hr-space-sm);margin-bottom:var(--hr-space-lg)}
 html :is(#editor,#wizard) .hr-driver-line{margin:var(--hr-space-xs) 0}
 html :is(#editor,#wizard) .hr-driver-table-columns{gap:var(--hr-space-md)}
 /* Every T/S row reserves the same unit lane even when the unit is absent. */
 html :is(#editor,#wizard) .hr-driver-entry{
   display:grid;grid-template-columns:minmax(0,8rem) var(--hr-unit-selector-width);
-  align-items:center;gap:var(--hr-space-xs);min-width:0;
+  align-items:center;gap:calc(var(--hr-space-md) + 2px);min-width:0;
 }
 html :is(#editor,#wizard) .hr-driver-grid .hr-driver-entry>input.editor-number{
   inline-size:100%;width:100%;min-width:0;max-width:100%;

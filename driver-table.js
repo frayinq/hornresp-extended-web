@@ -309,7 +309,6 @@ function ensureDriverStyle() {
 .hr-driver-grid { width:100%; border-collapse:collapse; table-layout:fixed;font-size:.875rem; }
 .hr-driver-grid th,.hr-driver-grid td { padding:.12rem .2rem; text-align:left; vertical-align:middle; line-height:1.2; }
 .hr-driver-grid thead th { border-bottom:1px solid var(--border,#aab3bf); }
-.hr-driver-grid .hr-driver-section th { padding-top:.36rem; color: inherit; font-weight:600; }
 .hr-driver-grid .hr-driver-value { color:inherit; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .hr-driver-grid .hr-driver-inferred { color:var(--muted,#41576b); }
 .hr-driver-grid .hr-driver-missing { color:var(--muted,#41576b); }
@@ -351,7 +350,7 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   const panel=el("section","hr-driver-panel");
   const title=el("h3","hr-driver-caption","Driver parameters"); title.id=prefix+"-title";
   panel.setAttribute("aria-labelledby",title.id);
-  const desc=el("p","hr-driver-note","Leave unknown inputs blank. The resolved column shows values inferred from the measurements you enter.");
+  const desc=el("p","hr-driver-note","Leave unknown inputs blank. The resolved value column shows values inferred from the measurements you enter.");
   panel.append(title,desc);
   const clear=el("button","hr-driver-clear","Clear driver inputs");
   clear.type="button";
@@ -397,22 +396,19 @@ export function renderDriverTable({container,state,template,units="metric",onUni
     const table=el("table","hr-driver-grid");
     table.setAttribute("aria-label",title);
     const columns=el("colgroup");
-    for(const size of ["18%","54%","28%"]) {const c=el("col");c.style.width=size;columns.append(c);}
+    for(const size of ["22%","50%","28%"]) {const c=el("col");c.style.width=size;columns.append(c);}
     const thead=el("thead"), header=el("tr");
-    for(const label of ["Field","Entered","Resolved"]){const th=el("th",null,label);th.scope="col";header.append(th);}
+    for(const label of ["Parameter","Entered value","Resolved value"]){const th=el("th",null,label);th.scope="col";header.append(th);}
     thead.append(header);table.append(columns,thead);
     const tbody=el("tbody");table.append(tbody);tableGroup.append(table);
     return tbody;
   }
-  let tbody=makeTable("Hornresp EM parameters");
+  let tbody=makeTable("Electromechanical driver parameters");
   const status=el("p","hr-driver-line");
   status.id=prefix+"-status";
   status.setAttribute("aria-live","polite");
   panel.append(status);
-  function addRows(keys,section) {
-    const spacer=el("tr","hr-driver-section");
-    const title=el("th",null,section); title.colSpan=3;
-    spacer.append(title); tbody.append(spacer);
+  function addRows(keys) {
     for(const k of keys) {
       const spec=nativeSpecs.find(p=>p.key===k);
       const row=el("tr"), heading=el("th"); heading.scope="row";
@@ -491,9 +487,9 @@ export function renderDriverTable({container,state,template,units="metric",onUni
     if(spec && finite(spec.max)) input.max=k==="Cms"?cmsFromCanonical(spec.max,cmsUnit):String(spec.max*factor);
     input.value=k==="Cms"?cmsFromCanonical(source[k],cmsUnit):display(source[k],factor,unit);
   }
-  addRows(DRIVER_KEYS,"Hornresp E-M");
+  addRows(DRIVER_KEYS);
   tbody=makeTable("Datasheet T/S and optional dimensions");
-  addRows(COMMON,"Datasheet T/S");
+  addRows(COMMON);
   // The stock driver extra already contains Xmax for imported/bundled presets.
   // Use that field so editing, copying, saving and exporting retain the value.
   const xmaxRow=el("tr"),xmaxHeading=el("th"),xmaxField=el("td"),xmaxResolved=el("td","hr-driver-value");
