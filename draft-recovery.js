@@ -5,6 +5,8 @@ export const DRAFT_PREFIX="hornresp.preview.draft-recovery.v1:";
 export const DRAFT_SESSION_KEY="hornresp.preview.draft-session-id.v1";
 export const DRAFT_RETENTION_MS=7*24*60*60*1000;
 export const MAX_DRAFT_SNAPSHOTS=6;
+export const MAX_CLOSED_RECORD_DRAFTS=100;
+export const CLOSED_RECORD_RETENTION_MS=30*24*60*60*1000;
 const MAX_DRAFT_CHARS=1_200_000; // about 2.4 MB of UTF-16 browser storage
 const clone=x=>x==null?x:JSON.parse(JSON.stringify(x));
 const text=(value,max)=>typeof value==="string"?value.slice(0,max):"";
@@ -34,9 +36,10 @@ function readSnapshot(storage,id,now){
   try{
     const row=JSON.parse(storage.getItem(key(id))||"null");
     if(row?.id!==id||!Number.isFinite(row.updated)||row.updated<=0||
-       now-row.updated>DRAFT_RETENTION_MS||!Array.isArray(row.records))return null;
+       now-row.updated>(row.kind==="closed-record"&&row.closed===true?CLOSED_RECORD_RETENTION_MS:DRAFT_RETENTION_MS)||!Array.isArray(row.records))return null;
     const records=row.records.filter(r=>r&&typeof r.id==="string"&&validRecord(r.record)).slice(0,20);
-    return records.length?{id,updated:row.updated,closed:row.closed===true,records}:null;
+    return records.length?{id,updated:row.updated,closed:row.closed===true,records,
+      ...(row.kind==="closed-record"&&row.closed===true?{kind:"closed-record"}:{})}:null;
   }catch{return null;}
 }
 function storedIds(storage){
@@ -50,8 +53,13 @@ function storedIds(storage){
 export function listDraftSnapshots(storage,{currentId=null,now=Date.now()}={}){
   if(!storage)throw new Error("Browser-local draft recovery storage is unavailable.");
   const timestamp=nowValue(now);
-  return storedIds(storage).map(id=>readSnapshot(storage,id,timestamp)).filter(row=>row&&row.id!==currentId)
-    .sort((a,b)=>b.updated-a.updated).slice(0,MAX_DRAFT_SNAPSHOTS);
+  const rows=storedIds(storage).map(id=>readSnapshot(storage,id,timestamp)).filter(row=>row&&row.id!==currentId)
+    .sort((a,b)=>b.updated-a.updated);
+  // Closing individual record tabs cannot use up the six browser-session slots.
+  return [...rows.filter(r=>r.kind==="closed-record").slice(0,MAX_CLOSED_RECORD_DRAFTS),
+    ...rows.filter(r=>r.kind!=="closed-record").slice(0,MAX_DRAFT_SNAPSHOTS)]
+    .sort((a,b)=>b.updated-a.updated);
+
 }
 export function pruneDraftSnapshots(storage,{currentId=null,now=Date.now()}={}){
   if(!storage)return;
@@ -60,19 +68,23 @@ export function pruneDraftSnapshots(storage,{currentId=null,now=Date.now()}={}){
   // Remove expired/invalid own-prefix entries, never anything from the library.
   for(const {id,row} of rows)if(!row&&id!==currentId)storage.removeItem(key(id));
   const valid=rows.filter(x=>x.row).sort((a,b)=>b.row.updated-a.row.updated);
-  let count=valid.length;
-  for(const item of valid.slice().reverse()){
-    if(count<=MAX_DRAFT_SNAPSHOTS)break;
-    if(item.id===currentId)continue;
-    storage.removeItem(key(item.id));count--;
+  for(const [group,limit] of [[valid.filter(x=>x.row.kind!=="closed-record"),MAX_DRAFT_SNAPSHOTS],
+    [valid.filter(x=>x.row.kind==="closed-record"),MAX_CLOSED_RECORD_DRAFTS]]){
+    let count=group.length;
+    for(const item of group.slice().reverse()){
+      if(count<=limit)break;
+      if(item.id===currentId)continue;
+      storage.removeItem(key(item.id));count--;
+    }
   }
 }
-export function saveDraftSnapshot(storage,id,tabs,{now=Date.now(),closed=false,previousId=null}={}){
+export function saveDraftSnapshot(storage,id,tabs,{now=Date.now(),closed=false,previousId=null,kind=null}={}){
   if(!storage||!validId(id))return false;
   const timestamp=nowValue(now),records=recoverableRecords(tabs);
   try{
     if(records.length){
-      const row={id,updated:timestamp,closed:closed===true,records};
+      const row={id,updated:timestamp,closed:closed===true,records,
+        ...(closed===true&&kind==="closed-record"?{kind}:{})};
       const serialized=JSON.stringify(row);
       if(serialized.length>MAX_DRAFT_CHARS)return false;
       storage.setItem(key(id),serialized);
@@ -80,10 +92,22 @@ export function saveDraftSnapshot(storage,id,tabs,{now=Date.now(),closed=false,p
     // A normal refresh restores the previous session. Once the new snapshot is
     // safely written, supersede only that closed instance. Never remove a
     // still-open sibling (e.g. browser Duplicate Tab with copied sessionStorage).
-    if(previousId!==id&&validId(previousId)&&readSnapshot(storage,previousId,timestamp)?.closed)
-      storage.removeItem(key(previousId));
+    if(previousId!==id&&validId(previousId)){
+      const previous=readSnapshot(storage,previousId,timestamp);
+      if(previous?.closed&&previous.kind!=="closed-record")storage.removeItem(key(previousId));
+    }
     pruneDraftSnapshots(storage,{currentId:id,now:timestamp});
     return true;
+  }catch{return false;}
+}
+/** Snapshot a dirty record immediately before its tab is removed. A distinct
+ * ID ensures subsequent open-tab persistence cannot erase it. Return false
+ * on storage failure so the caller can keep the original tab open. */
+export function saveClosedRecordDraft(storage,tab,{id=newDraftId(),now=Date.now()}={}){
+  if(!recoverableRecords([tab]).length||!validId(id)||!storage)return false;
+  try{
+    if(storage.getItem(key(id))!==null)return false;
+    return saveDraftSnapshot(storage,id,[tab],{now,closed:true,kind:"closed-record"});
   }catch{return false;}
 }
 /** After successful explicit recovery, remove only the recovered copies from

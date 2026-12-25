@@ -20,7 +20,7 @@ const {updateMaximumSpl}=await import(moduleUrl('maximum-spl.js'));
 const {maximumOutputView,DEFAULT_VOLTAGE_LIMIT}=await import(moduleUrl('maximum-output.js'));
 let maximumOutputOptions={enabled:false,voltageEnabled:true,voltageLimit:DEFAULT_VOLTAGE_LIMIT,portCompressionEnabled:false,portCompressionMargin:0};
 const {createSpecSummaryDialog}=await import(moduleUrl('spec-summary.js'));
-const {beginDraftSession,listDraftSnapshots,saveDraftSnapshot,consumeRecoveredDrafts}=await import(moduleUrl('draft-recovery.js'));
+const {beginDraftSession,listDraftSnapshots,saveDraftSnapshot,saveClosedRecordDraft,consumeRecoveredDrafts}=await import(moduleUrl('draft-recovery.js'));
 const {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage}=await import(moduleUrl('record-library.js'));
 const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
   import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
@@ -346,14 +346,17 @@ function openDraftRecovery(){
   catch(cause){error.textContent=cause.message;}
   select.replaceChildren(...snapshots.map(snapshot=>{
     const option=document.createElement("option");option.value=snapshot.id;
-    option.textContent=new Date(snapshot.updated).toLocaleString()+" · "+(snapshot.closed?"Closed tab":"Recent snapshot")+" · "+snapshot.records.length+" unsaved "+(snapshot.records.length===1?"record":"records");
+    const date=new Date(snapshot.updated).toLocaleString();
+    option.textContent=snapshot.kind==="closed-record"
+      ?date+" · Closed record · "+snapshot.records[0].name
+      :date+" · "+(snapshot.closed?"Closed browser session":"Recent snapshot")+" · "+snapshot.records.length+" unsaved "+(snapshot.records.length===1?"record":"records");
     return option;
   }));
   if(snapshots.length)select.selectedIndex=0;
   const stateFor=id=>snapshots.find(snapshot=>snapshot.id===id);
   function paint(){
     const snapshot=stateFor(select.value);list.replaceChildren();
-    if(!snapshot){const p=document.createElement("p");p.textContent="No recent recoverable drafts from another tab or session.";list.append(p);recover.disabled=true;return;}
+    if(!snapshot){const p=document.createElement("p");p.textContent="No recent closed records or recoverable browser-session drafts.";list.append(p);recover.disabled=true;return;}
     for(const item of snapshot.records){
       const label=document.createElement("label");label.className="hr-recover-record";
       const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=item.id;checkbox.checked=true;
@@ -612,7 +615,15 @@ function closeRecordTab(id){
   const i=tabs.findIndex(t=>t.id===id);
   if(i<0) return;
   const tab=tabs[i];
-  if(tab.dirty&&!confirm('Close "'+visibleTabName(tab)+'" and discard its unsaved changes?'))return;
+  let archived=false;
+  if(tab.dirty&&tab.kind!=="comparison"){
+    if(tab.id===activeTabId)checkpointTab();
+    try{archived=saveClosedRecordDraft(localStorage,tab);}catch{}
+    if(!archived){
+      status('Could not retain "'+visibleTabName(tab)+'" as a draft. The tab is still open; use File → Save As to preserve it.',true);
+      return;
+    }
+  }
   tabs.splice(i,1);
   inlineCompare.selectedIds=selectionFor(inlineCompare.selectedIds);
   for(const t of tabs) if(t.kind==='comparison')t.selectedIds=selectionFor(t.selectedIds);
@@ -629,6 +640,7 @@ function closeRecordTab(id){
   }else if(activeTab()?.kind==='comparison')runComparison(activeTab());
   else scheduleInlineComparison();
   renderRecordTabs();persistRecords();
+  if(archived)status('Closed '+visibleTabName(tab)+'. Unsaved changes are available in File → Recover Drafts.');
 }
 function editRecordInfo(id,patch){
   const tab=tabs.find(t=>t.id===id);
