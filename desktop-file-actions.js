@@ -171,6 +171,7 @@ function editGroup(before, after) {
   if (!same(before.taps,after.taps)) touched.push("taps");
   if (!same(before.signal,after.signal)) touched.push("signal");
   if (!same(before.driveLimit,after.driveLimit)) touched.push("drive-limit");
+  if (!same(before.driveInput,after.driveInput)) touched.push("drive-input");
   if (before.nominalLoadOhms!==after.nominalLoadOhms) touched.push("nominal-load");
   if(before.hornrespDriver?.extra?.Xmax!==after.hornrespDriver?.extra?.Xmax)touched.push("xmax");
   if(before.hornrespDriver?.extra?.Xmech!==after.hornrespDriver?.extra?.Xmech)touched.push("xmech");

@@ -959,3 +959,12 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 
 html[data-hr-theme=dark] .hr-driver-picker-sle{border-color:#658e85;background:#24453f;color:#c0e6dc}
 @media(forced-colors:active){.hr-driver-picker-sle{border-color:ButtonText;color:ButtonText;background:ButtonFace}}
+.editor-signal-drive{display:grid;gap:.35rem;min-width:0}
+.editor-signal-drive-row{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem .6rem}
+.editor-signal-drive-choice{display:flex;align-items:center;gap:.3rem;font-size:.875rem;min-width:9.5rem}
+.editor-signal-drive-choice input{margin:0}
+.editor-signal-rating{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;min-width:0}
+.editor-signal-drive .editor-number{width:6.5rem}
+.editor-signal-rating .hr-unit-entry:last-child .editor-number{width:4rem}
+.editor-signal-drive input:disabled{opacity:.55}
+.editor-signal-drive .editor-muted{margin:.15rem 0}

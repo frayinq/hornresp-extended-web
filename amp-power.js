@@ -33,3 +33,23 @@ export function ampPowerEstimate(values={},drivers,nominalOverride,combinedMinim
     nominalWatts:resistiveWatts(values.Eg,nominal,values.Rg??0)
   };
 }
+
+/** Amplifier rating is a resistive reference independent of the simulated load.
+ * Keep Eg as the canonical RMS drive for the solver and stock file exports. */
+export function voltageFromRating(watts,ohms) {
+  if(!positive(watts)||!positive(ohms))return null;
+  const voltage=Math.sqrt(watts)*Math.sqrt(ohms);
+  return Number.isFinite(voltage)&&voltage>=.01?voltage:null;
+}
+export function ratingFromVoltage(voltage,ohms) {
+  if(!positive(voltage)||!positive(ohms))return null;
+  const watts=(voltage/Math.sqrt(ohms))**2;
+  return positive(watts)?watts:null;
+}
+export function cleanDriveInput(input) {
+  if(!input||!["voltage","power"].includes(input.mode)||!positive(input.loadOhms))return null;
+  return {mode:input.mode,loadOhms:input.loadOhms};
+}
+export function driveInputFor(record) {
+  return cleanDriveInput(record?.driveInput)??{mode:"voltage",loadOhms:positive(record?.nominalLoadOhms)?record.nominalLoadOhms:4};
+}

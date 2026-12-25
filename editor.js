@@ -1,4 +1,4 @@
-const { ampPowerEstimate } = await import(new URL("./amp-power.js"+new URL(import.meta.url).search,import.meta.url));
+const { driveInputFor, voltageFromRating, ratingFromVoltage } = await import(new URL("./amp-power.js"+new URL(import.meta.url).search,import.meta.url));
 const {unitOptions,resolveUnit,normalizeUnitProfile}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 /** Hornresp geometry editor and draft-only New Record wizard. */
 const {showSignal}=await import(new URL("./signal.js"+new URL(import.meta.url).search,import.meta.url));
@@ -1429,9 +1429,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const section=el("fieldset","editor-drive");
       section.append(el("legend",null,"Amplifier and drive"));
       driveParent.append(section);
-      for (const p of drive) field(section,p,state,edited,false);
-      if (drive.some(p=>p.key==="Eg")) {
-        updatePower=powerReadouts(section,state);
+      const eg=drive.find(p=>p.key==="Eg");
+      if(eg)updatePower=driveInputControls(section,state,edited,eg);
+      for (const p of drive) if(p.key!=="Eg")field(section,p,state,edited,false);
+      if (eg) {
         if(state===active){
           updateActivePower=updatePower;
           const button=el("button","editor-drive-limit-button","Set drive level to Xmax…");
@@ -1488,58 +1489,80 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     }
     return true;
   }
-  function powerReadouts(section,state) {
-    const block=el("div","editor-amp-power");
-    const separate=el("p","editor-muted","Eg and Rg are per amplifier channel. See Input / output power for the total electrical power with filters applied.");
-    section.append(block,separate);
-    const box=tipControl(block,"Nominal load",
-      "Load in ohms. Auto uses the impedance curve’s lowest point and Re, including the selected wiring. Type the manufacturer’s rating or any custom total load to override. Clear it to return to Auto. This does not change the simulation.");
-    const override=el("input","editor-number");
-    override.type="number";override.step="any";override.min=".0001";
-    override.value=state.nominalLoadOhms??"";
-    box.assign(override);
-    const loadEntry=el("span","hr-unit-entry");loadEntry.append(override,el("span","hr-input-unit","Ω"));
-    box.row.append(loadEntry);box.end();
-    const list=el("dl","editor-power-readouts");
-    block.append(list);
-    function output(label) {
-      const row=el("div","editor-power-readout");
-      const title=el("dt",null,label);
-      const holder=el("dd");
-      const out=el("output");
-      out.setAttribute("aria-live","off");
-      holder.append(out);row.append(title,holder);list.append(row);
-      return out;
-    }
-    const dc=output("Estimated power at Re");
-    const rated=output("Estimated power at nominal impedance");
-    block.append(el("p","editor-muted","Resistive-load estimates from Eg (V RMS) and Rg, not the simulated power curve. For dual voice coils, use the wired Re (e.g. two 1.4 Ω coils give 2.8 Ω series or 0.7 Ω parallel)."));
-    const wfmt=n=>n.toLocaleString("en-GB",{maximumSignificantDigits:4});
-    const text=(w,z)=>w===null?"—":`${wfmt(w)} W at ${wfmt(z)} Ω`;
+  function driveInputControls(section,state,onEdit,eg) {
+    const block=el("div","editor-signal-drive");
+    const group=prefix+"-signal-drive-"+(++serial);
+    const radios={},inputs={};
+    let setting=driveInputFor(state);
+    const row=(mode,label)=>{
+      const line=el("div","editor-signal-drive-row");
+      const choice=el("label","editor-signal-drive-choice");
+      const radio=el("input");radio.type="radio";radio.name=group;radio.value=mode;
+      choice.append(radio,el("span",null,label));
+      line.append(choice);block.append(line);radios[mode]=radio;
+      radio.addEventListener("change",()=>{
+        if(!radio.checked)return;
+        setting={...setting,mode};state.driveInput={...setting};
+        update();onEdit();
+      });
+      return line;
+    };
+    const number=(parent,key,label,unit,min,step)=>{
+      const entry=el("span","hr-unit-entry");
+      const input=el("input","editor-number");
+      input.type="number";input.step="any";input.required=true;input.min=String(min);
+      input.dataset.desktopWheelStep=String(step);input.setAttribute("aria-label",label);
+      entry.append(input,el("span","hr-input-unit",unit));parent.append(entry);inputs[key]=input;
+      return input;
+    };
+    const v=number(row("voltage","Signal as voltage"),"voltage","Signal voltage (Eg)","V RMS",eg.min??.01,eg.step??.01);
+    const powerRow=row("power","Signal as power");
+    const pair=el("div","editor-signal-rating");
+    const w=number(pair,"watts","Amplifier power (W)","W",0,1);
+    pair.append(el("span","editor-muted","at"));
+    const z=number(pair,"ohms","Amplifier rated load (Ω)","Ω",0,.1);
+    powerRow.append(pair);
+    const hint=el("p","editor-muted","Power is an amplifier rating into the entered resistive load (per channel). Eg = √(W × Ω). Actual driver power uses the simulated impedance; Rg and signal filters still apply.");
+    block.append(hint);section.append(block);
+    let shown={};
     function update() {
-      block.hidden=!!state.signal?.independent;
-      separate.hidden=!block.hidden;
-      if(block.hidden)return;
-      const estimate=ampPowerEstimate(state.values,state.drivers,state.nominalLoadOhms,impedanceMinimums.get(state));
-      override.placeholder=estimate.autoNominal===null?"Auto":"Auto · "+wfmt(estimate.autoNominal);
-      dc.textContent=text(estimate.reWatts,estimate.resistance);
-      rated.textContent=text(estimate.nominalWatts,estimate.nominal);
+      setting=driveInputFor(state);
+      radios.voltage.checked=setting.mode==="voltage";radios.power.checked=setting.mode==="power";
+      v.disabled=setting.mode!=="voltage";w.disabled=z.disabled=setting.mode!=="power";
+      const next={voltage:setting.mode==="power"?Number(state.values.Eg).toFixed(2):fmt(state.values.Eg,14),watts:fmt(ratingFromVoltage(state.values.Eg,setting.loadOhms)??0,12),ohms:fmt(setting.loadOhms,14)};
+      for(const [key,input] of Object.entries(inputs)){
+        // Solver completion or another driver edit must not erase uncommitted typing.
+        if(document.activeElement!==input||input.value===shown[key]||input.disabled){
+          input.value=next[key];input.setCustomValidity("");
+        }
+        shown[key]=next[key];
+      }
     }
-    override.addEventListener("input",()=>{
-      const previous=state.nominalLoadOhms;
-      const v=override.valueAsNumber;
-      if(override.value==="" && !override.validity.badInput) delete state.nominalLoadOhms;
-      else if(override.checkValidity() && Number.isFinite(v) && v>0) state.nominalLoadOhms=v;
-      else return;
-      update();
-      if(state===active&&previous!==state.nominalLoadOhms) changed(copy(active),{estimateOnly:true});
-    });
-    // A reference calculation should never block creating the record.
-    override.addEventListener("blur",()=>{
-      if(!override.checkValidity()) override.value=state.nominalLoadOhms??"";
-    });
-    update();
-    return update;
+    function commit(key) {
+      const input=inputs[key];
+      if(input.disabled||input.value===shown[key])return;
+      const val=input.valueAsNumber;
+      if(!input.checkValidity()||!Number.isFinite(val)||val<=0){
+        input.setCustomValidity("Enter a positive finite value.");input.reportValidity();return;
+      }
+      if(key==="voltage"){
+        state.values.Eg=val;
+      }else{
+        const load=key==="ohms"?val:setting.loadOhms;
+        const watts=key==="watts"?val:ratingFromVoltage(state.values.Eg,setting.loadOhms);
+        const voltage=voltageFromRating(watts,load);
+        if(voltage===null){input.setCustomValidity("Enter a rating that produces at least 0.01 V RMS.");input.reportValidity();return;}
+        state.values.Eg=voltage;setting={mode:"power",loadOhms:load};state.driveInput={...setting};
+      }
+      shown[key]=input.value;update();onEdit();
+    }
+    for(const [key,input] of Object.entries(inputs)){
+      input.addEventListener("input",()=>input.setCustomValidity(""));
+      input.addEventListener("change",()=>commit(key));
+      input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();commit(key);}});
+      input.addEventListener("blur",()=>{if(!input.checkValidity()){input.setCustomValidity("");input.value=shown[key];}});
+    }
+    update();return update;
   }
   function dependsOn(model,key) {
     return (model.params || []).some(({showWhen}) =>

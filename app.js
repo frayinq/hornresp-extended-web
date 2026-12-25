@@ -13,6 +13,7 @@ const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('wor
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles}=await import(moduleUrl('response-export.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
+const {cleanDriveInput}=await import(moduleUrl('amp-power.js'));
 const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
 const {updateGroupDelay}=await import(moduleUrl('group-delay.js'));
 const {updateMaximumSpl}=await import(moduleUrl('maximum-spl.js'));
@@ -226,6 +227,7 @@ function cleanState(state) {
     return {id:state.id,values:{},sections:{},stockReadOnly:true,stockText:state.stockText};
   }
   const template=chooseTemplate(state), values={}, sections={};
+  const driveInput=cleanDriveInput(state.driveInput);
   const nominalLoadOhms=Number.isFinite(state.nominalLoadOhms)&&state.nominalLoadOhms>=.0001?state.nominalLoadOhms:null;
   if(typeof state.values!=='object' || !state.values || typeof state.sections!=='object' || !state.sections)
     throw new Error('The record is missing its parameters or geometry.');
@@ -266,7 +268,7 @@ function cleanState(state) {
   const signal=cleanSignal(state.signal,drivers?.rows.length??1);
   const hornrespDriver=cleanHornrespDriverData(state.hornrespDriver);
   const driveLimit=cleanDriveLimit(state.driveLimit,drivers?.rows.length??1);
-  return {id:template.id,values,sections,...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
+  return {id:template.id,values,sections,...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(driveInput?{driveInput}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
 }
 const openSpecSummary=createSpecSummaryDialog({
   snapshot:()=>({
@@ -1381,7 +1383,7 @@ async function initialize() {
       &&(!r.name||["Default Tapped Horn",initial.label].includes(r.name))
       &&["Default Tapped Horn",initial.label].includes(r.defaultName)
       &&record.id===initial.id&&!record.drivers&&!record.stockReadOnly&&!record.hornrespDriver&&!record.signal
-      &&!record.driveLimit&&!record.nominalLoadOhms&&!r.roomGain
+      &&!record.driveLimit&&!record.nominalLoadOhms&&!record.driveInput&&!r.roomGain
       &&legacyStarters.some(originalStarter=>
         JSON.stringify(record.sections)===JSON.stringify(originalStarter.sections)
         &&JSON.stringify(record.taps)===JSON.stringify(originalStarter.taps)
