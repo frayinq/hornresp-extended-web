@@ -4,6 +4,7 @@ const { DEFAULT_SHORTCUTS, shortcutBinding } = await import(new URL("./web-short
 export const MENU = [
   ["File",[
     {label:"New…",action:"new-record"},
+    {label:"Duplicate record",action:"duplicate-record",when:"hasRecord"},
     {label:"Open…",action:"open-project"},
     {label:"Recover Drafts…",action:"recover-drafts"},
     {label:"Save",action:"save-project",when:"hasRecord"},

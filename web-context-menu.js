@@ -215,6 +215,7 @@ export function createWebContextMenu({
       else if(!doc.getElementById('record-info')?.hidden)rows.push(make('Rename record',()=>{
         const input=doc.querySelector('.hr-record-info-name');focus(input);input?.select();
       }));
+      if(tab.dataset.recordKind==='record')rows.push(make('Duplicate record',()=>run('duplicate-record',{recordId:tab.dataset.recordId})));
       rows.push(make('Copy tab name',()=>copy(caption,'Tab name copied.')),line,click('Close tab',tab.querySelector('.hr-record-tab-close')));
       return [caption,rows];
     }

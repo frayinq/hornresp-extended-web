@@ -9,6 +9,23 @@ const el=(tag,cls,text)=>{
 };
 const titleFor=tab=>tab.name?.trim() || tab.defaultName?.trim() || (tab.kind==="comparison" ? "Compare" : "Untitled record");
 
+/** Copy record data only, never a library binding, history or cached response. */
+export function duplicateRecordSnapshot(tab, existingNames=[]) {
+  if (!tab?.record || tab.kind==="comparison") throw new Error("Choose a record to duplicate.");
+  const names=new Set(existingNames);
+  const original=titleFor(tab);
+  let name;
+  for(let n=1;;n++){
+    const suffix=" - Copy"+(n===1?"":" ("+n+")");
+    name=original.slice(0,NAME_LIMIT-suffix.length)+suffix;
+    if(!names.has(name)) break;
+  }
+  return {
+    record:structuredClone(tab.record),
+    options:{name,defaultName:name,comments:tab.comments||"",roomGain:structuredClone(tab.roomGain??null),dirty:true,libraryLink:null}
+  };
+}
+
 export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,onClose,onMeta,onCompareMode,onCompareRecord}) {
   const uid="hr-record-view-"+(++nextView);
   let nextTab=0, activeId=null, activeMetaId=null, order=[];
@@ -201,6 +218,8 @@ export function createRecordTabs({tabsHost,infoHost,compareHost,onSelect,onNew,o
       node.caption.textContent=label;
       node.marker.hidden=!tab.dirty;
       node.item.dataset.selected=String(selected);
+      node.item.dataset.recordId=tab.id;
+      node.item.dataset.recordKind=isComparison?"comparison":"record";
       const toggles=!node.checkbox.hidden;
       const included=checked.has(tab.id);
       node.button.tabIndex=toggles || selected || (activeId==null && tab.id===order[0]) ? 0 : -1;

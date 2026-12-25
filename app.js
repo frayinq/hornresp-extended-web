@@ -7,6 +7,7 @@ const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDes
   import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),import(moduleUrl('hornresp-driver-file.js'))
 ]);
 const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
+const {duplicateRecordSnapshot}=await import(moduleUrl('record-tabs.js'));
 const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('workshop-starter.js'));
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
 const {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles}=await import(moduleUrl('response-export.js'));
@@ -415,6 +416,17 @@ function addRecordTab(state, options={}){
   tabs.push(tab);
   selectRecordTab(tab.id);
   return tab;
+}
+function duplicateRecordTab(id=activeTabId){
+  ensureTabSpace();
+  checkpointTab();
+  const source=tabs.find(t=>t.id===id);
+  const {record,options}=duplicateRecordSnapshot(source,tabs.map(visibleTabName));
+  const copy=nextTab(cleanState(record),options);
+  tabs.splice(tabs.indexOf(source)+1,0,copy);
+  selectRecordTab(copy.id);
+  status('Duplicated '+visibleTabName(source)+'.');
+  return copy;
 }
 const normalTabs=()=>tabs.filter(t=>t.kind!=='comparison');
 function selectionFor(ids){
@@ -1052,6 +1064,7 @@ async function browserRun(action,payload={}) {
   if(action==='shortcuts'){shortcutSettings.open();return;}
   if(action==='about'){$('web-credits').showModal();return;}
   if(action==='new-record') return startNewRecord();
+  if(action==='duplicate-record') return duplicateRecordTab(payload.recordId??activeTabId);
   if(action==='recover-drafts')return openDraftRecovery();
   if(importActions.has(action))return openImportPicker(action);
   if(action==='save-project')return manualSave();
