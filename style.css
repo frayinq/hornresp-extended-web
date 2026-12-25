@@ -838,8 +838,8 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 /* One-click Notes belongs to the active record's tab. The popover itself is
    positioned outside the strip's horizontal scroll container. */
 #record-strip-row .hr-record-tab-item[data-selected=true]{max-width:min(23rem,83vw)}
-#record-strip-row .hr-record-tab-notes{flex:none;align-self:center;border:1px solid var(--line);border-radius:.18rem;background:transparent;color:var(--ink);font-size:.75rem;min-height:1.48rem;padding:.12rem .3rem;margin-inline:.12rem}
-#record-strip-row .hr-record-tab-notes:hover,#record-strip-row .hr-record-tab-notes[aria-expanded=true]{background:var(--hr-theme-button-hover,var(--panel));border-color:var(--line-strong)}
+#record-strip-row .hr-record-tab-notes{flex:none;align-self:center;border:1px solid transparent;border-radius:.18rem;background:transparent;color:var(--ink);font-size:.75rem;min-height:1.48rem;padding:.12rem .3rem;margin-inline:.12rem}
+#record-strip-row .hr-record-tab-notes:hover,#record-strip-row .hr-record-tab-notes[aria-expanded=true]{background:color-mix(in srgb,var(--ink,#172333) 12%,var(--hr-theme-button-hover,var(--desk-hover,#dbe9f8)));border-color:transparent}
 #record-strip-row #record-info{position:absolute;inset-block-start:100%;inset-inline-start:8px;margin:0;width:0;height:0;align-self:auto;z-index:10}
 #record-strip-row .hr-record-info-summary{display:none}
 #record-strip-row .hr-record-info-details[open]>.hr-record-info{left:0;right:auto;top:.3rem}
