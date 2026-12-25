@@ -21,6 +21,23 @@ const RANGES=Object.freeze([
 ]);
 const sides=["min","max"];
 const clean = value => typeof value==="number" && Number.isFinite(value) ? value : null;
+/** Axis editor text follows the plot's 2-significant-figure convention,
+ * without thousands separators because the field is a numeric input. */
+export function axisBoundDisplay(value){
+  if(!Number.isFinite(value))return "";
+  if(value===0)return "0";
+  if(Math.abs(value)<1e-4||Math.abs(value)>=1e6)return value.toExponential(1);
+  return value.toLocaleString("en-GB",{minimumSignificantDigits:2,maximumSignificantDigits:2,useGrouping:false});
+}
+export function createAxisBoundDraft(stored){
+  let raw=clean(stored);
+  return {
+    read:()=>raw,
+    display:()=>raw==null||raw===""?"":axisBoundDisplay(Number(raw)),
+    edit:(value,badInput=false)=>{raw=badInput?Number.NaN:value;},
+    reset:()=>{raw=null;}
+  };
+}
 function put(out,keys,value){
   let base=out;
   for(const key of keys.slice(0,-1))base=base[key] ||= {};
@@ -136,6 +153,7 @@ export function showGraphAxes({
   top.setAttribute("aria-hidden","true");
   table.append(top);
   const inputs=new Map();
+  const drafts=new WeakMap();
   function idFor(keys){return keys.join("|");}
   for(const [i,row] of rows.entries()){
     const line=el(doc,"div","hr-axis-row");
@@ -157,9 +175,14 @@ export function showGraphAxes({
         input.min=String(frequencyLimits?.min ?? GRAPH_AXES_LIMITS.min);
         input.max=String(frequencyLimits?.max ?? GRAPH_AXES_LIMITS.max);
       } else if(!row.signed)input.min="0";
-      const stored=clean(initialPair?.[side]);
-      input.value=stored==null ? "" : String(stored);
-      input.addEventListener("input",()=>clearErrors());
+      const draft=createAxisBoundDraft(initialPair?.[side]);
+      drafts.set(input,draft);
+      input.value=draft.display();
+      input.title+=" Display rounded to 2 significant figures; exact limits are retained until edited.";
+      input.addEventListener("input",()=>{draft.edit(input.value,input.validity?.badInput);clearErrors();});
+      input.addEventListener("blur",()=>{
+        if(!input.validity?.badInput&&Number.isFinite(Number(draft.read()))) input.value=draft.display();
+      });
       pair[side]=input;
       const suffix=el(doc,"span","hr-input-unit",row.unit==="deg"?"°":row.unit);
       suffix.setAttribute("aria-hidden","true");
@@ -199,7 +222,7 @@ export function showGraphAxes({
   let waiting=false;
   reset.addEventListener("click",()=>{
     if(waiting)return;
-    for(const pair of inputs.values())for(const i of Object.values(pair))i.value="";
+    for(const pair of inputs.values())for(const i of Object.values(pair)){drafts.get(i).reset();i.value="";}
     clearErrors();
     inputs.get("frequency").min.focus();
   });
@@ -210,7 +233,7 @@ export function showGraphAxes({
     if(waiting)return;
     const {axes,errors}=readGraphAxisRanges((keys,side)=>{
       const i=inputs.get(idFor(keys))[side];
-      return i.validity?.badInput ? Number.NaN : i.value;
+      return i.validity?.badInput ? Number.NaN : drafts.get(i).read();
     },frequencyLimits,rows,initial);
     if(errors.length){showErrors(errors);return;}
     clearErrors();

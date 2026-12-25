@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {frequencyTicks,frequencyTickLayout} from '../visuals.js';
+import {frequencyTicks,frequencyTickLayout,axisNumberLabel} from '../visuals.js';
 
 test('frequency grid has all 1–9 logarithmic subdivisions and exact 10–2000 Hz endpoints',()=>{
   const ticks=frequencyTicks(10,2000);
@@ -27,7 +27,7 @@ test('tile labels stay apart while every grid line remains at its log coordinate
     const ticks=frequencyTickLayout(10,2000,width);
     assert.equal(ticks.filter(t=>['decade','intermediate','minor','bound'].includes(t.tier)).length,20);
     assert.equal(ticks[0].label,'10');
-    assert.equal(ticks.at(-1).label,'2k Hz');
+    assert.equal(ticks.at(-1).label,'2.0kHz');
     const shown=ticks.filter(t=>t.label).sort((a,b)=>a.labelRange[0]-b.labelRange[0]);
     assert.ok(shown.every((t,i)=>!i||t.labelRange[0]>=shown[i-1].labelRange[1]+5));
     if(width>=220)assert.ok(shown.some(t=>t.value===100));
@@ -43,4 +43,17 @@ test('narrow custom zoom adds ten- and five-Hz divisions instead of sparse decad
  assert.ok(zoom.some(t=>t.tier==='fine'&&t.visible));
  assert.equal(zoom[0].value,125);assert.equal(zoom.at(-1).value,160);
  assert.ok(zoom.every(t=>t.value>=125&&t.value<=160));
+});
+
+test('zoomed axis labels use two significant figures without rounding coordinates',()=>{
+  const min=1120.1432435,max=2345.6789123;
+  const ticks=frequencyTickLayout(min,max,900);
+  assert.equal(ticks[0].value,min);
+  assert.equal(ticks.at(-1).value,max);
+  assert.equal(ticks[0].label,'1.1kHz');
+  assert.equal(ticks.at(-1).label,'2.3kHz');
+  assert.equal(axisNumberLabel(0.012346),'0.012');
+  assert.equal(axisNumberLabel(-12.3456),'-12');
+  assert.equal(axisNumberLabel(1234.56),'1,200');
+  assert.equal(axisNumberLabel(0), '0');
 });

@@ -37,7 +37,16 @@ const isNum = n => typeof n === 'number' && Number.isFinite(n);
 const pretty = (value, max = 3) => !isNum(value) ? '—' :
   (Math.abs(value) > 0 && (Math.abs(value) < 10 ** -max || Math.abs(value) >= 1e6)
     ? value.toExponential(2) : value.toLocaleString('en-GB', {maximumFractionDigits: max}));
-const hzLabel = hz => hz >= 1000 ? `${pretty(hz / 1000, 1)}k` : pretty(hz, 2);
+// Axis labels are presentation only; keep the exact coordinates and solve range.
+export function axisNumberLabel(value){
+  if(!isNum(value))return '—';
+  if(value===0)return '0';
+  if(Math.abs(value)<1e-4||Math.abs(value)>=1e6)return value.toExponential(1);
+  return value.toLocaleString('en-GB',{minimumSignificantDigits:2,maximumSignificantDigits:2});
+}
+const hzLabel = (hz, showUnit=false) => hz >= 1000
+  ? `${axisNumberLabel(hz/1000)}${showUnit?'kHz':'k'}`
+  : axisNumberLabel(hz)+(showUnit?' Hz':'');
 const fmt = (value, unit) => `${pretty(value)}${unit ? ' ' + (unit==='deg'?'°':unit) : ''}`;
 const nearestLog = (points, start, end, target) => {
   let l = start, r = end;
@@ -105,18 +114,20 @@ export function frequencyTickLayout(lo,hi,width){
   }
   // Label intervals use approximate width for our 12px tabular font; exact
   // boundary labels reserve their space first, then decades, 2/5 and minors.
-  const occupied=[];
+  const occupied=[],labelled=new Set();
   const mark=(tick,label,anchor)=>{
+    const rounded=hzLabel(tick.value,true);
+    if(!tick.bound&&labelled.has(rounded))return;
     const size=label.length*7;
     const left=tick.x-(anchor==='end'?size:anchor==='middle'?size/2:0);
     const right=left+size;
     if(!tick.bound&&(left<0||right>width||occupied.some(([a,b])=>a-5<right&&b+5>left)))return;
-    tick.label=label;tick.anchor=anchor;tick.labelRange=[left,right];occupied.push([left,right]);
+    tick.label=label;tick.anchor=anchor;tick.labelRange=[left,right];occupied.push([left,right]);labelled.add(rounded);
   };
   for(const tick of ticks.filter(t=>t.bound))
-    mark(tick,tick.bound==='min'?pretty(tick.value,5):(tick.value>=1000&&Number.isInteger(tick.value/100)?hzLabel(tick.value):pretty(tick.value,5))+' Hz',tick.bound==='min'?'start':'end');
+    mark(tick,hzLabel(tick.value,tick.bound==='max'||tick.value>=1000),tick.bound==='min'?'start':'end');
   for(const tier of ['decade','intermediate','minor','half','fine'])for(const tick of ticks.filter(t=>t.visible&&!t.bound&&t.tier===tier)){
-    const label=tier==='half'||tier==='fine'?pretty(tick.value,5):hzLabel(tick.value);
+    const label=hzLabel(tick.value);
     mark(tick,label,'middle');
   }
   return ticks;
@@ -625,8 +636,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         yAxis(traces,targetTicks,start,end);
       const xmax=id==="excursion"&&unit==="mm"&&isNum(result?.xmaxMm)&&result.xmaxMm>0?result.xmaxMm:null;
       const axis=applyManualAxis(auto,axisConfig.vertical[id]?.[unit],targetTicks);
-      const l = Math.max(34,Math.min(78,Math.max(...axis.ticks.map(n=>pretty(n).length))*6 + 12));
-      const r = percentAxis ? Math.max(39,Math.min(78,Math.max(...percentAxis.ticks.map(n=>pretty(n).length))*6+13)) : 12, t = 11, b = 23;
+      const l = Math.max(34,Math.min(78,Math.max(...axis.ticks.map(n=>axisNumberLabel(n).length))*6 + 12));
+      const r = percentAxis ? Math.max(39,Math.min(78,Math.max(...percentAxis.ticks.map(n=>axisNumberLabel(n).length))*6+13)) : 12, t = 11, b = 23;
       const innerW = Math.max(1,w-l-r), innerH = Math.max(1,h-t-b);
       const y = n => t + innerH * (axis.high-n)/(axis.high-axis.low);
       const percentY=n=>t+innerH*(percentAxis.high-n)/(percentAxis.high-percentAxis.low);
@@ -666,14 +677,14 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         if (tick < axis.low || tick > axis.high) continue;
         const yy=y(tick);
         addGrid(l,l+innerW,yy,yy,tick===0);
-        draw.append(svg('text',{x:l-5,y:yy+4,'text-anchor':'end',class:'hr-chart-label'},pretty(tick)));
+        draw.append(svg('text',{x:l-5,y:yy+4,'text-anchor':'end',class:'hr-chart-label','data-y-tick':tick},axisNumberLabel(tick)));
       }
       if(percentAxis){
         for(const tick of percentAxis.ticks){
           if(tick<percentAxis.low||tick>percentAxis.high)continue;
           const yy=percentY(tick);
           draw.append(svg('line',{x1:l+innerW,x2:l+innerW+4,y1:yy,y2:yy,class:'hr-chart-gridline hr-chart-major'}));
-          draw.append(svg('text',{x:l+innerW+7,y:yy+4,'text-anchor':'start',class:'hr-chart-label','data-percent-tick':tick},pretty(tick)));
+          draw.append(svg('text',{x:l+innerW+7,y:yy+4,'text-anchor':'start',class:'hr-chart-label','data-percent-tick':tick},axisNumberLabel(tick)));
         }
         draw.append(svg('text',{x:w-4,y:h-6,'text-anchor':'end',class:'hr-chart-label hr-axis-unit'},'%'));
       }
