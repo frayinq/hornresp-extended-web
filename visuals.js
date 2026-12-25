@@ -34,6 +34,15 @@ const html = (tag, cls, content) => {
   return node;
 };
 const isNum = n => typeof n === 'number' && Number.isFinite(n);
+// Acoustic station impedance only exists for topologies with a complex station
+// response. Availability must not overwrite a user's saved plot preference.
+export function graphAvailable(id, result) {
+  if(id!=='acoustic-impedance')return true;
+  const count=Array.isArray(result?.freq)?result.freq.length:0;
+  const traces=result?.charts?.[id];
+  return count>0&&Array.isArray(traces)&&traces.some(t=>Array.isArray(t.values)&&t.values.length===count&&t.values.some(isNum));
+}
+
 const pretty = (value, max = 3) => !isNum(value) ? '—' :
   (Math.abs(value) > 0 && (Math.abs(value) < 10 ** -max || Math.abs(value) >= 1e6)
     ? value.toExponential(2) : value.toLocaleString('en-GB', {maximumFractionDigits: max}));
@@ -411,22 +420,28 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     sizes?.observe(figure);
   }
 
-  function setVisibility(id, show, notify=true) {
-    if (!charts.has(id)) return;
-    if (show ?? !visibility.has(id)) visibility.add(id);
-    else visibility.delete(id);
+  function syncVisibility(){
     for (const [key, chart] of charts) {
-      const on = visibility.has(key);
+      const available=graphAvailable(key,result);
+      const on=available&&visibility.has(key);
+      chart.toggle.hidden=!available;
       chart.toggle.setAttribute('aria-pressed', String(on));
       chart.tile.hidden = !on;
       if (!on) chart.menu.open=false;
     }
     updateGridCount();
+  }
+  function setVisibility(id, show, notify=true) {
+    if (!charts.has(id)||!graphAvailable(id,result)) return;
+    if (show ?? !visibility.has(id)) visibility.add(id);
+    else visibility.delete(id);
+    syncVisibility();
     if(notify)onVisibilityChange?.([...visibility]);
   }
   function updateGridCount(){
     const hasModel=!!modelTile&&!modelTile.hidden;
-    const count=visibility.size+Number(hasModel);
+    const visibleCount=[...visibility].filter(id=>graphAvailable(id,result)).length;
+    const count=visibleCount+Number(hasModel);
     grid.dataset.count=String(count);
     grid.dataset.modelVisible=String(hasModel);
     if(workspace){
@@ -437,8 +452,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       workspace.style.setProperty('--hr-tile-rows-two',String(Math.max(1,Math.ceil(count/2))));
       workspace.style.setProperty('--hr-tile-rows-three',String(Math.max(1,Math.ceil(count/3))));
     }
-    grid.hidden=visibility.size===0;
-    emptyGrid.hidden=visibility.size!==0;
+    grid.hidden=visibleCount===0;
+    emptyGrid.hidden=visibleCount!==0;
   }
   function setModelVisible(show){
     if(modelTile)modelTile.hidden=!show;
@@ -843,7 +858,10 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     start=hi>lo?points.findIndex(included):-1;
     end=start>=0?points.findLastIndex(included):-1;
     cursor=start>=0 && end>=start && lastFrequency>0 ? nearestLog(points,start,end,lastFrequency) : -1;
-    for (const [id] of panels) redraw(id);
+    for (const [id] of panels) {
+      if(graphAvailable(id,result))redraw(id);
+      else {const chart=charts.get(id);chart.traces=[];chart.line=null;chart.paint=null;chart.marks=[];chart.figure.replaceChildren();chart.legend.replaceChildren();chart.menuTraces.replaceChildren();}
+    }
   }
 
   function render(next, message) {
@@ -851,6 +869,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     result=next;
     getMessage=()=>message||'Run a simulation to see this graph.';
     points=Array.isArray(next?.freq)?next.freq:[];
+    syncVisibility();
     refreshDomain(lastFrequency);
   }
 
@@ -871,7 +890,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
   // The context menu/export uses chart data, not interpolated SVG coordinates.
   function contextFor(id) {
     const chart=charts.get(id);
-    if(!chart)return null;
+    if(!chart||!graphAvailable(id,result))return null;
     const traces=chart.traces.filter(t=>!muted.has(id+':'+t.id));
     return {id,label:chart.label,unit:chart.unit,traces,frequencies:points,charts:result?.charts??null,
       visibleRange:[start,end],canEditAxes:!chart.axisButton.disabled,
