@@ -706,15 +706,14 @@ export function renderDriverTable({container,state,template,units="metric",onUni
     refresh(true); rows.Sd.input.focus();
   });
   // Store the five Hornresp file measurements with the driver; basic Le is independent.
-  const semi=el("details","hr-driver-semi");
-  const summary=el("summary",null,"Semi-inductance");
+  const semi=el("fieldset","hr-driver-semi");
+  const summary=el("legend",null,"Semi-inductance");
   const semiLabel=el("label",null,"Use semi-inductance ");
   const semiEnabled=el("input");semiEnabled.type="checkbox";semiLabel.prepend(semiEnabled);
-  const semiNote=el("p","hr-driver-note","Enter the five advanced parameters from Hornresp. This circuit replaces the simple Re/Le voice-coil model when enabled.");
+  const semiNote=el("p","hr-driver-note","Enter the five advanced parameters. This circuit replaces the simple Re/Le voice-coil model when enabled.");
   const semiGrid=el("div","hr-driver-semi-grid");
   const extras={...(state.hornrespDriver?.extra||{})}, semiInputs=new Map();
   semiEnabled.checked=extras.SemiInductance===1;
-  semi.open=semiEnabled.checked;
   semiGrid.hidden=!semiEnabled.checked;
   semi.append(summary,semiLabel,semiNote,semiGrid);
   panel.insertBefore(semi,status);

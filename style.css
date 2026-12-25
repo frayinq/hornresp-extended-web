@@ -938,7 +938,7 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 .editor-maximum-output .editor-muted{margin:.1rem 0 0}
 
 .hr-driver-semi{margin:.55rem 0 .35rem;padding:.32rem .45rem;border:1px solid var(--line)}
-.hr-driver-semi summary{cursor:pointer;font-size:.87rem;font-weight:650}
+.hr-driver-semi legend{font-size:.87rem;font-weight:650}
 .hr-driver-semi>label{display:flex;align-items:center;gap:.35rem;margin-block:.42rem;font-size:.84rem}
 .hr-driver-semi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));max-width:31rem;gap:.24rem .5rem}
 .hr-driver-semi-row{display:grid;grid-template-columns:2.35rem minmax(0,1fr);align-items:center;gap:.3rem;font-size:.84rem;min-width:0}
