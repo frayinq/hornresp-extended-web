@@ -12,7 +12,8 @@ export const MENU = [
     "separator",
     {label:"Import",children:[
       {label:"Hornresp record",action:"import-hr-record"},
-      {label:"Room Gain profile",action:"import-room-gain"}
+      {label:"Room gain profile locally",action:"import-room-gain",when:"hasRecord"},
+      {label:"Room gain from REW",action:"import-rew-room-gain",when:"hasRecord"}
     ]},
     {label:"Export",children:[
       {label:"Hornresp record",action:"export-hr-record",when:"hasRecord"},

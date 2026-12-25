@@ -11,6 +11,7 @@ const {parseLocalDriver,SUPPORTED_DRIVER_EXTENSIONS}=await import(moduleUrl('loc
 const {duplicateRecordSnapshot}=await import(moduleUrl('record-tabs.js'));
 const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('workshop-starter.js'));
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
+const {showRewRoomGain}=await import(moduleUrl('rew-room-gain.js'));
 const {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles}=await import(moduleUrl('response-export.js'));
 const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
 const {cleanDriveInput}=await import(moduleUrl('amp-power.js'));
@@ -1082,6 +1083,15 @@ async function browserRun(action,payload={}) {
   if(action==='new-record') return startNewRecord();
   if(action==='duplicate-record') return duplicateRecordTab(payload.recordId??activeTabId);
   if(action==='recover-drafts')return openDraftRecovery();
+  if(action==='import-rew-room-gain'){
+    ensureCurrent();
+    const id=activeTabId;
+    showRewRoomGain($('web-rew-room-gain'),{apply:profile=>{
+      if(!tabs.some(t=>t.id===id))throw new Error('The destination record was closed before the import.');
+      if(!validateProfile(profile))throw new Error('REW returned no usable room gain.');
+      setProfile(profile,id);status('Imported '+profile.name+'.');
+    }});return;
+  }
   if(importActions.has(action))return openImportPicker(action);
   if(action==='save-project')return manualSave();
   if(action==='collect-project')return openSaveAs();
