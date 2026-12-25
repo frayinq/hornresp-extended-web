@@ -2,11 +2,12 @@ const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
 const {normalizeUnitSettings,applyUnitPreset,changeUnitSetting,changeUnitScope,presetName,unitPreview}=await import(moduleUrl('unit-preferences.js'));
 
-const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},{cleanHornrespDriverData,parseHornrespDriver,driverXmax,driverXmech}]=await Promise.all([
+const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},{cleanHornrespDriverData,driverXmax,driverXmech}]=await Promise.all([
   import(moduleUrl('driver-arrangement.js')),import(moduleUrl('web-theme.js')),
   import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),import(moduleUrl('hornresp-driver-file.js'))
 ]);
 const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
+const {parseLocalDriver,SUPPORTED_DRIVER_EXTENSIONS}=await import(moduleUrl('local-driver-import.js'));
 const {duplicateRecordSnapshot}=await import(moduleUrl('record-tabs.js'));
 const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('workshop-starter.js'));
 const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
@@ -925,13 +926,13 @@ function pickFile(action) {
   const input=$('web-file-input');
   pickerAction=action;pickerTabId=activeTabId;
   input.accept={'open-project':'.hrgui.json,.json,application/json',
-    'import-hr-record':'.txt,.hr,text/plain','import-hr-driver':'.txt,text/plain', 'import-room-gain':'.txt,.csv,.frd,.dat,text/plain'}[action];
+    'import-hr-record':'.txt,.hr,text/plain','import-hr-driver':SUPPORTED_DRIVER_EXTENSIONS.join(','), 'import-room-gain':'.txt,.csv,.frd,.dat,text/plain'}[action];
   input.value='';
   input.click();
 }
 const rememberedImportPickers={
   'import-hr-record':{id:'hornresp-records',description:'Hornresp records',extensions:['.txt','.hr']},
-  'import-hr-driver':{id:'hornresp-drivers',description:'Hornresp drivers',extensions:['.txt']},
+  'import-hr-driver':{id:'hornresp-drivers',description:'Driver parameter files',extensions:SUPPORTED_DRIVER_EXTENSIONS},
 };
 async function openImportPicker(action) {
   const spec=rememberedImportPickers[action];
@@ -967,7 +968,8 @@ async function loadSelectedFile(file,action,tabId) {
   catch { text=new TextDecoder('windows-1252').decode(bytes); }
   if(text.includes('\0'))throw new Error('Choose a supported text file, not a binary database.');
   if(action==='import-hr-driver'){
-    await handleSharedAction(action,{driver:parseHornrespDriver(text)});
+    const driver=parseLocalDriver(text,file.name);
+    await handleSharedAction(action,{driver,sourceFormat:driver.sourceFormat,warnings:driver.warnings});
     return;
   }
   const result=await handleSharedAction(action,{text,name:file.name,tabId});

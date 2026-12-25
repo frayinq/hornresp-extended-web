@@ -524,14 +524,17 @@ export function createDesktopFileActions({
     name.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();try{save();}catch(error){s.report(error.message);}}});
     s.show(name);name.select();
   }
-  function storeDriverDialog(imported=null){
+  function storeDriverDialog(imported=null,{sourceFormat,warnings}={}){
     ensureDialogAvailable();
     const driver=imported||driverClipboardRecord(getState());
-    const s=dialogShell(imported?"Import Hornresp driver":"Copy driver to database",imported
-      ?"Save this driver to your browser’s database. Complete semi-inductance measurements will be enabled when the driver is pasted into a record. The imported file metadata is retained for export."
+    const s=dialogShell(imported?"Import local driver":"Copy driver to database",imported
+      ?(sourceFormat?sourceFormat+" driver. ":"")+"Save this driver to your browser’s database. Missing measurements remain unknown. Measured semi-inductance settings are enabled when available. Verify the power rating against the manufacturer before using a power limit."
       :"Save these driver parameters in this app. The enclosure is not included.");
     const name=labeledInput(s.content,"Driver name");
     name.value=driver.hornrespDriver?.name||"";
+    if(imported&&Array.isArray(warnings)&&warnings.length){
+      const note=document.createElement("p");note.textContent=warnings.join(" ");note.style.margin="0 0 .75rem";s.content.append(note);
+    }
     s.button("Cancel",()=>s.dismiss());
     let confirmReplace="";
     const save=()=>{
@@ -634,7 +637,7 @@ export function createDesktopFileActions({
       case "paste-driver": await replaceDriver(parseDriverClipboard(payload?.text));break;
       case "record-editor": case "find-record": case "sort-records": recordDialog(action);break;
       case "copy-driver-to-db": storeDriverDialog();break;
-      case "import-hr-driver": storeDriverDialog(checkedClipboard(payload.driver));break;
+      case "import-hr-driver": storeDriverDialog(checkedClipboard(payload.driver),{sourceFormat:payload.sourceFormat,warnings:payload.warnings});break;
       case "export-hr-driver": exportDriverDialog();break;
       case "paste-driver-from-db": driverDatabaseDialog();break;
       default: return null;

@@ -37,7 +37,7 @@ export const MENU = [
     {label:"Copy Driver to Database",action:"copy-driver-to-db",when:"hasDriver"},
     {label:"Paste Driver from Database",action:"paste-driver-from-db",when:"hasEditableRecord"},
     "separator",
-    {label:"Import Hornresp driver",action:"import-hr-driver"},
+    {label:"Import local driver",action:"import-hr-driver"},
     {label:"Export Hornresp driver",action:"export-hr-driver"}
   ]],
   ["Signal",[
