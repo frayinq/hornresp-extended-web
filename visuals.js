@@ -635,6 +635,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:targetTicks<5?[-180,0,180]:[-180,-90,0,90,180]} :
         yAxis(traces,targetTicks,start,end);
       const xmax=id==="excursion"&&unit==="mm"&&isNum(result?.xmaxMm)&&result.xmaxMm>0?result.xmaxMm:null;
+      const xmech=id==="excursion"&&unit==="mm"&&isNum(result?.xmechMm)&&result.xmechMm>0?result.xmechMm:null;
       const axis=applyManualAxis(auto,axisConfig.vertical[id]?.[unit],targetTicks);
       const l = Math.max(34,Math.min(78,Math.max(...axis.ticks.map(n=>axisNumberLabel(n).length))*6 + 12));
       const r = percentAxis ? Math.max(39,Math.min(78,Math.max(...percentAxis.ticks.map(n=>axisNumberLabel(n).length))*6+13)) : 12, t = 11, b = 23;
@@ -704,6 +705,12 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         clipped.append(svg("text",{x:l+innerW-5,y:yy>t+15?yy-4:yy+13,"text-anchor":"end",class:"hr-chart-xmax-label","pointer-events":"none"},`Xmax ${pretty(xmax)} mm`));
       }
 
+      if(xmech!==null&&xmech>=axis.low&&xmech<=axis.high){
+        const yy=y(xmech),line=svg("line",{x1:l,x2:l+innerW,y1:yy,y2:yy,class:"hr-chart-xmech","pointer-events":"none"});
+        line.append(svg("title",{},`Xmech: ${pretty(xmech)} mm one-way mechanical limit`));
+        clipped.append(line);
+        clipped.append(svg("text",{x:l+5,y:yy>t+15?yy-4:yy+13,"text-anchor":"start",class:"hr-chart-xmech-label","pointer-events":"none"},`Xmech ${pretty(xmech)} mm`));
+      }
       const limitBand=result?.driveLimit;
       if(limitBand&&Number.isFinite(limitBand.min)&&Number.isFinite(limitBand.max)){
         const a=Math.max(lo,limitBand.min),b=Math.min(hi,limitBand.max);

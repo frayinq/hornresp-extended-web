@@ -20,6 +20,8 @@ export function cleanHornrespDriverData(data) {
     const value=data.extra?.[key];
     if(Number.isFinite(value)&&value>=0&&(!FLAG.has(key)||value===0||value===1))extra[key]=value;
   }
+  // Xmech is Extended metadata, not a field in native Hornresp driver TXT.
+  if(Number.isFinite(data.extra?.Xmech)&&data.extra.Xmech>0)extra.Xmech=data.extra.Xmech;
   const name=nameText(data.name);
   const dimensionsCm={};
   for(const k of ["diameter","depth"]){
@@ -74,6 +76,20 @@ export function setDriverXmax(state,value) {
   if(value==null||value==="")delete data.extra.Xmax;
   else if(Number.isFinite(value)&&value>0)data.extra.Xmax=value;
   else throw new Error("Xmax must be a positive one-way excursion in mm.");
+  const next=cleanHornrespDriverData(data);
+  if(next)state.hornrespDriver=next;else delete state.hornrespDriver;
+  return state;
+}
+/** Optional measured one-way mechanical travel limit (mm). Never infer it from Xmax. */
+export function driverXmech(state){
+  const n=state?.hornrespDriver?.extra?.Xmech;
+  return Number.isFinite(n)&&n>0?n:undefined;
+}
+export function setDriverXmech(state,value){
+  const data=cleanHornrespDriverData(state.hornrespDriver)??{name:"",extra:{}};
+  if(value==null||value==="")delete data.extra.Xmech;
+  else if(Number.isFinite(value)&&value>0)data.extra.Xmech=value;
+  else throw new Error("Xmech must be a positive one-way mechanical excursion in mm.");
   const next=cleanHornrespDriverData(data);
   if(next)state.hornrespDriver=next;else delete state.hornrespDriver;
   return state;

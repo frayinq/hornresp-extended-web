@@ -2,7 +2,7 @@ const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
 const {normalizeUnitSettings,applyUnitPreset,changeUnitSetting,changeUnitScope,presetName,unitPreview}=await import(moduleUrl('unit-preferences.js'));
 
-const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},{cleanHornrespDriverData,parseHornrespDriver,driverXmax}]=await Promise.all([
+const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},{cleanHornrespDriverData,parseHornrespDriver,driverXmax,driverXmech}]=await Promise.all([
   import(moduleUrl('driver-arrangement.js')),import(moduleUrl('web-theme.js')),
   import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),import(moduleUrl('hornresp-driver-file.js'))
 ]);
@@ -493,6 +493,7 @@ async function solveRecord(tab,key,band){
     updateGroupDelay(result);
     updateMaximumSpl(tab.record,result);
     const xmax=driverXmax(record);if(xmax!==undefined)result.xmaxMm=xmax;
+    const xmech=driverXmech(record);if(xmech!==undefined)result.xmechMm=xmech;
     if(record.driveLimit&&record.driveLimit.rangeEnabled!==false)result.driveLimit={min:record.driveLimit.min,max:record.driveLimit.max};
     if(tabs.includes(tab)&&(tab.generation||0)===generation&&key===bandKey())rememberResult(tab,result,key);
     return result;

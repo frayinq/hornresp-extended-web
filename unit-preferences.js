@@ -36,7 +36,7 @@ function measurementFamily(nativeUnit){
 const familyNative={area:"cm²",length:"cm",excursion:"mm",volume:"L",mass:"g",compliance:"m/N",resistivity:"Pa·s/m²"};
 function legacyFamily(key,label){
   if(key.startsWith("unit:"))return key.slice(5);
-  if(key==="driver:Xmax")return "excursion";
+  if(key==="driver:Xmax"||key==="driver:Xmech")return "excursion";
   if(["cm²","mm²","in²","ft²"].includes(label))return "area";
   if(["mm","cm","in","ft"].includes(label))return "length";
   if(["L","cm³","in³","ft³"].includes(label))return "volume";

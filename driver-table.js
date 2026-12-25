@@ -1,4 +1,4 @@
-const {driverXmax,setDriverXmax,driverPmax,setDriverPmax,driverDimensions,setDriverDimension,hasSemiInductanceParameters}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
+const {driverXmax,setDriverXmax,driverXmech,setDriverXmech,driverPmax,setDriverPmax,driverDimensions,setDriverDimension,hasSemiInductanceParameters}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 const {unitOptions,resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 /**
  * Focused E-M / Thiele-Small editor. Native metric numbers are maintained in
@@ -539,6 +539,32 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   xmaxInput.addEventListener("blur",()=>{
     if(!xmaxInput.checkValidity()){xmaxInput.setCustomValidity("");syncXmax();}
   });
+  const xmechRow=el("tr"),xmechHeading=el("th"),xmechField=el("td"),xmechResolved=el("td","hr-driver-value");
+  xmechHeading.scope="row";
+  const xmechLabel=el("label",null,"Xmech"),xmechInput=el("input","editor-number"),xmechEntry=el("span","hr-unit-entry hr-driver-entry");
+  xmechInput.id=prefix+"-Xmech";xmechLabel.htmlFor=xmechInput.id;
+  xmechInput.type="number";xmechInput.step="any";xmechInput.min="0";
+  xmechLabel.title="Optional one-way mechanical travel limit, not Xmax. Enter the manufacturer's measured value; do not infer it. Reference line only, not a drive limiter. Saved in Extended projects and local presets, not native Hornresp TXT.";
+  const xmechDisplay=()=>display(driverXmech(state),...unitFor("mm","Xmech"));
+  const paintXmech=()=>{xmechResolved.textContent=xmechDisplay()||"Unknown";};
+  const syncXmech=()=>{
+    xmechInput.value=xmechDisplay();
+    xmechInput.dataset.desktopWheelStep=String(.1*unitFor("mm","Xmech")[0]);
+    xmechInput.title=xmechLabel.title+" Display unit: "+unitFor("mm","Xmech")[1]+".";
+    paintXmech();
+  };
+  xmechHeading.append(xmechLabel);
+  xmechEntry.append(xmechInput,optionalUnitControl("mm","Xmech",xmechInput,syncXmech));
+  xmechField.append(xmechEntry);
+  xmechRow.append(xmechHeading,xmechField,xmechResolved);tbody.append(xmechRow);syncXmech();
+  xmechInput.addEventListener("input",()=>{
+    if(xmechInput.validity.badInput)return;
+    if(xmechInput.value==="")setDriverXmech(state,null);
+    else if(xmechInput.valueAsNumber>0&&Number.isFinite(xmechInput.valueAsNumber))setDriverXmech(state,xmechInput.valueAsNumber/unitFor("mm","Xmech")[0]);
+    else{xmechInput.setCustomValidity("Enter a positive value or clear the field.");return;}
+    xmechInput.setCustomValidity("");paintXmech();changed();
+  });
+  xmechInput.addEventListener("blur",()=>{if(!xmechInput.checkValidity()){xmechInput.setCustomValidity("");syncXmech();}});
   const pmaxRow=el("tr"),pmaxHeading=el("th"),pmaxField=el("td"),pmaxResolved=el("td","hr-driver-value");
   pmaxHeading.scope="row";
   const pmaxLabel=el("label",null,"Pmax"),pmaxInput=el("input","editor-number"),pmaxEntry=el("span","hr-unit-entry hr-driver-entry");
@@ -674,6 +700,7 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   clear.addEventListener("click",()=>{
     source={}; malformed.clear(); leFrequencyHz=null; setLeSelect();
     setDriverXmax(state,null);xmaxInput.value="";xmaxInput.setCustomValidity("");paintXmax();
+    setDriverXmech(state,null);xmechInput.value="";xmechInput.setCustomValidity("");paintXmech();
     setDriverPmax(state,null);pmaxInput.value="";pmaxInput.setCustomValidity("");paintPmax();
     for(const [key,{input,paint}] of Object.entries(dimInputs)){setDriverDimension(state,key,null);input.value="";input.setCustomValidity("");paint();}
     for(const [key,input] of semiInputs){delete extras[key]; input.value=""; if(state.hornrespDriver?.extra)delete state.hornrespDriver.extra[key];}

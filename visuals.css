@@ -109,6 +109,10 @@
 .hr-chart-xmax-label{fill:#bc6400;font-size:11px;font-weight:600}
 html[data-theme="dark"] .hr-chart-xmax{stroke:#ffb759}
 html[data-theme="dark"] .hr-chart-xmax-label{fill:#ffb759}
+.hr-chart-xmech{stroke:#bd2020;stroke-width:1.6;stroke-dasharray:6 3;vector-effect:non-scaling-stroke}
+.hr-chart-xmech-label{fill:#bd2020;font-size:11px;font-weight:600}
+html[data-theme="dark"] .hr-chart-xmech{stroke:#ff5252}
+html[data-theme="dark"] .hr-chart-xmech-label{fill:#ff5252}
 
 /* Connected direct radiator size models use one scale for physical components;
    the light route lines only show their acoustic connections. */

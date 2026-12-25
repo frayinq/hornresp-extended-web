@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {renderDriverTable,cmsFromCanonical,cmsToCanonical} from "../driver-table.js";
-import {driverXmax,setDriverXmax,driverDimensions,setDriverDimension} from "../hornresp-driver-file.js";
+import {driverXmax,setDriverXmax,driverXmech,driverDimensions,setDriverDimension} from "../hornresp-driver-file.js";
 
 class Element {
   constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.attrs={};this.dataset={};this.style={};this.events={};this.validity={badInput:false};this._value="";this._validity="";}
@@ -101,4 +101,16 @@ test("semi-inductance renders an enabled selected driver and preserves a manuall
     assert.equal(state.hornrespDriver.extra.SemiInductance,0);
     assert.equal(edits.length,0);
   },"metric",{name:"Test SLE",extra:{...extra,SemiInductance:0}});
+});
+
+test("optional Xmech can be edited and cleared in display units without changing Xmax",()=>{
+  runTable(({state,input,select,bySuffix})=>{
+    assert.equal(bySuffix("-Xmech").value,"");
+    input("-Xmech",30);assert.equal(driverXmech(state),30);
+    select("Xmech units","cm");assert.equal(Number(bySuffix("-Xmech").value),3);
+    input("-Xmech",3.5);assert.equal(driverXmech(state),35);
+    input("-Xmech",0);assert.equal(driverXmech(state),35);
+    input("-Xmech","");assert.equal(driverXmech(state),undefined);
+    assert.equal(driverXmax(state),12.5);
+  });
 });
