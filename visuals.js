@@ -759,7 +759,11 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const fraction = Math.max(0, Math.min(1, (point.x-l)/innerW));
       setCursor(nearestLog(points,start,end,Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*fraction)));
     });
-    draw.addEventListener('pointerdown', () => draw.focus());
+    draw.addEventListener('pointerdown', () => {
+      draw.classList.add('hr-chart-pointer-focus');
+      draw.focus({preventScroll:true});
+    });
+    draw.addEventListener('blur', () => draw.classList.remove('hr-chart-pointer-focus'));
     const axisPoint=event=>{
       const matrix=draw.getScreenCTM();
       return matrix?new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()):null;
@@ -798,6 +802,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     draw.addEventListener('wheel',changeAxis,{passive:false});
     draw.addEventListener('dblclick',event=>changeAxis(event,true));
     draw.addEventListener('keydown', event => {
+      draw.classList.remove('hr-chart-pointer-focus');
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       event.preventDefault();
       const delta = event.key === 'ArrowRight' ? 1 : -1;

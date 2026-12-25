@@ -19,6 +19,8 @@
 .hr-plot-figure{flex:1 1 0;display:grid;position:relative;place-items:center;min-width:0;min-height:8.5rem;overflow:hidden}
 .hr-chart-svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden}
 .hr-chart-svg:focus-visible{outline-offset:-2px}
+/* Mouse focus keeps cursor/arrow-key interaction without drawing a border. */
+.hr-chart-svg:focus:not(:focus-visible),.hr-chart-svg.hr-chart-pointer-focus:focus{outline:none}
 .hr-chart-label,.hr-schematic-text,.hr-schematic-station{font:14px system-ui,sans-serif;fill:var(--hr-v-ink)}
 .hr-chart-label{font-size:12px;font-variant-numeric:tabular-nums}
 .hr-axis-unit{font-size:11px;font-weight:600;fill:var(--hr-v-dim)}
