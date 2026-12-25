@@ -151,8 +151,8 @@ export function createWebContextMenu({
     const graph=describeGraph(panel);
     const name=graph?.label||panel.getAttribute('aria-label')||'Graph';
     const rows=[];
-    if(graph?.canEditAxes)rows.push(make('Edit graph axes…',()=>editGraphAxes(panel,describeGraph(panel),origin)));
-    else rows.push(app('Graph axes…','graph-axes'));
+    if(graph?.canEditAxes)rows.push(make('Edit graph axes',()=>editGraphAxes(panel,describeGraph(panel),origin)));
+    else rows.push(app('Graph axes','graph-axes'));
     if(graph?.hasManualAxis)rows.push(make('Reset vertical axis',()=>resetGraphAxis(panel,describeGraph(panel))));
     if(graph?.traces?.length&&graph.visibleRange[0]>=0)rows.push(make('Copy visible curves (CSV)',()=>{
       const live=describeGraph(panel), csv=live&&graphCsv(live);
@@ -224,7 +224,7 @@ export function createWebContextMenu({
     if(el.closest('#system-model-pane')){
       const alternate=doc.querySelector('#model-views button[aria-pressed=false]');
       if(alternate)rows.push(click('Show '+plain(alternate.textContent).toLowerCase(),alternate));
-      rows.push(app('Open record editor…','record-editor'));
+      rows.push(app('Open record editor','record-editor'));
       return ['System model',rows];
     }
     const state=workspaceState();
@@ -239,7 +239,7 @@ export function createWebContextMenu({
     const toggle=el.closest('.hr-plot-toggle');
     if(toggle) {
       rows.push(click((toggle.getAttribute('aria-pressed')==='true'?'Hide ':'Show ')+plain(toggle.textContent).toLowerCase(),toggle));
-      rows.push(app('Graph axes…','graph-axes'));
+      rows.push(app('Graph axes','graph-axes'));
       return ['Graphs',rows];
     }
     if(el.closest('#editor,#record-info')&&state.hasRecord) {
@@ -247,15 +247,15 @@ export function createWebContextMenu({
       if(state.canRedo)rows.push(app('Redo record edit','redo'));
       if(state.hasDriver)rows.push(app('Copy driver parameters','copy-driver'));
       if(state.canUndo||state.canRedo||state.hasDriver)rows.push(line);
-      rows.push(app('Open record editor…','record-editor'),app('Save record as…','collect-project'));
+      rows.push(app('Open record editor','record-editor'),app('Save record as','collect-project'));
       return ['Record',rows];
     }
     if(el.closest('#record-compare')){
       rows.push(app('Compare open records','compare-records'));
       return ['Compare',rows];
     }
-    if(state.ready) rows.push(app('New record…','new-record'),app('Open record…','open-project'),
-      ...(state.hasRecord?[app('Save record as…','collect-project')]:[]),line,app('Keyboard shortcuts','shortcuts'));
+    if(state.ready) rows.push(app('New record','new-record'),app('Open Hornresp Extended record','open-project'),
+      ...(state.hasRecord?[app('Save record as','collect-project')]:[]),line,app('Keyboard shortcuts','shortcuts'));
     rows.push(make('Copy page link',()=>copy(win.location.href,'Page link copied.')));
     return ['Hornresp',rows];
   }

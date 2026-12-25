@@ -12,5 +12,10 @@ test('command menus preserve all record and signal commands exactly once',()=>{
 
 test('Help offers the same keyboard shortcut action used by Settings',()=>{
  const entries=MENU.find(([name])=>name==='Help')[1];
- assert.equal(entries.find(item=>item.action==='shortcuts')?.label,'Keyboard shortcuts…');
+ assert.equal(entries.find(item=>item.action==='shortcuts')?.label,'Keyboard shortcuts');
+});
+
+test("command labels are consistent and omit ellipses",()=>{
+ const check=items=>{for(const item of items){if(typeof item==="string")continue;assert.doesNotMatch(item.label,/…|\.\.\./);if(item.children)check(item.children);}};
+ for(const [,items] of MENU)check(items);
 });

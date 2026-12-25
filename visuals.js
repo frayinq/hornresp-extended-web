@@ -340,7 +340,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     trigger.setAttribute('aria-label','Options for '+label);
     trigger.title='Graph options';
     const options=html('div','hr-plot-menu-body');
-    const axisButton=html('button','hr-plot-menu-axes','Edit axes…');
+    const axisButton=html('button','hr-plot-menu-axes','Edit axes');
     axisButton.type='button';
     axisButton.title='Change this graph’s vertical axis or the shared frequency range';
     const menuTraces=html('div','hr-plot-menu-curves');

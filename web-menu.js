@@ -3,20 +3,20 @@ const { DEFAULT_SHORTCUTS, shortcutBinding } = await import(new URL("./web-short
 // Keep the action IDs and shortcuts stable; only regroup the existing commands.
 export const MENU = [
   ["File",[
-    {label:"New…",action:"new-record"},
+    {label:"New record",action:"new-record"},
     {label:"Duplicate record",action:"duplicate-record",when:"hasRecord"},
-    {label:"Open…",action:"open-project"},
-    {label:"Recover Drafts…",action:"recover-drafts"},
+    {label:"Open Hornresp Extended record",action:"open-project"},
+    {label:"Recover Drafts",action:"recover-drafts"},
     {label:"Save",action:"save-project",when:"hasRecord"},
-    {label:"Save As…",action:"collect-project",when:"hasRecord"},
+    {label:"Save As",action:"collect-project",when:"hasRecord"},
     "separator",
     {label:"Import",children:[
-      {label:"Hornresp record…",action:"import-hr-record"},
-      {label:"Room Gain profile…",action:"import-room-gain"}
+      {label:"Hornresp record",action:"import-hr-record"},
+      {label:"Room Gain profile",action:"import-room-gain"}
     ]},
     {label:"Export",children:[
-      {label:"Hornresp record…",action:"export-hr-record",when:"hasRecord"},
-      {label:"AkAbak script…",action:"export-akabak",when:"hasRecord"},
+      {label:"Hornresp record",action:"export-hr-record",when:"hasRecord"},
+      {label:"AkAbak script",action:"export-akabak",when:"hasRecord"},
       "separator",
       {label:"All response data (.csv)",action:"export-response-csv",when:"hasRecord"},
       {label:"All response files (.zip)",action:"export-response-zip",when:"hasRecord"}
@@ -26,26 +26,26 @@ export const MENU = [
     {label:"Undo",action:"undo",when:"canUndo"},
     {label:"Redo",action:"redo",when:"canRedo"},
     "separator",
-    {label:"Record editor…",action:"record-editor"},
-    {label:"Find record…",action:"find-record"},
-    {label:"Sort records…",action:"sort-records"}
+    {label:"Record editor",action:"record-editor"},
+    {label:"Find record",action:"find-record"},
+    {label:"Sort records",action:"sort-records"}
   ]],
   ["Driver",[
     {label:"Copy Driver",action:"copy-driver",when:"hasDriver"},
     {label:"Paste Driver",action:"paste-driver",when:"hasEditableRecord"},
     "separator",
-    {label:"Copy Driver to Database…",action:"copy-driver-to-db",when:"hasDriver"},
-    {label:"Paste Driver from Database…",action:"paste-driver-from-db",when:"hasEditableRecord"},
+    {label:"Copy Driver to Database",action:"copy-driver-to-db",when:"hasDriver"},
+    {label:"Paste Driver from Database",action:"paste-driver-from-db",when:"hasEditableRecord"},
     "separator",
-    {label:"Import Hornresp driver…",action:"import-hr-driver"},
-    {label:"Export Hornresp driver…",action:"export-hr-driver"}
+    {label:"Import Hornresp driver",action:"import-hr-driver"},
+    {label:"Export Hornresp driver",action:"export-hr-driver"}
   ]],
   ["Signal",[
-    {label:"Filters, EQ and delay…",action:"signal",when:"hasEditableRecord"},
-    {label:"Set drive level to Xmax…",action:"xmax-drive",when:"hasEditableRecord"}
+    {label:"Filters, EQ and delay",action:"signal",when:"hasEditableRecord"},
+    {label:"Set drive level to Xmax",action:"xmax-drive",when:"hasEditableRecord"}
   ]],
   ["Help",[
-    {label:"Keyboard shortcuts…",action:"shortcuts"},
+    {label:"Keyboard shortcuts",action:"shortcuts"},
     {label:"Credits",action:"about"}
   ]]
 ];
