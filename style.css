@@ -337,7 +337,7 @@ html[data-theme="dark"] .hr-cabinet-preview{
   font-size:.84rem;min-height:1.8rem;padding-block:.12rem
 }
 .editor-arrangement-table{border-collapse:collapse;width:100%;table-layout:fixed;margin-block:.14rem;font-size:.84rem}
-.editor-arrangement-table caption{text-align:left;font-weight:650;margin-block:.12rem}
+.editor-arrangement-table caption{text-align:left;font-weight:650;margin-block:.12rem;padding-block-end:.4rem}
 .editor-arrangement-table :is(th,td){text-align:left;padding:.16rem .22rem;min-width:0;overflow-wrap:anywhere;vertical-align:middle}
 .editor-arrangement-table thead th{border-bottom:1px solid var(--line)}
 .editor-arrangement-table .editor-geometry-col-mount-number{width:17%}

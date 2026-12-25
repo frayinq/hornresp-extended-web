@@ -1313,6 +1313,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const n=tapCount(), config=readArrangement(state,n);
       const rows=config.rows;
       const cones=physicalDriverCount(config);
+      const showMountWiring=rows.length>1 && !state.signal?.independent;
+      const visiblePairOptions=showMountWiring ? pairOptions : wiringOptions;
+      const pairValue=row=>row.coilWiring||(showMountWiring?"":config.wiring);
+      const visiblePairTip=showMountWiring ? pairTip : "Choose how the two drivers within this isobaric pair are wired.";
       const commit=(repaint=false)=>{
         const next=writeArrangement(state,config,n);
         if(config.sharedChambers && !next.sharedChambers) sharedChamberWarnings.add(state);
@@ -1350,17 +1354,16 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           }
           commit();
         },false);
-      const wiring=linkedControl(shortChoice(setup,"Wiring between mounts",wiringOptions,config.wiring,
+      if(showMountWiring) linkedControl(shortChoice(setup,"Wiring between mounts",wiringOptions,config.wiring,
         "Choose how separate mounts connect at the amplifier. Pairs set to “Same as mount wiring” also use this choice internally. This setting has no effect on a lone single driver or a lone pair with explicit pair wiring.",
         value=>{config.wiring=value;commit();}),"wiring");
-      wiring.disabled=!!state.signal?.independent || rows.length===1 && (rows[0].mount==="single" || Boolean(rows[0].coilWiring));
       if(state.signal?.independent) setup.append(el("p","editor-muted","Signal is using one amplifier channel per mount. Shared wiring is bypassed."));
 
       if(!tapped) {
         linkedControl(shortChoice(setup,"Mounting type",mounts,rows[0].mount,
           "This topology places all mounts at the same location. Use single drivers throughout or ideal isobaric pairs throughout.",
           value=>{for(const row of rows) setMount(row,value);commit();}),"mount-common");
-        if(rows[0].mount==="isobaric") linkedControl(shortChoice(setup,"Pair wiring",pairOptions,rows[0].coilWiring||"",pairTip,
+        if(rows[0].mount==="isobaric") linkedControl(shortChoice(setup,"Pair wiring",visiblePairOptions,pairValue(rows[0]),visiblePairTip,
           value=>{for(const row of rows) setPairWiring(row,value);commit();}),"pair-common");
         controls.append(el("p","editor-muted","All mounts in this topology share the existing driver location."));
         return restore();
@@ -1368,15 +1371,14 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
 
       const canShare=canShareMountChambers(config);
       const chamberOptions=[{value:"separate",label:"Separate at each mount"},{value:"shared",label:"Chambers shared across mounts"}];
-      const chamberSelect=linkedControl(shortChoice(setup,"Mount chambers",chamberOptions,config.sharedChambers ? "shared" : "separate",
+      if(rows.length>1 && canShare) linkedControl(shortChoice(setup,"Mount chambers",chamberOptions,config.sharedChambers ? "shared" : "separate",
         "Share one set of chambers across mounts only when their tap stations, mounting types and effective pair wiring match. Otherwise each mount uses its own set.",
         value=>{
           if(value==="shared" && canShare) config.sharedChambers=true;
           else delete config.sharedChambers;
           sharedChamberWarnings.delete(state);commit();
         }),"mount-chambers");
-      chamberSelect.disabled=!canShare || (rows.length===1 && !config.sharedChambers);
-      if(sharedChamberWarnings.has(state)) {
+      if(rows.length>1 && sharedChamberWarnings.has(state)) {
         const note=el("p","editor-driver-adjustment","Mount chambers switched to separate because the mounts no longer match in tap stations, mounting type or pair wiring.");
         note.setAttribute("role","status");controls.append(note);
       }
@@ -1407,7 +1409,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           pairRow.dataset.mountStripe=tr.dataset.mountStripe;
           rowLabel(pairRow,"Pair wiring","mount-number");
           const pairCell=el("td");pairCell.colSpan=3;
-          linkedControl(selectField(pairCell,label+" pair wiring",pairOptions,row.coilWiring||"",pairTip,
+          linkedControl(selectField(pairCell,label+" pair wiring",visiblePairOptions,pairValue(row),visiblePairTip,
             value=>{setPairWiring(row,value);commit();}),"pair/"+i,true);
           pairRow.append(pairCell);body.append(pairRow);
         }
@@ -1798,12 +1800,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         const config=readArrangement(draft,isIndependentTapModel(model) ? (draft.sections.main || []).length : 0);
         add("Driver arrangement",config.rows.length+" "+(config.rows.length===1 ? "mount" : "mounts")+" · "+physicalDriverCount(config)+" physical drivers");
         if(config.rows.length>1) {
-          add("Wiring between mounts",config.wiring==="series" ? "Series" : "Parallel");
+          if(!draft.signal?.independent) add("Wiring between mounts",config.wiring==="series" ? "Series" : "Parallel");
           if(isIndependentTapModel(model)) add("Mount chambers",config.sharedChambers ? "Shared across mounts" : "Separate at each mount");
         }
         for(const [i,row] of config.rows.entries()) {
           const label=row.mount==="isobaric" ? "Ideal isobaric pair" : "Single driver";
-          const wiring=row.mount==="isobaric" ? " · "+(row.coilWiring||config.wiring)+" pair wiring"+(row.coilWiring ? "" : " (follows mount wiring)") : "";
+          const wiring=row.mount==="isobaric" ? " · "+(row.coilWiring||config.wiring)+" pair wiring"+(row.coilWiring || config.rows.length===1 || draft.signal?.independent ? "" : " (follows mount wiring)") : "";
           add("Mount "+(i+1),label+(row.taps ? " at "+row.taps.map(s=>"S"+s).join(" and ") : "")+wiring);
         }
       } else if (draft.taps) add("Taps",draft.taps.map(s=>"S"+s).join(" and "));
