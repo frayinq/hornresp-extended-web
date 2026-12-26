@@ -25,6 +25,7 @@ try {
 <link rel="stylesheet" href="web-shortcuts.css?v=0f262d1db28bbf17">
 <link rel="stylesheet" href="web-credits.css?v=0f262d1db28bbf17">
 <link rel="stylesheet" href="signal.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="graph-ui.css?v=graph-controls-20261225">
 </head>
 <body>
 <header class="app-bar">
@@ -50,7 +51,7 @@ try {
   <section id="record-info" hidden></section>
 </div>
 <main class="workspace" id="workspace" hidden>
-  <aside class="editor-pane" aria-label="Enclosure editor">
+  <aside class="editor-pane hr-workspace-panel" aria-label="Enclosure editor">
     <div id="inspector-tabs" class="pane" hidden></div>
     <section class="pane" id="record-compare" hidden></section>
     <section class="pane" id="parameter-pane">
@@ -58,7 +59,9 @@ try {
       <div id="editor"></div>
     </section>
   </aside>
-  <section class="chart-workspace independent-model-workspace" aria-label="Model and response">
+  <section class="hr-workspace-panel hr-response-panel" aria-label="Model and response">
+    <div id="response-controls" class="pane" role="region" aria-label="Response graph controls"><header class="section-bar response-bar"><h2>Response graphs</h2><button id="jump-system-model" type="button" hidden title="Return to the top of the response area">Jump to top</button><button id="open-graph-settings" type="button" aria-haspopup="dialog" aria-controls="graph-settings-dialog">Graph settings</button></header></div>
+    <div id="response-scroll-pane" class="chart-workspace independent-model-workspace" role="region" aria-label="Scrollable response graphs" tabindex="0">
     <section class="pane hr-model-tile" id="system-model-pane" aria-label="System model">
       <header class="section-bar system-model-bar"><div class="system-model-heading"><h2>System model</h2><span id="inspector-topology-caption" hidden></span></div>
         <div id="model-views" role="group" aria-label="System model view">
@@ -72,14 +75,11 @@ try {
       <div id="schematic-topology" hidden></div>
     </section>
     <section class="pane charts-pane" aria-label="Response graphs">
-    <div id="response-controls" class="pane" role="region" aria-label="Response graph controls"><header class="section-bar response-bar"><h2>Response graphs</h2><button id="jump-system-model" type="button" title="Jump to the independent System Model panel">Show model</button><span title="Calculations run on your device, not on a server.">Local Python solver</span></header><div id="graph-visibility-controls"></div></div>
     <p id="welcome" role="status" hidden></p>
     <div id="plots"></div>
     <div id="warnings" hidden></div>
-    <details class="fine-print"><summary>About the preview</summary>
-      <p>The New Record menu lists supported templates. Curve availability depends on topology. Save updates a linked local-library record. Save As creates a new library entry or downloads a Preview JSON copy, not a stock Hornresp import file. A fresh browser session opens an example series sixth-order bandpass and tapped horn with the same driver. Use Save As to keep a record and its comments. Based on the <a href="https://github.com/robinchrist/hornresp" rel="noreferrer" target="_blank">Python Hornresp reconstruction</a>.</p>
-    </details>
     </section>
+    </div>
   </section>
 </main>
 <footer id="status" role="status" aria-live="polite">Loading…</footer>
@@ -121,6 +121,8 @@ try {
     <h3 id="settings-graphs-title">Graphs</h3>
     <label class="hr-settings-row" for="settings-layout-priority"><span>Workspace layout priority<small>Fit controls keeps the tuning panel roomy and scrolls the graphs. Fit graphs fits more plots on screen while controls can scroll.</small></span><select id="settings-layout-priority"><option value="controls">Fit controls</option><option value="graphs">Fit graphs</option></select></label>
     <div class="hr-settings-row"><span>Graph axes<small>Set frequency and vertical limits, or leave them automatic.</small></span><button type="button" data-settings-action="graph-axes">Edit axes…</button></div>
+    <label class="hr-settings-row" for="settings-sub10"><span>Allow sub-10 Hz graphs<small>Enable frequency limits down to 1 Hz; use 0.5 Hz steps below 10 Hz.</small></span><input type="checkbox" id="settings-sub10"></label>
+    <label class="hr-settings-row" for="settings-graph-value-format"><span>Graph value format<small>Use engineering units such as µW, or decimal values with graph-specific precision.</small></span><select id="settings-graph-value-format"><option value="engineering">Engineering units</option><option value="decimal">Decimal values</option></select></label>
     <label class="hr-settings-row" for="settings-remember-graphs"><span>Remember visible graphs<small>Keep your graph selection after refreshing or reopening.</small></span><input type="checkbox" id="settings-remember-graphs"></label>
   </section>
   <section class="hr-settings-section" aria-labelledby="settings-controls-title">

@@ -19,9 +19,10 @@ let maximumOutputOptions={enabled:false,voltageEnabled:true,voltageLimit:DEFAULT
 const {createSpecSummaryDialog}=await import(moduleUrl('spec-summary.js'));
 const {beginDraftSession,listDraftSnapshots,saveDraftSnapshot,consumeRecoveredDrafts}=await import(moduleUrl('draft-recovery.js'));
 const {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage}=await import(moduleUrl('record-library.js'));
-const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND}]=await Promise.all([
+const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND,mainGraphFrequencyLimits,normalizeMainGraphBand}]=await Promise.all([
   import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
 ]);
+const {GRAPH_CATALOG}=await import(moduleUrl("graph-catalog.js"));
 const $ = (id) => document.getElementById(id);
 const unitsKey = 'hornresp.preview.units.v1';
 const unitSettingsKey='hornresp.preview.units.v2';
@@ -156,15 +157,16 @@ function changeDisplayUnit(nativeUnit,key,label){
   unitSettings=changeUnitSetting(unitSettings,nativeUnit,key,label);
   applyUnitsToUI();
 }
+const sub10Key='hornresp.preview.allow-sub10.v1';
+let sub10Enabled=getLocal(sub10Key)==='true';
+const syncTraceKey='hornresp.preview.sync-trace.v1';let syncTraceEnabled=getLocal(syncTraceKey)!=='false';
+const valueFormatKey='hornresp.preview.graph-value-format.v1';let graphValueFormat=getLocal(valueFormatKey)==='decimal'?'decimal':'engineering';
 function normalizeAxes(a) {
-  const out={frequency:{...DEFAULT_FREQUENCY_BAND},vertical:{}};
-  const f=a?.frequency;
-  if(Number.isFinite(f?.min)&&Number.isFinite(f?.max)&&f.min>=1&&f.max<=40000&&f.min<f.max)
-    out.frequency={min:f.min,max:f.max};
-  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W','%'],'apparent-driver-power':['W'],phase:['°','deg'],'group-delay':['ms'],'maximum-spl':['dB'],'acoustic-impedance':['Pa·s/m³']};
-  for(const [panel,units] of Object.entries(allowed))for(const unit of units){
+  const out={frequency:normalizeMainGraphBand(a?.frequency,sub10Enabled),vertical:{}};
+
+  for(const {id:panel,axes} of GRAPH_CATALOG)for(const {unit,signed} of axes){
     const r=a?.vertical?.[panel]?.[unit] ?? (panel==="driver-power"&&unit==="W" ? a?.vertical?.power?.W : null);
-    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(['dB','°','deg','ms','Pa·s/m³'].includes(unit)||r.min>=0))
+    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(signed||r.min>=0))
       (out.vertical[panel] ||= {})[unit]={min:r.min,max:r.max};
   }
   return out;
@@ -179,12 +181,18 @@ function applyLayoutPriority(value){
   saveLocal(layoutPriorityKey,layoutPriority);
 }
 applyLayoutPriority(layoutPriority);
-let rememberGraphVisibility=getLocal(rememberGraphVisibilityKey)==="true";
+let rememberGraphVisibility=getLocal(rememberGraphVisibilityKey)!=="false";
 function readGraphVisibility(){
   if(!rememberGraphVisibility)return null;
   try{const saved=JSON.parse(getLocal(graphVisibilityKey));return Array.isArray(saved)?saved:null;}catch{return null;}
 }
 function storeGraphVisibility(ids){if(rememberGraphVisibility)saveLocal(graphVisibilityKey,JSON.stringify(ids));}
+function setRememberGraphs(value){
+  rememberGraphVisibility=!!value;saveLocal(rememberGraphVisibilityKey,String(rememberGraphVisibility));
+  $('settings-remember-graphs').checked=rememberGraphVisibility;
+  if(rememberGraphVisibility)storeGraphVisibility(plots?.visibleGraphs?.()??[]);
+  else saveLocal(graphVisibilityKey,"null");
+}
 
 let graphAxes = normalizeAxes();
 try { graphAxes=normalizeAxes(JSON.parse(getLocal(axesKey)||'null')); } catch {}
@@ -1041,7 +1049,7 @@ async function browserRun(action,payload={}) {
   }
   if(action==='compare-records'){setInlineCompare(true);return;}
   if(action==='graph-axes'){
-    showGraphAxes({getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status});return;
+    showGraphAxes({getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,frequencyLimits:mainGraphFrequencyLimits(sub10Enabled)});return;
   }
   if(action==='theme'){themeSettings.open();return;}
 
@@ -1155,10 +1163,14 @@ async function checkForUpdate() {
     showPreviewUpdate(next);
   } catch{} finally {polling=false;}
 }
-$('jump-system-model').addEventListener('click',()=>{
-  const model=$('system-model-pane');
-  if(!model.hidden)model.scrollIntoView({block:'start'});
-});
+const responseScrollPane=$('response-scroll-pane');
+const jumpToTop=$('jump-system-model');
+function updateJumpToTop(){jumpToTop.hidden=!(responseScrollPane.scrollTop>8||window.scrollY>8);}
+responseScrollPane.addEventListener('scroll',updateJumpToTop,{passive:true});
+window.addEventListener('scroll',updateJumpToTop,{passive:true});
+window.addEventListener('resize',updateJumpToTop,{passive:true});
+jumpToTop.addEventListener('click',()=>{responseScrollPane.scrollTo({top:0,behavior:'auto'});if(window.scrollY>8)window.scrollTo({top:0,behavior:'auto'});updateJumpToTop();});
+updateJumpToTop();
 $('model-auto-fit').addEventListener('click',()=>{modelAutoFit=!modelAutoFit;saveLocal(modelAutoFitKey,String(modelAutoFit));updateSchematic();});
 for(const view of ['geometry','topology']){
   $('model-'+view).addEventListener('click',()=>{
@@ -1235,13 +1247,14 @@ createWebContextMenu({
     requireResponseReady();
     status('Downloaded '+download({suggestedName:responseExportName()+' - '+graph.label+'.csv',text:csv})+'.');
   },
-  editGraphAxes:(_panel,graph,returnFocus)=>{if(graph?.canEditAxes)showGraphAxes({
-    getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel:graph.id,unit:graph.unit,returnFocus
+  editGraphAxes:(_panel,graph,returnFocus,axis)=>{if(graph?.canEditAxes)showGraphAxes({
+    getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel:graph.id,unit:graph.unit,returnFocus,axisOnly:axis==="x"?"x":"vertical",frequencyLimits:mainGraphFrequencyLimits(sub10Enabled)
   });},
+  resetSharedFrequency:()=>{const next=normalizeAxes(graphAxes);next.frequency={...DEFAULT_FREQUENCY_BAND};applyGraphAxes(next);status("Shared frequency range reset.");},
   resetGraphAxis:(_panel,graph)=>{
-    if(!graph?.hasManualAxis)return;
+    if(!graph?.canEditAxes)return;
     const next=normalizeAxes(graphAxes);
-    delete next.vertical[graph.id]?.[graph.unit];
+    delete next.vertical[graph.id];
     applyGraphAxes(next);status('Vertical axis reset.');
   },
   hideGraph:panel=>{
@@ -1260,6 +1273,8 @@ function openAppSettings(){
   $("settings-model-view").value=modelView;
   $("settings-layout-priority").value=layoutPriority;
   $("settings-remember-graphs").checked=rememberGraphVisibility;
+  $("settings-sub10").checked=sub10Enabled;
+  $("settings-graph-value-format").value=graphValueFormat;
   settingsDialog.showModal();
 }
 $("open-app-settings").addEventListener("click",openAppSettings);
@@ -1274,11 +1289,9 @@ $("settings-layout-priority").addEventListener("change",e=>applyLayoutPriority(e
 $("settings-model-view").addEventListener("change",e=>{
   modelView=e.target.value==="topology"?"topology":"geometry";saveLocal(modelViewKey,modelView);updateSchematic();
 });
-$("settings-remember-graphs").addEventListener("change",e=>{
-  rememberGraphVisibility=e.target.checked;saveLocal(rememberGraphVisibilityKey,String(rememberGraphVisibility));
-  if(rememberGraphVisibility)storeGraphVisibility(plots?.visibleGraphs?.()??[]);
-  else saveLocal(graphVisibilityKey,"null");
-});
+$("settings-remember-graphs").addEventListener("change",e=>setRememberGraphs(e.target.checked));
+$("settings-graph-value-format").addEventListener("change",e=>{graphValueFormat=e.target.value==='decimal'?'decimal':'engineering';saveLocal(valueFormatKey,graphValueFormat);plots?.refreshReadouts();});
+$("settings-sub10").addEventListener("change",e=>{sub10Enabled=!!e.target.checked;saveLocal(sub10Key,String(sub10Enabled));applyGraphAxes(graphAxes);});
 for(const b of settingsDialog.querySelectorAll("[data-settings-action]"))b.addEventListener("click",async()=>{
   // Advanced editors are non-nested dialogs; return to Settings after closing.
   settingsDialog.close();
@@ -1313,10 +1326,11 @@ async function initialize() {
       pending.clear();
     };
     plots=visuals.createPlots($('plots'),{
-      modelTile:$('system-model-pane'),controlsHost:$('graph-visibility-controls'),
+      modelTile:$('system-model-pane'),settingsTrigger:$('open-graph-settings'),
+      getRemember:()=>rememberGraphVisibility,setRemember:setRememberGraphs,getSyncTrace:()=>syncTraceEnabled,setSyncTrace:on=>{syncTraceEnabled=!!on;saveLocal(syncTraceKey,String(syncTraceEnabled));plots?.setAxes(graphAxes);},resetAxes:()=>applyGraphAxes({}),getFrequencyLimits:()=>mainGraphFrequencyLimits(sub10Enabled),getValueFormat:()=>graphValueFormat,
       initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,onAxesChange:applyGraphAxes,onMaximumOutputChange:changeMaximumOutput,
-      editAxes:(panel,unit,returnFocus)=>showGraphAxes({
-        getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus
+      editAxes:(panel,unit,returnFocus,axisOnly=null)=>showGraphAxes({
+        getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus,axisOnly,frequencyLimits:mainGraphFrequencyLimits(sub10Enabled)
       })
     });
     plots.setAxes(graphAxes);

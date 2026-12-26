@@ -1,0 +1,147 @@
+/* Graph workspace, legends, axis controls and stable readouts. */
+/* Graph selection and real axis controls live in one dedicated, compact dialog. */
+.hr-graph-settings{width:min(35rem,calc(100vw - 1rem));padding:0;max-height:calc(100dvh - 1.5rem);overflow:auto;box-sizing:border-box}
+.hr-graph-settings-header{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;padding:.8rem 1rem;border-bottom:1px solid var(--line);background:var(--surface)}
+.hr-graph-settings-header h2{font-size:1.15rem;margin:0}
+.hr-graph-settings-header p{font-size:.84rem;color:var(--muted);margin:.25rem 0 0}
+.hr-graph-settings-content{padding:.65rem 1rem .85rem}
+.hr-graph-settings-list-header{display:flex;align-items:center;gap:.55rem;margin-bottom:.45rem}
+.hr-graph-settings-list-header h3{font-size:.92rem;margin:0}
+.hr-graph-settings-count{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.hr-graph-settings-small{margin-inline-start:auto;font-size:.8rem}
+.hr-graph-settings-list{border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.hr-graph-settings-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(4.5rem,auto) auto;gap:.5rem;align-items:center;padding:.38rem .55rem;min-height:2.45rem}
+.hr-graph-settings-row+.hr-graph-settings-row{border-top:1px solid var(--line)}
+.hr-graph-settings-check{display:flex;align-items:center;gap:.55rem;cursor:pointer;min-width:0;line-height:1.25}
+.hr-graph-settings-check input,.hr-graph-settings-remember input{accent-color:var(--accent);inline-size:1rem;block-size:1rem;flex:none}
+.hr-graph-settings-check span{overflow-wrap:anywhere}
+.hr-graph-settings-axis-status{font-size:.79rem;color:var(--muted);font-variant-numeric:tabular-nums;text-align:end}
+.hr-graph-settings-axes{min-width:4.3rem;font-size:.8rem}
+.hr-graph-settings-shared{display:flex;justify-content:space-between;align-items:center;gap:.75rem;padding:.7rem .05rem;border-bottom:1px solid var(--line)}
+.hr-graph-settings-shared strong{display:block;font-size:.87rem}
+.hr-graph-settings-shared .hr-graph-settings-axis-status{display:block;text-align:start;margin-top:.16rem}
+.hr-graph-settings-remember{display:flex;align-items:center;gap:.55rem;font-size:.88rem;padding-top:.65rem;cursor:pointer}
+.hr-graph-settings-remember small{display:block;font-size:.77rem;color:var(--muted);margin-top:.1rem}
+.hr-graph-settings-error{color:var(--error,#b23b3b);font-size:.82rem}
+@media(max-width:430px){
+  .hr-graph-settings-header,.hr-graph-settings-content{padding-inline:.65rem}
+  .hr-graph-settings-row{gap:.3rem;padding-inline:.35rem;grid-template-columns:minmax(0,1fr) auto auto}
+  .hr-graph-settings-axis-status{font-size:.73rem}
+  .hr-graph-settings-axes{min-width:3.6rem;padding-inline:.3rem}
+}
+
+/* REW-inspired checkbox legends: plain toggles, colored name, actual line
+   sample and optional cursor value. No extra button chrome or strikeout. */
+.hr-retained-trace-legend .hr-trace-checkbox{display:inline-flex;align-items:center;gap:.32rem;padding:.08rem .25rem;min-height:1.3rem;cursor:pointer;border:0;background:transparent;max-width:100%;font-size:.8rem}
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-check{width:.85rem;height:.85rem;flex:none;margin:0;accent-color:var(--accent)}
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-label{color:var(--hr-trace-picked,var(--hr-check-trace-color,currentColor));line-height:1.25}
+.hr-retained-trace-legend .hr-trace-checkbox[data-trace-visible=false] .hr-trace-label,.hr-retained-trace-legend .hr-trace-checkbox[data-trace-visible=false] .hr-trace-swatch{opacity:.48}
+.hr-retained-trace-legend .hr-trace-checkbox:hover{background:var(--hr-theme-button-hover,var(--surface));border-radius:3px}
+
+/* Quiet theme-matched checkbox controls, no second color swatch. */
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-check{
+  appearance:none;-webkit-appearance:none;display:inline-grid;place-items:center;
+  width:.86rem;height:.86rem;min-width:.86rem;min-height:.86rem;
+  border:1px solid var(--line-strong);border-radius:3px;
+  background:var(--hr-theme-input,var(--paper));color:var(--ink);cursor:pointer;
+}
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-check:checked{background:color-mix(in srgb,var(--ink) 13%,var(--hr-theme-input,var(--paper)));border-color:var(--line-strong)}
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-check:checked::after{content:"";display:block;width:.28rem;height:.47rem;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-.045rem) rotate(45deg);opacity:.9}
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-check:focus-visible{outline:1px solid var(--hr-theme-focus,var(--accent));outline-offset:2px}
+.hr-retained-trace-legend .hr-trace-checkbox+.hr-trace-checkbox{border-inline-start:1px solid var(--line);padding-inline-start:.5rem;border-radius:0}
+
+/* A quiet boundary separates the plot's axis labels from its controls. */
+.hr-retained-trace-legend{border-top:1px solid var(--line);padding-block-start:.3rem}
+
+/* The whole axis-label region is an interactive target, not just digits. */
+.hr-chart-axis-zoom{pointer-events:all}
+.hr-chart-axis-zoom:hover,.hr-chart-axis-zoom:focus-visible{fill:var(--hr-theme-accent,var(--accent));fill-opacity:.10;outline:none;cursor:pointer}
+.hr-plot-menu[hidden],.hr-plot-menu-axes[hidden]{display:none!important}
+
+/* Readout slots stay the same size whether the cursor is absent or moving.
+   Truncation is visual only: the exact displayed value is available in title. */
+.hr-plot .hr-plot-legend .hr-trace-value{display:inline-block;flex:0 0 10ch;inline-size:10ch;min-inline-size:10ch;max-inline-size:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:end}
+.hr-plot .hr-plot-legend .hr-trace-value:empty{display:inline-block}
+.hr-plot[data-panel=maximum-spl] .hr-trace-value{flex-basis:18ch;inline-size:18ch;min-inline-size:18ch;max-inline-size:18ch}
+.hr-plot .hr-plot-readout{flex:0 0 19ch;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:end}
+.hr-plot[data-panel=power] .hr-plot-readout{flex-basis:19ch}
+
+/* Compact, consistently aligned station legend. Non-visible stations
+   do not reserve a blank value column; visible readouts stay fixed-width. */
+.hr-plot-dashboard .hr-retained-trace-legend{
+  align-items:center;align-content:flex-start;gap:.16rem .6rem;
+  padding:.26rem .45rem .3rem;box-sizing:border-box;
+}
+.hr-plot-dashboard .hr-retained-trace-legend .hr-trace-checkbox{
+  position:relative;align-items:center;gap:.3rem;box-sizing:border-box;
+  border:0;padding:.12rem .12rem;min-height:1.4rem;border-radius:3px;
+  line-height:1.25;white-space:nowrap;
+}
+.hr-plot-dashboard .hr-retained-trace-legend .hr-trace-checkbox[data-row-start=false]::before{
+  content:"";position:absolute;inset-inline-start:-.3rem;top:15%;bottom:15%;
+  border-inline-start:1px solid var(--line);pointer-events:none;
+}
+.hr-plot-dashboard .hr-trace-checkbox .hr-trace-label,
+.hr-plot-dashboard .hr-trace-checkbox .hr-trace-value{line-height:1.25}
+.hr-plot-dashboard .hr-trace-checkbox[data-trace-visible=false] .hr-trace-value{display:none}
+
+/* One matching workspace shell on either side of the record tabs. The graph
+   grid scrolls inside its border independently of its fixed control header.
+   A continuous gutter stays outside every chart's interactive axis zones. */
+.workspace>.hr-workspace-panel{
+  min-width:0;min-height:0;box-sizing:border-box;border:1px solid var(--line);
+  border-radius:var(--hr-surface-radius);background:var(--paper);
+  display:flex;flex-direction:column;gap:0;
+}
+.editor-pane.hr-workspace-panel>#inspector-tabs{
+  border:0;border-bottom:1px solid var(--line);
+  border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0;
+}
+.editor-pane.hr-workspace-panel>#inspector-tabs .editor-inspector-tabs{
+  border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0;
+}
+.editor-pane.hr-workspace-panel>:is(#parameter-pane,#record-compare){border:0;border-radius:0;min-width:0}
+.editor-pane.hr-workspace-panel #parameter-pane>.section-bar{border-radius:0}
+.hr-response-panel>#response-controls{flex:none;border:0;border-bottom:1px solid var(--line);border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0}
+.hr-response-panel #response-controls>.response-bar{
+  min-height:2.65rem;box-sizing:border-box;border:0;border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0;
+  position:static;padding:.3rem .55rem;
+}
+.hr-response-panel #response-scroll-pane{padding:.5rem .95rem .5rem .5rem;box-sizing:border-box;min-width:0}
+.hr-response-panel #response-scroll-pane:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+.hr-response-panel .independent-model-workspace{grid-template-rows:repeat(var(--hr-tile-rows,4),var(--hr-tile-row,minmax(15.5rem,1fr))) auto auto auto;gap:.5rem}
+.hr-response-panel .independent-model-workspace #system-model-pane{grid-row:1;grid-column:1}
+.hr-response-panel .independent-model-workspace .hr-visual-empty{grid-row:1}
+.hr-response-panel .independent-model-workspace #welcome{grid-row:calc(var(--hr-tile-rows,4) + 1)}
+.hr-response-panel .independent-model-workspace #warnings{grid-row:calc(var(--hr-tile-rows,4) + 2)}
+.hr-response-panel .independent-model-workspace .fine-print{grid-row:calc(var(--hr-tile-rows,4) + 3)}
+.workspace:has(#parameter-pane[hidden]):has(#record-compare[hidden])>.editor-pane{display:none}
+@media(min-width:1001px) and (min-height:650px){
+  .workspace>.hr-workspace-panel{overflow:hidden}
+  .hr-response-panel>#response-scroll-pane{
+    flex:1 1 0;min-height:0;overflow:auto;scrollbar-gutter:stable;
+    overscroll-behavior:contain;scrollbar-color:var(--line-strong) transparent;
+  }
+  .editor-pane.hr-workspace-panel #editor{overscroll-behavior:contain}
+}
+@media(max-width:1000px),(max-height:649px){
+  .hr-response-panel>#response-scroll-pane{padding:.5rem;overflow:visible}
+}
+
+/* Acoustic ohms carry a longer compound unit even after SI scaling.
+   Reserve enough space for signed resistance/reactance in either mode. */
+.hr-plot[data-panel=acoustic-impedance] .hr-plot-legend .hr-trace-value{
+  flex-basis:18ch;inline-size:18ch;min-inline-size:18ch;max-inline-size:18ch
+}
+
+.hr-plot[data-panel=acoustic-impedance] .hr-plot-readout{flex-basis:27ch}
+
+.hr-graph-settings-list .hr-graph-settings-row{grid-template-columns:minmax(0,1fr)}
+ .hr-chart-svg:focus:not(:focus-visible),.hr-chart-svg.hr-chart-pointer-focus:focus{outline:none}
+.hr-trace-swatch.hr-dotted{border-top-style:dotted}
+.hr-legend-trace-dimmed{opacity:.17}
+.hr-chart-trace-layer path.hr-legend-trace-emphasized{stroke-width:2.8}
+.hr-chart-trace-layer circle.hr-legend-trace-emphasized{r:4}
+@media(prefers-reduced-motion:no-preference){.hr-chart-trace-layer > *{transition:opacity 90ms ease}}
+.hr-workspace-panel{--hr-surface-radius:6px}
+.response-bar #open-graph-settings{font-size:.78rem;min-height:1.65rem;padding:.14rem .45rem;white-space:nowrap}

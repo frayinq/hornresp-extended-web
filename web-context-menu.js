@@ -29,7 +29,7 @@ export function graphCsv(graph) {
  */
 export function createWebContextMenu({
   doc=document, run=()=>{}, setStatus=()=>{}, workspaceState=()=>({}),
-  describeGraph=()=>null, editGraphAxes=()=>{}, resetGraphAxis=()=>{}, hideGraph=()=>{},
+  describeGraph=()=>null, editGraphAxes=()=>{}, resetGraphAxis=()=>{}, resetSharedFrequency=null, hideGraph=()=>{},
   canSendToRew=()=>false, sendToRew=()=>{}, canExportCurve=()=>false, exportCurve=()=>{}, downloadGraphCsv=()=>{}
 }={}) {
   const win=doc.defaultView;
@@ -147,13 +147,14 @@ export function createWebContextMenu({
     return list;
   }
 
-  function graphActions(panel) {
+  function graphActions(panel,axis) {
     const graph=describeGraph(panel);
     const name=graph?.label||panel.getAttribute('aria-label')||'Graph';
     const rows=[];
-    if(graph?.canEditAxes)rows.push(make('Edit graph axes…',()=>editGraphAxes(panel,describeGraph(panel),origin)));
+    if(graph?.canEditAxes)rows.push(make('Edit graph axes…',()=>editGraphAxes(panel,describeGraph(panel),origin,axis)));
     else rows.push(app('Graph axes…','graph-axes'));
-    if(graph?.hasManualAxis)rows.push(make('Reset vertical axis',()=>resetGraphAxis(panel,describeGraph(panel))));
+    if(graph?.canEditAxes)rows.push(make('Reset Y axis',()=>resetGraphAxis(panel,describeGraph(panel))));
+    if(graph?.canEditAxes&&axis==='x'&&resetSharedFrequency)rows.push(make('Reset shared frequency range',resetSharedFrequency));
     if(graph?.traces?.length&&graph.visibleRange[0]>=0)rows.push(make('Copy visible curves (CSV)',()=>{
       const live=describeGraph(panel), csv=live&&graphCsv(live);
       if(!csv)throw new Error('No visible graph data is available to copy.');
@@ -219,7 +220,7 @@ export function createWebContextMenu({
       return [caption,rows];
     }
     const panel=el.closest('.hr-plot[data-panel]');
-    if(panel){const [name,items]=graphActions(panel);return [name,[...rows,...items]];}
+    if(panel){const [name,items]=graphActions(panel,el.closest("[data-axis-zoom]")?.dataset.axisZoom);return [name,[...rows,...items]];}
     if(el.closest('#system-model-pane')){
       const alternate=doc.querySelector('#model-views button[aria-pressed=false]');
       if(alternate)rows.push(click('Show '+plain(alternate.textContent).toLowerCase(),alternate));
