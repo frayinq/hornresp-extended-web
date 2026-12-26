@@ -196,6 +196,18 @@ export function yAxis(traces, targetTicks, start, end) {
   return {low,high,ticks:autoTicks(low,high,targetTicks)};
 }
 
+/** Auto SPL scale: mean of the highest tenth of finite samples in the
+ * displayed frequency band; compare uses the loudest record's primary SPL.
+ * Keep the requested 50 dB window even for narrow peaks or deep nulls. */
+export function splAxis(traces,start,end) {
+  const stats=statsFor(traces.filter(t=>t.unit==='dB'),start,end);
+  const primary=stats.find(s=>s.trace.id==='spl');
+  const comparison=stats.filter(s=>s.trace.sourceTraceId==='spl' && Number.isInteger(s.trace.comparisonIndex));
+  const anchor=comparison.length?Math.max(...comparison.map(s=>s.upperTenth)):(primary??stats[0])?.upperTenth??15;
+  const high=Math.ceil((anchor+5)/5)*5,low=high-50;
+  return {low,high,ticks:fixedVerticalTicks(low,high)};
+}
+
 export function dbAxis(traces, targetTicks, start, end) {
   const stats=statsFor(traces,start,end);
   const primary=stats.find(s=>s.trace.id==='spl');
@@ -647,7 +659,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const traces=chart.traces.filter(t=>!chart.zeroOnly.has(t.id)&&(!dualPower||t.unit==='W'));
       const percentTraces=dualPower?chart.traces.filter(t=>t.unit==='%'):[];
       const percentAxis=percentTraces.length?applyManualAxis(centeredAutomaticAxis(id,'%',yAxis(percentTraces,targetTicks,start,end)),effectiveGraphRange(getRangeRules(),id,'%',axisConfig.vertical[id]?.['%']),targetTicks):null;
-      const baseAuto=['power','maximum-spl'].includes(id)&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
+      const baseAuto=id==='power'&&unit==='dB' ? splAxis(traces,start,end) :
+        id==='maximum-spl'&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
         id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:fixedVerticalTicks(-180,180)} :
         yAxis(traces,targetTicks,start,end);
       const auto=centeredAutomaticAxis(id,unit,baseAuto);

@@ -8,7 +8,7 @@ export const GRAPH_STANDARD = Object.freeze({
   availability: Object.freeze({velocity:'Disable exact zero-only stations only when another trace in the same record has nonzero velocity; keep name and explanation; no near-zero tolerance'}),
   markers: Object.freeze({solid:'filled',dashed:'hollow',dotted:'hollow',referenceLimit:'none',flatData:'same as trace stroke',radiusPx:3.3}),
   graphs: Object.freeze({
-    power:{idle:'max',primary:['spl'],axisAnchor:'zero',purpose:'Peak response level within displayed band'},
+    power:{idle:'max',primary:['spl'],axisAnchor:'free',purpose:'Peak response level within displayed band'},
     excursion:{idle:'max',primary:['driver'],purpose:'Maximum excursion within the displayed band; compare with Xmax'},
     impedance:{idle:'min',primary:['impedance'],purpose:'Minimum electrical load magnitude'},
     velocity:{idle:'max',primary:['throat','port1-inlet','port1-in','port-1-inlet','mouth'],fallback:['port.?1.*inlet','inlet|throat'],purpose:'Maximum particle velocity in displayed band; compression and chuffing risk'},

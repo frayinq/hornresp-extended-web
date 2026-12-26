@@ -38,12 +38,12 @@ test('semantic idle summaries and engineering precision',async()=>{
  assert.equal(formatStandardGraphValue(95.07,'dB'),'95.1 dB');
 });
 
-test('wrapped phase clamps to ±180 and SPL wheel uses zero floor',async()=>{
+test('wrapped phase clamps to ±180 and SPL zoom preserves the selected axis anchor',async()=>{
  const {zoomStandardVertical}=await import('../graph-controls.js');
  const {readGraphAxisRanges,rangesForGraph}=await import('../web-axes.js');
  assert.deepEqual(zoomStandardVertical(-180,180,0,2,'phase','°'),{min:-180,max:180});
  assert.deepEqual(zoomStandardVertical(-180,180,0,2,'phase','deg'),{min:-360,max:360});
- assert.deepEqual(zoomStandardVertical(35,120,80,.5,'power','dB'),{min:0,max:60});
+ assert.deepEqual(zoomStandardVertical(35,120,80,.5,'power','dB'),{min:57.5,max:100});
  const row=rangesForGraph('phase','°').find(x=>!x.frequency);
  const r=readGraphAxisRanges((keys,side)=>side==='min'?-300:400,undefined,[row]);assert.deepEqual(r.axes.vertical.phase['°'],{min:-180,max:180});
 });
@@ -64,7 +64,7 @@ test('axis wheel steps use clean reversible bounds, exact custom origins and sep
  assert.deepEqual(steppedAxisRange({min:2.5,max:500},1,{kind:'x',lower:true,min:1,max:40000,halfHzBelowTen:true}),{min:2,max:500});
  assert.deepEqual(steppedAxisRange({min:-150,max:150},1,{kind:'y',panel:'phase',unit:'°'}),{min:-180,max:180});
  assert.equal(steppedAxisRange({min:-180,max:180},1,{kind:'y',panel:'phase',unit:'°'}),null);
- assert.deepEqual(steppedAxisRange({min:0,max:100},1,{kind:'y',panel:'power',unit:'dB'}),{min:0,max:125});
+ assert.deepEqual(steppedAxisRange({min:50,max:100},1,{kind:'y',panel:'power',unit:'dB'}),{min:45,max:105});
  assert.equal(c.direction('test',{deltaY:100,deltaMode:0}),1);
  assert.equal(c.direction('test',{deltaY:-8,deltaMode:0,timeStamp:1}),0);
  assert.equal(c.direction('test',{deltaY:-32,deltaMode:0,timeStamp:2}),-1);
@@ -87,7 +87,7 @@ test('linear vertical ticks use five exact evenly spaced positions with adaptive
  assert.equal(formatVerticalTick(125,62.5,{sign:true}),'+125');assert.equal(formatVerticalTick(31.25,31.25),'31.25');assert.equal(formatVerticalTick(1.875,.625),'1.875');
  assert.deepEqual(centeredAutomaticAxis('group-delay','ms',{low:-30,high:130,ticks:[]}).ticks,[-150,-75,0,75,150]);
  assert.deepEqual(centeredAutomaticAxis('phase','°',{low:-180,high:180,ticks:[]}).ticks,[-180,-90,0,90,180]);
- assert.deepEqual(centeredAutomaticAxis('power','dB',{low:52,high:110,ticks:[]}).ticks,[0,31.25,62.5,93.75,125]);
+ assert.deepEqual(centeredAutomaticAxis('power','dB',{low:60,high:110,ticks:[]}).ticks,[60,72.5,85,97.5,110]);
 });
 
 test('peak magnitude is signed and stable legend slots include the longest sign/scale representative',async()=>{
