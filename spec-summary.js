@@ -1,3 +1,4 @@
+const {cleanDriveInput,ratingFromVoltage}=await import('./amp-power.js'+new URL(import.meta.url).search);
 const {resolveUnit}=await import('./unit-preferences.js'+new URL(import.meta.url).search);
 const units=(n,native,prefs,key)=>{
   const [factor,label]=resolveUnit(native,prefs,key);
@@ -17,8 +18,10 @@ export function enclosureSummary({record,template,prefs,name,notes,modelNotes=[]
   const rows=record.drivers?.rows||[{mount:'single',taps:record.taps??template.taps}];
   const count=rows.reduce((n,r)=>n+(r.mount==='isobaric'?2:1),0);
   const arrangement=count+' '+(count===1?'driver':'drivers')+(rows.some(r=>r.mount==='isobaric')?' · '+rows.length+' mounts (isobaric pairs where selected)':'')+(rows.length>1?' · '+(record.drivers?.wiring||'parallel')+' mounts':'')+(record.drivers?.sharedChambers?' · shared chambers':'');
+  const driveInput=cleanDriveInput(record.driveInput);
+  if(driveInput?.mode==="power")add('Amplifier rating', [['Rated power',units(ratingFromVoltage(v.Eg,driveInput.loadOhms)??0,'W',prefs,null)+' at '+driveInput.loadOhms+' Ω'],['Drive voltage (Eg)',fmt('Eg')]]);
   add('Driver', [['Model',sentence(record.hornrespDriver?.name)||'Unnamed / native parameters'],['Arrangement',arrangement],
-    ['Nominal impedance',record.nominalLoadOhms>0?record.nominalLoadOhms+' Ω':null],
+    ['Nominal reference load',driveInput?.mode!=='power'&&record.nominalLoadOhms>0?record.nominalLoadOhms+' Ω':null],
     ['Effective cone area (Sd)',fmt('Sd')],['Driver diameter',record.hornrespDriver?.dimensionsCm?.diameter?units(record.hornrespDriver.dimensionsCm.diameter,'cm',prefs,'driver:diameter'):null],
     ['Mounting depth',record.hornrespDriver?.dimensionsCm?.depth?units(record.hornrespDriver.dimensionsCm.depth,'cm',prefs,'driver:depth'):null]]);
   const chamberRows=[],portRows=[];

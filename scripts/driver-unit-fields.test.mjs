@@ -1,13 +1,15 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {renderDriverTable,cmsFromCanonical,cmsToCanonical} from "../driver-table.js";
-import {driverXmax,setDriverXmax,driverDimensions,setDriverDimension} from "../hornresp-driver-file.js";
+import {driverXmax,setDriverXmax,driverXmech,driverDimensions,setDriverDimension} from "../hornresp-driver-file.js";
 
 class Element {
   constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.attrs={};this.dataset={};this.style={};this.events={};this.validity={badInput:false};this._value="";this._validity="";}
   setAttribute(k,v){this.attrs[k]=String(v);}
   removeAttribute(k){delete this.attrs[k];}
   append(...items){this.children.push(...items);}
+  prepend(...items){this.children.unshift(...items);}
+  insertBefore(item,before){const i=this.children.indexOf(before);if(i<0)this.children.push(item);else this.children.splice(i,0,item);}
   addEventListener(type,fn){(this.events[type]??=[]).push(fn);}
   dispatchEvent(e){for(const f of this.events[e.type]??[])f(e);}
   get value(){return this._value;}
@@ -18,11 +20,12 @@ class Element {
   focus(){}
 }
 const all=node=>[node,...node.children.flatMap(all)];
-function runTable(body, units="metric") {
+function runTable(body, units="metric", driverData=null) {
   const before=globalThis.document;
   globalThis.document={head:new Element("head"),getElementById(){return null;},createElement(tag){return new Element(tag);},querySelectorAll(){return [];}};
   try {
     const state={id:"sealed",values:{Sd:350,Re:6,Le:1,Mmd:100,Cms:.0003123456789012345,Bl:15,Rms:2},sections:{}};
+    if(driverData)state.hornrespDriver=structuredClone(driverData);
     setDriverXmax(state,12.5);setDriverDimension(state,"diameter",30);setDriverDimension(state,"depth",15);
     const container=new Element("div"),changes=[],edits=[];
     renderDriverTable({container,state,template:{params:[]},units,onUnitChange:(...args)=>changes.push(args),changed:()=>edits.push(1)});
@@ -81,4 +84,33 @@ test("driver table honors per-field preferences on render",()=>{
     assert.ok(Math.abs(Number(bySuffix("-dimension-diameter").value)-30/2.54)<1e-6);
     assert.equal(state.driverInputs.provided.Sd,350);
   },{base:"metric",overrides:{"driver:Sd":"mm²","driver:Cms":"µm/N","driver:diameter":"in"}});
+});
+
+test("semi-inductance renders an enabled selected driver and preserves a manually disabled record",()=>{
+  const extra={rePrime:0,Leb:0,semiLe:1,Ke:.2,Rss:4,SemiInductance:1};
+  runTable(({nodes,state,edits})=>{
+    const toggle=nodes.find(e=>e.tagName==="INPUT"&&e.type==="checkbox");
+    assert.ok(toggle);assert.equal(toggle.checked,true);
+    toggle.checked=false;toggle.dispatchEvent({type:"change"});
+    assert.equal(state.hornrespDriver.extra.SemiInductance,0);
+    assert.ok(edits.length>0);
+  },"metric",{name:"Test SLE",extra});
+  runTable(({nodes,state,edits})=>{
+    const toggle=nodes.find(e=>e.tagName==="INPUT"&&e.type==="checkbox");
+    assert.equal(toggle.checked,false);
+    assert.equal(state.hornrespDriver.extra.SemiInductance,0);
+    assert.equal(edits.length,0);
+  },"metric",{name:"Test SLE",extra:{...extra,SemiInductance:0}});
+});
+
+test("optional Xmech can be edited and cleared in display units without changing Xmax",()=>{
+  runTable(({state,input,select,bySuffix})=>{
+    assert.equal(bySuffix("-Xmech").value,"");
+    input("-Xmech",30);assert.equal(driverXmech(state),30);
+    select("Xmech units","cm");assert.equal(Number(bySuffix("-Xmech").value),3);
+    input("-Xmech",3.5);assert.equal(driverXmech(state),35);
+    input("-Xmech",0);assert.equal(driverXmech(state),35);
+    input("-Xmech","");assert.equal(driverXmech(state),undefined);
+    assert.equal(driverXmax(state),12.5);
+  });
 });

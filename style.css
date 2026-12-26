@@ -337,7 +337,7 @@ html[data-theme="dark"] .hr-cabinet-preview{
   font-size:.84rem;min-height:1.8rem;padding-block:.12rem
 }
 .editor-arrangement-table{border-collapse:collapse;width:100%;table-layout:fixed;margin-block:.14rem;font-size:.84rem}
-.editor-arrangement-table caption{text-align:left;font-weight:650;margin-block:.12rem}
+.editor-arrangement-table caption{text-align:left;font-weight:650;margin-block:.12rem;padding-block-end:.4rem}
 .editor-arrangement-table :is(th,td){text-align:left;padding:.16rem .22rem;min-width:0;overflow-wrap:anywhere;vertical-align:middle}
 .editor-arrangement-table thead th{border-bottom:1px solid var(--line)}
 .editor-arrangement-table .editor-geometry-col-mount-number{width:17%}
@@ -512,6 +512,8 @@ html[data-theme] select.hr-desktop-library-list{appearance:none;background-image
 .editor-compact-controls{display:grid;gap:.6rem;min-width:0}
 .editor-compact-layout>.editor-preview-section{position:sticky;top:0;margin-top:0;min-width:0}
 .editor-compact-structure,.editor-compact-advanced{min-width:0;border:1px solid var(--line);border-radius:.3rem;padding:.5rem;display:block}
+#wizard .editor-compact-structure>.editor-compact-advanced{margin-block-start:.5rem}
+#wizard .editor-compact-advanced>summary{font-size:.78rem;cursor:pointer}
 .editor-compact-structure>.editor-path{padding:.25rem .35rem;margin:.2rem 0}
 .editor-compact-structure .editor-choice-set{margin:.35rem 0;padding:.25rem}
 .editor-compact-structure .editor-choice-grid{display:flex;flex-wrap:wrap;gap:.3rem}
@@ -591,11 +593,11 @@ html .editor-inspector-tab[aria-selected=true]{background:var(--hr-theme-plot-bu
 #editor .hr-driver-table-columns .hr-driver-grid{max-inline-size:none}
 @container hr-controls (min-width:32rem){
   #editor .hr-driver-table-columns{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #editor .hr-driver-table-columns .hr-driver-grid col:nth-child(1){width:20%!important}
-  #editor .hr-driver-table-columns .hr-driver-grid col:nth-child(2){width:56%!important}
+  #editor .hr-driver-table-columns .hr-driver-grid col:nth-child(1){width:24%!important}
+  #editor .hr-driver-table-columns .hr-driver-grid col:nth-child(2){width:52%!important}
   #editor .hr-driver-table-columns .hr-driver-grid col:nth-child(3){width:24%!important}
   #editor .hr-driver-table-columns .hr-driver-grid :is(th,td){padding:.12rem .1rem;font-size:.76rem;overflow-wrap:anywhere}
-  #editor .hr-driver-table-columns .hr-driver-entry{gap:.15rem}
+  #editor .hr-driver-table-columns .hr-driver-entry{gap:calc(.15rem + 2px)}
   #editor .hr-driver-table-columns input.editor-number{min-width:2rem}
 }
 @media(min-width:1001px) and (min-height:650px){
@@ -639,11 +641,10 @@ html .editor-inspector-tab[aria-selected=true]{background:var(--hr-theme-plot-bu
   #editor .hr-driver-table-columns .hr-driver-grid :is(colgroup,thead){display:none}
   #editor .hr-driver-table-columns .hr-driver-grid tr{display:grid;grid-template-columns:1fr auto;gap:.1rem .22rem;padding:.08rem .15rem;border-bottom:1px solid var(--line);align-items:center}
   #editor .hr-driver-table-columns .hr-driver-grid :is(th,td){padding:0;min-width:0;width:auto!important}
-  #editor .hr-driver-table-columns .hr-driver-grid .hr-driver-section{display:block;border:0;margin-bottom:.2rem}
-  #editor .hr-driver-table-columns .hr-driver-grid tr:not(.hr-driver-section)>th{grid-column:1;grid-row:1;font-size:.78rem}
-  #editor .hr-driver-table-columns .hr-driver-grid tr:not(.hr-driver-section)>td:nth-child(2){grid-column:1/-1;grid-row:2}
+  #editor .hr-driver-table-columns .hr-driver-grid tr>th{grid-column:1;grid-row:1;font-size:.78rem}
+  #editor .hr-driver-table-columns .hr-driver-grid tr>td:nth-child(2){grid-column:1/-1;grid-row:2}
   #editor .hr-driver-table-columns .hr-driver-grid .hr-driver-value{grid-column:2;grid-row:1;text-align:right;font-size:.71rem}
-  #editor .hr-driver-table-columns .hr-driver-entry{gap:.2rem}
+  #editor .hr-driver-table-columns .hr-driver-entry{gap:calc(.2rem + 2px)}
   #editor .hr-driver-table-columns input.editor-number{flex:1 1 0;min-width:3rem}
 }
 @media(min-width:1001px) and (min-height:650px){#editor{scroll-padding-top:3rem}}
@@ -803,7 +804,6 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 /* The grid may scroll in Fit controls; keep the model a single click away
    without floating a sticky tile over another graph. */
 .response-bar #jump-system-model{font-size:.75rem;min-height:1.45rem;padding:.1rem .35rem;margin-inline-start:auto}
-.charts-pane:has(#system-model-pane[hidden]) #jump-system-model{display:none}
 @media(min-width:1001px) and (min-height:650px){
   .response-bar{position:sticky;top:0;z-index:6;flex:none}
   #system-model-pane{scroll-margin-top:2.5rem}
@@ -838,8 +838,8 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 /* One-click Notes belongs to the active record's tab. The popover itself is
    positioned outside the strip's horizontal scroll container. */
 #record-strip-row .hr-record-tab-item[data-selected=true]{max-width:min(23rem,83vw)}
-#record-strip-row .hr-record-tab-notes{flex:none;align-self:center;border:1px solid var(--line);border-radius:.18rem;background:transparent;color:var(--ink);font-size:.75rem;min-height:1.48rem;padding:.12rem .3rem;margin-inline:.12rem}
-#record-strip-row .hr-record-tab-notes:hover,#record-strip-row .hr-record-tab-notes[aria-expanded=true]{background:var(--hr-theme-button-hover,var(--panel));border-color:var(--line-strong)}
+#record-strip-row .hr-record-tab-notes{flex:none;align-self:center;border:1px solid transparent;border-radius:.18rem;background:transparent;color:var(--ink);font-size:.75rem;min-height:1.48rem;padding:.12rem .3rem;margin-inline:.12rem}
+#record-strip-row .hr-record-tab-notes:hover,#record-strip-row .hr-record-tab-notes[aria-expanded=true]{background:color-mix(in srgb,var(--ink,#172333) 12%,var(--hr-theme-button-hover,var(--desk-hover,#dbe9f8)));border-color:transparent}
 #record-strip-row #record-info{position:absolute;inset-block-start:100%;inset-inline-start:8px;margin:0;width:0;height:0;align-self:auto;z-index:10}
 #record-strip-row .hr-record-info-summary{display:none}
 #record-strip-row .hr-record-info-details[open]>.hr-record-info{left:0;right:auto;top:.3rem}
@@ -874,7 +874,6 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
   --hr-v-ink:var(--ink);--hr-v-paper:var(--paper);--hr-v-line:var(--line);
 }
 .independent-model-workspace[data-model-visible=false] #response-controls{grid-column:1/-1}
-.independent-model-workspace[data-model-visible=false] #jump-system-model{display:none}
 .independent-model-workspace .response-bar{position:static;z-index:auto}
 .independent-model-workspace #graph-visibility-controls{padding:.24rem .35rem}
 .independent-model-workspace #graph-visibility-controls .hr-plot-toolbar{gap:.2rem}
@@ -937,3 +936,35 @@ html #model-views button{font-size:.72rem;min-height:1.45rem;padding:.12rem .32r
 .editor-maximum-option input{margin:0;flex:none}
 .editor-maximum-option:has(input:disabled){opacity:.6;cursor:default}
 .editor-maximum-output .editor-muted{margin:.1rem 0 0}
+
+.hr-driver-semi{margin:.55rem 0 .35rem;padding:.32rem .45rem;border:1px solid var(--line)}
+.hr-driver-semi legend{font-size:.87rem;font-weight:650}
+.hr-driver-semi>label{display:flex;align-items:center;gap:.35rem;margin-block:.42rem;font-size:.84rem}
+.hr-driver-semi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));max-width:31rem;gap:.24rem .5rem}
+.hr-driver-semi-row{display:grid;grid-template-columns:2.35rem minmax(0,1fr);align-items:center;gap:.3rem;font-size:.84rem;min-width:0}
+.hr-driver-semi-row .hr-unit-entry{display:grid;grid-template-columns:minmax(0,1fr) 3.2rem;align-items:center;gap:.35rem;width:100%}
+.hr-driver-semi-row input{width:100%;min-width:0;box-sizing:border-box}
+
+/* Explicit driver rows allow a real semi-inductance badge, unlike native options
+   which only support one unstyled text label. The badge never shrinks. */
+.hr-driver-database-dialog{width:min(31rem,calc(100vw - 1.5rem))!important}
+.hr-driver-picker-wrap{display:grid;gap:.35rem;min-width:0}
+.hr-driver-picker-list{position:relative;box-sizing:border-box;width:100%;min-width:0;height:9.55rem;max-height:clamp(6rem,calc(100dvh - 14rem),16rem);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border:1px solid var(--line-strong);border-radius:3px;background:var(--hr-theme-input,var(--paper));color:var(--hr-theme-input-text,var(--ink));font-size:.875rem}
+.hr-driver-picker-option{display:flex;align-items:center;gap:.4rem;padding:.14rem .45rem;min-height:1.35rem;min-width:0;cursor:default}
+.hr-driver-picker-option:hover{background:var(--hr-theme-button-hover,var(--surface))}
+.hr-driver-picker-option[aria-selected=true]{background:var(--hr-theme-plot-button-on,var(--surface));box-shadow:inset 2px 0 var(--accent)}
+.hr-driver-picker-name{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr-driver-picker-sle{flex:0 0 auto;white-space:nowrap;padding:.06rem .28rem;border:1px solid #779d97;border-radius:3px;background:#e0f0ec;color:#28584f;font-size:.67rem;line-height:1.1;font-weight:750;letter-spacing:.025em}
+
+html[data-hr-theme=dark] .hr-driver-picker-sle{border-color:#658e85;background:#24453f;color:#c0e6dc}
+@media(forced-colors:active){.hr-driver-picker-sle{border-color:ButtonText;color:ButtonText;background:ButtonFace}}
+
+.editor-signal-drive{display:grid;gap:.35rem;min-width:0}
+.editor-signal-drive-row{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem .6rem}
+.editor-signal-drive-choice{display:flex;align-items:center;gap:.3rem;font-size:.875rem;min-width:9.5rem}
+.editor-signal-drive-choice input{margin:0}
+.editor-signal-rating{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem;min-width:0}
+.editor-signal-drive .editor-number{width:6.5rem}
+.editor-signal-rating .hr-unit-entry:last-child .editor-number{width:4rem}
+.editor-signal-drive input:disabled{opacity:.55}
+.editor-signal-drive .editor-muted{margin:.15rem 0}

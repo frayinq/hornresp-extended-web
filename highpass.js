@@ -90,5 +90,5 @@ export function renderHighpassControls(host,{initial,onChange,label="High-pass f
   }
   checkbox.addEventListener("change",()=>{enabled=checkbox.checked;render();notify();});
   render();
-  return {get:()=>enabled?cleanHighpass(config):undefined};
+  return {get:()=>enabled?cleanHighpass(config):undefined,isEnabled:()=>enabled};
 }

@@ -4,7 +4,7 @@ const [{BUNDLED_DRIVERS},{applyDriverToRecord}]=await Promise.all([
   import(moduleUrl("./desktop-file-actions.js"))
 ]);
 
-export const WORKSHOP_STARTER_DRIVER = "Sundown Xv3 15 D2 (Series) - [SLE]";
+export const WORKSHOP_STARTER_DRIVER = "Sundown Xv3 15 D2 (Series)";
 export const WORKSHOP_STARTER_NAMES = ["Example 6th-order series bandpass","Example tapped horn"];
 
 // Measured catalog driver, with intentionally usable sample geometry. The

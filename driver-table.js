@@ -1,4 +1,4 @@
-const {driverXmax,setDriverXmax,driverPmax,setDriverPmax,driverDimensions,setDriverDimension}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
+const {driverXmax,setDriverXmax,driverXmech,setDriverXmech,driverPmax,setDriverPmax,driverDimensions,setDriverDimension,hasSemiInductanceParameters}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 const {unitOptions,resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 /**
  * Focused E-M / Thiele-Small editor. Native metric numbers are maintained in
@@ -309,7 +309,6 @@ function ensureDriverStyle() {
 .hr-driver-grid { width:100%; border-collapse:collapse; table-layout:fixed;font-size:.875rem; }
 .hr-driver-grid th,.hr-driver-grid td { padding:.12rem .2rem; text-align:left; vertical-align:middle; line-height:1.2; }
 .hr-driver-grid thead th { border-bottom:1px solid var(--border,#aab3bf); }
-.hr-driver-grid .hr-driver-section th { padding-top:.36rem; color: inherit; font-weight:600; }
 .hr-driver-grid .hr-driver-value { color:inherit; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .hr-driver-grid .hr-driver-inferred { color:var(--muted,#41576b); }
 .hr-driver-grid .hr-driver-missing { color:var(--muted,#41576b); }
@@ -351,7 +350,7 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   const panel=el("section","hr-driver-panel");
   const title=el("h3","hr-driver-caption","Driver parameters"); title.id=prefix+"-title";
   panel.setAttribute("aria-labelledby",title.id);
-  const desc=el("p","hr-driver-note","Leave unknown inputs blank. The resolved column shows values inferred from the measurements you enter.");
+  const desc=el("p","hr-driver-note","Leave unknown inputs blank. The resolved value column shows values inferred from the measurements you enter.");
   panel.append(title,desc);
   const clear=el("button","hr-driver-clear","Clear driver inputs");
   clear.type="button";
@@ -397,22 +396,19 @@ export function renderDriverTable({container,state,template,units="metric",onUni
     const table=el("table","hr-driver-grid");
     table.setAttribute("aria-label",title);
     const columns=el("colgroup");
-    for(const size of ["18%","54%","28%"]) {const c=el("col");c.style.width=size;columns.append(c);}
+    for(const size of ["22%","50%","28%"]) {const c=el("col");c.style.width=size;columns.append(c);}
     const thead=el("thead"), header=el("tr");
-    for(const label of ["Field","Entered","Resolved"]){const th=el("th",null,label);th.scope="col";header.append(th);}
+    for(const label of ["Parameter","Entered value","Resolved value"]){const th=el("th",null,label);th.scope="col";header.append(th);}
     thead.append(header);table.append(columns,thead);
     const tbody=el("tbody");table.append(tbody);tableGroup.append(table);
     return tbody;
   }
-  let tbody=makeTable("Hornresp EM parameters");
+  let tbody=makeTable("Electromechanical driver parameters");
   const status=el("p","hr-driver-line");
   status.id=prefix+"-status";
   status.setAttribute("aria-live","polite");
   panel.append(status);
-  function addRows(keys,section) {
-    const spacer=el("tr","hr-driver-section");
-    const title=el("th",null,section); title.colSpan=3;
-    spacer.append(title); tbody.append(spacer);
+  function addRows(keys) {
     for(const k of keys) {
       const spec=nativeSpecs.find(p=>p.key===k);
       const row=el("tr"), heading=el("th"); heading.scope="row";
@@ -491,9 +487,9 @@ export function renderDriverTable({container,state,template,units="metric",onUni
     if(spec && finite(spec.max)) input.max=k==="Cms"?cmsFromCanonical(spec.max,cmsUnit):String(spec.max*factor);
     input.value=k==="Cms"?cmsFromCanonical(source[k],cmsUnit):display(source[k],factor,unit);
   }
-  addRows(DRIVER_KEYS,"Hornresp E-M");
+  addRows(DRIVER_KEYS);
   tbody=makeTable("Datasheet T/S and optional dimensions");
-  addRows(COMMON,"Datasheet T/S");
+  addRows(COMMON);
   // The stock driver extra already contains Xmax for imported/bundled presets.
   // Use that field so editing, copying, saving and exporting retain the value.
   const xmaxRow=el("tr"),xmaxHeading=el("th"),xmaxField=el("td"),xmaxResolved=el("td","hr-driver-value");
@@ -539,6 +535,32 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   xmaxInput.addEventListener("blur",()=>{
     if(!xmaxInput.checkValidity()){xmaxInput.setCustomValidity("");syncXmax();}
   });
+  const xmechRow=el("tr"),xmechHeading=el("th"),xmechField=el("td"),xmechResolved=el("td","hr-driver-value");
+  xmechHeading.scope="row";
+  const xmechLabel=el("label",null,"Xmech"),xmechInput=el("input","editor-number"),xmechEntry=el("span","hr-unit-entry hr-driver-entry");
+  xmechInput.id=prefix+"-Xmech";xmechLabel.htmlFor=xmechInput.id;
+  xmechInput.type="number";xmechInput.step="any";xmechInput.min="0";
+  xmechLabel.title="Optional one-way mechanical travel limit, not Xmax. Enter the manufacturer's measured value; do not infer it. Reference line only, not a drive limiter. Saved in Extended projects and local presets, not native Hornresp TXT.";
+  const xmechDisplay=()=>display(driverXmech(state),...unitFor("mm","Xmech"));
+  const paintXmech=()=>{xmechResolved.textContent=xmechDisplay()||"Unknown";};
+  const syncXmech=()=>{
+    xmechInput.value=xmechDisplay();
+    xmechInput.dataset.desktopWheelStep=String(.1*unitFor("mm","Xmech")[0]);
+    xmechInput.title=xmechLabel.title+" Display unit: "+unitFor("mm","Xmech")[1]+".";
+    paintXmech();
+  };
+  xmechHeading.append(xmechLabel);
+  xmechEntry.append(xmechInput,optionalUnitControl("mm","Xmech",xmechInput,syncXmech));
+  xmechField.append(xmechEntry);
+  xmechRow.append(xmechHeading,xmechField,xmechResolved);tbody.append(xmechRow);syncXmech();
+  xmechInput.addEventListener("input",()=>{
+    if(xmechInput.validity.badInput)return;
+    if(xmechInput.value==="")setDriverXmech(state,null);
+    else if(xmechInput.valueAsNumber>0&&Number.isFinite(xmechInput.valueAsNumber))setDriverXmech(state,xmechInput.valueAsNumber/unitFor("mm","Xmech")[0]);
+    else{xmechInput.setCustomValidity("Enter a positive value or clear the field.");return;}
+    xmechInput.setCustomValidity("");paintXmech();changed();
+  });
+  xmechInput.addEventListener("blur",()=>{if(!xmechInput.checkValidity()){xmechInput.setCustomValidity("");syncXmech();}});
   const pmaxRow=el("tr"),pmaxHeading=el("th"),pmaxField=el("td"),pmaxResolved=el("td","hr-driver-value");
   pmaxHeading.scope="row";
   const pmaxLabel=el("label",null,"Pmax"),pmaxInput=el("input","editor-number"),pmaxEntry=el("span","hr-unit-entry hr-driver-entry");
@@ -659,6 +681,7 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   }
   function refresh(notify) {
     const derived=deriveDriver(source,nativeSpecs);
+    derived.errors.push(...semiValidation());
     for(const k of DRIVER_KEYS) {
       if(own(derived.values,k)) state.values[k]=derived.values[k];
       else delete state.values[k];
@@ -673,11 +696,72 @@ export function renderDriverTable({container,state,template,units="metric",onUni
   clear.addEventListener("click",()=>{
     source={}; malformed.clear(); leFrequencyHz=null; setLeSelect();
     setDriverXmax(state,null);xmaxInput.value="";xmaxInput.setCustomValidity("");paintXmax();
+    setDriverXmech(state,null);xmechInput.value="";xmechInput.setCustomValidity("");paintXmech();
     setDriverPmax(state,null);pmaxInput.value="";pmaxInput.setCustomValidity("");paintPmax();
     for(const [key,{input,paint}] of Object.entries(dimInputs)){setDriverDimension(state,key,null);input.value="";input.setCustomValidity("");paint();}
+    for(const [key,input] of semiInputs){delete extras[key]; input.value=""; if(state.hornrespDriver?.extra)delete state.hornrespDriver.extra[key];}
+    if(state.hornrespDriver?.extra)state.hornrespDriver.extra.SemiInductance=0;
+    semiEnabled.checked=false;semiGrid.hidden=true;
     for(const row of Object.values(rows)) row.input.value="";
     refresh(true); rows.Sd.input.focus();
   });
+  // Store the five Hornresp file measurements with the driver; basic Le is independent.
+  const semi=el("fieldset","hr-driver-semi");
+  const summary=el("legend",null,"Semi-inductance");
+  const semiLabel=el("label",null,"Use semi-inductance ");
+  const semiEnabled=el("input");semiEnabled.type="checkbox";semiLabel.prepend(semiEnabled);
+  const semiNote=el("p","hr-driver-note","Enter the five advanced parameters. This circuit replaces the simple Re/Le voice-coil model when enabled.");
+  const semiGrid=el("div","hr-driver-semi-grid");
+  const extras={...(state.hornrespDriver?.extra||{})}, semiInputs=new Map();
+  semiEnabled.checked=extras.SemiInductance===1;
+  semiGrid.hidden=!semiEnabled.checked;
+  semi.append(summary,semiLabel,semiNote,semiGrid);
+  panel.insertBefore(semi,status);
+  const semiSpecs=[
+    ["rePrime","Re′","Ω",false,"Series resistance of the advanced voice-coil circuit."],
+    ["Leb","Leb","mH",false,"Series inductance of the advanced voice-coil circuit."],
+    ["semiLe","Le","mH",true,"Inductance in the parallel branch. This is not the basic Le above."],
+    ["Ke","Ke","Ω·s½",true,"Semi-inductance coefficient in the frequency-dependent branch."],
+    ["Rss","Rss","Ω",true,"Resistance in the parallel branch."]
+  ];
+  for(const [key,name,unit,positive,help] of semiSpecs) {
+    const row=el("label","hr-driver-semi-row",name);
+    const field=el("span","hr-unit-entry");
+    const input=el("input","editor-number");
+    input.type="number";input.step="any";input.min="0";input.inputMode="decimal";
+    input.title=help+" "+(positive?"Must be greater than zero.":"Use zero or a positive number.");
+    input.setAttribute("aria-label",name+" ("+unit+") semi-inductance");
+    input.value=finite(extras[key])?String(extras[key]):"";
+    field.append(input,el("span","hr-input-unit",unit));row.append(field);semiGrid.append(row);
+    semiInputs.set(key,input);
+    input.addEventListener("input",()=>{
+      if(finite(input.valueAsNumber)&&input.valueAsNumber>=0)extras[key]=input.valueAsNumber;
+      else delete extras[key];
+      saveSemi();
+    });
+  }
+  function saveSemi(){
+    const extra={...(state.hornrespDriver?.extra||{}),SemiInductance:semiEnabled.checked?1:0};
+    for(const [key] of semiSpecs){if(finite(extras[key]))extra[key]=extras[key];else delete extra[key];}
+    if(semiEnabled.checked)extra.LossyLe=0;
+    state.hornrespDriver={...(state.hornrespDriver||{}),extra};
+    refresh(true);
+  }
+  semiEnabled.addEventListener("change",()=>{semiGrid.hidden=!semiEnabled.checked;saveSemi();});
+  function semiValidation() {
+    if(!semiEnabled.checked){
+      for(const input of semiInputs.values())input.removeAttribute("aria-invalid");
+      return [];
+    }
+    const invalid=semiSpecs.filter(([key,, ,positive])=>{
+      const input=semiInputs.get(key);
+      const v=extras[key];
+      const bad=input.validity.badInput||!finite(v)||v<0||(positive&&v===0);
+      if(bad)input.setAttribute("aria-invalid","true");else input.removeAttribute("aria-invalid");
+      return bad;
+    });
+    return !hasSemiInductanceParameters(extras)||invalid.length?["Enter valid semi-inductance values for "+invalid.map(x=>x[1]).join(", ")+"."]:[];
+  }
   container.append(panel);
   refresh(false);
   return panel;

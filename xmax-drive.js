@@ -59,7 +59,7 @@ export function showXmaxDrive(dialog,{record,estimate,apply,clear}){
   const title=el("h2","Set drive level to Xmax");title.id="hr-xmax-title";
   const intro=el("p","Use a frequency range, a high-pass filter, or both. The calculation uses the driver’s Xmax from the T/S table.");
   const fields=el("fieldset");fields.append(el("legend","Frequency range"));
-  const rangeToggle=el("input");rangeToggle.type="checkbox";rangeToggle.checked=saved?.rangeEnabled!==false;
+  const rangeToggle=el("input");rangeToggle.type="checkbox";rangeToggle.checked=saved?.rangeEnabled===true;
   const rangeLabel=el("label",null,"hr-signal-mode");
   rangeLabel.append(rangeToggle,document.createTextNode(" Limit calculation to a frequency range"));fields.append(rangeLabel);
   fields.className="hr-highpass";
@@ -122,17 +122,19 @@ export function showXmaxDrive(dialog,{record,estimate,apply,clear}){
       if(limit.voltage<.01){error.textContent="The calculated voltage is below the app’s 0.01 V input minimum.";return;}
       applyButton.disabled=false;
     }catch(e){if(token===revision&&dialog.open){error.textContent=e.message||String(e);output.replaceChildren();}}
-    finally{busy=false;calculate.disabled=false;}
+    finally{busy=false;updateCalculateAvailability();}
   });
   const applyButton=button("Apply drive & filter",()=>{
     if(!current||busy)return;
     try{apply(current);dialog.close();}catch(e){error.textContent=e.message||String(e);}
   });
   applyButton.disabled=true;
+  function updateCalculateAvailability(){calculate.disabled=busy||!(rangeToggle.checked||hp.isEnabled());}
   function invalidate(){
-    ++revision;current=null;applyButton.disabled=true;error.textContent="";
+    ++revision;current=null;applyButton.disabled=true;error.textContent="";updateCalculateAvailability();
     if(output.textContent)output.textContent="Settings changed. Calculate drive again.";
   }
+  updateCalculateAvailability();
   form.addEventListener("input",invalidate);form.addEventListener("change",invalidate);
   form.addEventListener("submit",e=>e.preventDefault());
   form.append(title,intro,xmaxNote,fields,hpHost,caution,output,error,actions);

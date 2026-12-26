@@ -1,4 +1,4 @@
-const { ampPowerEstimate } = await import(new URL("./amp-power.js"+new URL(import.meta.url).search,import.meta.url));
+const { driveInputFor, voltageFromRating, ratingFromVoltage } = await import(new URL("./amp-power.js"+new URL(import.meta.url).search,import.meta.url));
 const {unitOptions,resolveUnit,normalizeUnitProfile}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 /** Hornresp geometry editor and draft-only New Record wizard. */
 const {showSignal}=await import(new URL("./signal.js"+new URL(import.meta.url).search,import.meta.url));
@@ -212,6 +212,48 @@ export function newEditorRecord(template, system="metric") {
   if(template.mode==="tapped")Object.assign(record.values,{Vtc:0,Atc:0,rear_kind:"none",Vrc:0,Lrc:0,Ap1:0,Lp:0,Ap:0,Lpt:0});
   return record;
 }
+// These presets belong to the New Record wizard, not the solver catalog or
+// existing records. Sample the original continuous taper at equally spaced
+// stations, preserving its total length, terminal areas and flare family.
+function wizardPresetSegments(rows,count) {
+  if(rows.length===count)return rows;
+  const length=rows.reduce((total,row)=>total+row.l,0);
+  const areaAt=position=>{
+    if(position<=0)return rows[0].a;
+    if(position>=length)return rows.at(-1).b;
+    let start=0;
+    for(const row of rows){
+      if(position<=start+row.l){
+        const t=(position-start)/row.l;
+        if(row.profile==="Bes"&&row.param!==0){
+          return row.a*(1+t*((row.b/row.a)**(1/row.param)-1))**row.param;
+        }
+        // The conical catalog paths interpolate radius, not cross-sectional area.
+        return (Math.sqrt(row.a)+t*(Math.sqrt(row.b)-Math.sqrt(row.a)))**2;
+      }
+      start+=row.l;
+    }
+    return rows.at(-1).b;
+  };
+  const areas=Array.from({length:count+1},(_,i)=>areaAt(length*i/count));
+  const {profile,param}=rows[0];
+  return Array.from({length:count},(_,i)=>({a:areas[i],b:areas[i+1],l:length/count,profile,...(param==null?{}:{param})}));
+}
+export function newWizardRecord(template,system="metric") {
+  const counts=({
+    th:{main:5},"front-loaded":{main:3},"rear-loaded":{main:3},
+    sh1:{main:3},ch:{front:3,rear:3}
+  })[canonicalWizardId(template.id)];
+  if(!counts)return newEditorRecord(template,system);
+  const sections=(template.sections||[]).map(path=>{
+    const count=counts[path.group];
+    const rows=path.items||[];
+    if(!count||!rows.length)return path;
+    return {...path,items:wizardPresetSegments(rows,count)};
+  });
+  const preset={...template,sections,...(canonicalWizardId(template.id)==="th"?{taps:[2,4]}:{})};
+  return newEditorRecord(preset,system);
+}
 function groupFor(p) {
   if (p.group && owns(groups, p.group)) return p.group;
   if (["space","radiation"].includes(p.key)) return "radiation";
@@ -228,7 +270,8 @@ export function chamberSide(p,model){
 }
 export function wizardRoute(){return [0,1,2,8];}
 export function wizardRearOptions(model){
-  const options=choices((model.params||[]).find(p=>p.key==="rear_kind")?.choices);
+  let options=choices((model.params||[]).find(p=>p.key==="rear_kind")?.choices);
+  if(model.family==="horn"||model.mode==="tapped")options=options.map(o=>({...o,label:o.value==="none"?"None":o.value==="closed"?"Use chamber":o.label}));
   return model.id==="front-loaded"?options.filter(o=>o.value!=="none"):options;
 }
 export function wizardSetChamber(model,state,side,next,units="metric",memory={}){
@@ -321,7 +364,7 @@ function showParam(p, values) {
   return Object.entries(p.showWhen).every(([k,v]) => matches(v,values[k]));
 }
 
-export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {}, getMaximumOutputOptions = () => ({enabled:false}), onMaximumOutputChange = () => {}, onUnitChange = () => {}, inspectorTabs = null, topologyCaption = null, panelTitle = null }) {
+export function createEditor({ container, wizard, catalog, changed = () => {}, setStatus = () => {}, openDriveLimit = () => {}, getMaximumOutputOptions = () => ({enabled:false}), onMaximumOutputChange = () => {}, getRoomProfile = () => null, onRoomResponseChange = () => {}, onRoomImport = () => {}, onUnitChange = () => {}, inspectorTabs = null, topologyCaption = null, panelTitle = null }) {
   const T = new Map((catalog?.templates || []).map((t) => [t.id,t]));
   if (!T.size) throw new Error("No Hornresp templates were supplied.");
   if (!container || !wizard) throw new Error("The record editor and wizard need a container.");
@@ -336,7 +379,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   const sharedChamberWarnings=new WeakSet();
   const lastThroat=new WeakMap();
   const impedanceMinimums=new WeakMap();
-  let updateActivePower=()=>{},updateMaximumOutputControls=()=>{};
+  let updateActivePower=()=>{},updateMaximumOutputControls=()=>{},updateRoomResponseControls=()=>{};
   const wizardDrafts=new Map();
   let draft = null, family = "horn", location = 2, step = 0, opener = null, previewView = "cabinet";
   const stages = wizardStages;
@@ -994,7 +1037,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     return meta?.[profile] ?? null;
   }
   function renderEditor() {
-    updateActivePower=()=>{};updateMaximumOutputControls=()=>{};
+    updateActivePower=()=>{};updateMaximumOutputControls=()=>{};updateRoomResponseControls=()=>{};
     const model = template(active);
     dismissTooltip(); container.replaceChildren();
     if(topologyCaption){topologyCaption.textContent=model.label;topologyCaption.hidden=false;}
@@ -1089,7 +1132,24 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       wrapper.append(settingsHost);
     }
     driverPanel(panels.driver,active,notify,{driveParent:signalPanel,repaintGeometry,registerArrangement:fn=>{repaintArrangement=fn;}});
-    signalPanel.append(signalHost);
+    const roomSection=el("fieldset","editor-maximum-output");
+    roomSection.append(el("legend",null,"Room response"));
+    const roomRow=el("label","editor-maximum-option"),roomCheck=el("input");roomCheck.type="checkbox";
+    roomRow.append(roomCheck,el("span",null,"In-room response"));roomSection.append(roomRow);
+    const roomHint=el("p","editor-muted");roomSection.append(roomHint);
+    roomCheck.addEventListener("change",()=>onRoomResponseChange(roomCheck.checked));
+    updateRoomResponseControls=()=>{
+      const profile=getRoomProfile();
+      roomCheck.disabled=!profile;roomCheck.checked=!!profile&&profile.enabled!==false;
+      roomHint.textContent=profile?profile.name+(profile.phaseDeg?" · Magnitude and phase":" · Magnitude only (no phase or group delay)")+". Applies the same room transfer to acoustic traces within its measured range.":"Import a profile via File → Import → Room gain from REW (or Room gain profile locally).";
+    };
+    const roomImports=el("div","editor-actions");
+    for(const [label,action] of [["Room gain profile locally","import-room-gain"],["Room gain from REW","import-rew-room-gain"]]){
+      const button=el("button",null,label);button.type="button";
+      button.addEventListener("click",()=>onRoomImport(action));roomImports.append(button);
+    }
+    roomSection.append(roomImports);
+    updateRoomResponseControls();signalPanel.append(roomSection,signalHost);
     chooseInspector(inspectorView,false);
     if (!pool.length) return;
     const settings=el("fieldset","editor-parameters");
@@ -1186,7 +1246,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         for(const [i,input] of [...row.querySelectorAll("input")].entries())
           input.dataset.settingFocus=k+"-"+i;
       }
-      const choices=[{value:false,label:"None · direct to tap"},{value:true,label:"Use chamber"}];
+      const choices=[{value:false,label:"None"},{value:true,label:"Use chamber"}];
       function chamberChoice(label,value,tip,change,key){
         if(record===draft)radioField(host,label,choices,value,tip,change,{focusKey:key});
         else selectField(host,label,choices,value,tip,change).dataset.settingFocus=key;
@@ -1296,6 +1356,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const n=tapCount(), config=readArrangement(state,n);
       const rows=config.rows;
       const cones=physicalDriverCount(config);
+      const showMountWiring=rows.length>1 && !state.signal?.independent;
+      const visiblePairOptions=showMountWiring ? pairOptions : wiringOptions;
+      const pairValue=row=>row.coilWiring||(showMountWiring?"":config.wiring);
+      const visiblePairTip=showMountWiring ? pairTip : "Choose how the two drivers within this isobaric pair are wired.";
       const commit=(repaint=false)=>{
         const next=writeArrangement(state,config,n);
         if(config.sharedChambers && !next.sharedChambers) sharedChamberWarnings.add(state);
@@ -1333,17 +1397,16 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           }
           commit();
         },false);
-      const wiring=linkedControl(shortChoice(setup,"Wiring between mounts",wiringOptions,config.wiring,
+      if(showMountWiring) linkedControl(shortChoice(setup,"Wiring between mounts",wiringOptions,config.wiring,
         "Choose how separate mounts connect at the amplifier. Pairs set to “Same as mount wiring” also use this choice internally. This setting has no effect on a lone single driver or a lone pair with explicit pair wiring.",
         value=>{config.wiring=value;commit();}),"wiring");
-      wiring.disabled=!!state.signal?.independent || rows.length===1 && (rows[0].mount==="single" || Boolean(rows[0].coilWiring));
       if(state.signal?.independent) setup.append(el("p","editor-muted","Signal is using one amplifier channel per mount. Shared wiring is bypassed."));
 
       if(!tapped) {
         linkedControl(shortChoice(setup,"Mounting type",mounts,rows[0].mount,
           "This topology places all mounts at the same location. Use single drivers throughout or ideal isobaric pairs throughout.",
           value=>{for(const row of rows) setMount(row,value);commit();}),"mount-common");
-        if(rows[0].mount==="isobaric") linkedControl(shortChoice(setup,"Pair wiring",pairOptions,rows[0].coilWiring||"",pairTip,
+        if(rows[0].mount==="isobaric") linkedControl(shortChoice(setup,"Pair wiring",visiblePairOptions,pairValue(rows[0]),visiblePairTip,
           value=>{for(const row of rows) setPairWiring(row,value);commit();}),"pair-common");
         controls.append(el("p","editor-muted","All mounts in this topology share the existing driver location."));
         return restore();
@@ -1351,15 +1414,14 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
 
       const canShare=canShareMountChambers(config);
       const chamberOptions=[{value:"separate",label:"Separate at each mount"},{value:"shared",label:"Chambers shared across mounts"}];
-      const chamberSelect=linkedControl(shortChoice(setup,"Mount chambers",chamberOptions,config.sharedChambers ? "shared" : "separate",
+      if(rows.length>1 && canShare) linkedControl(shortChoice(setup,"Mount chambers",chamberOptions,config.sharedChambers ? "shared" : "separate",
         "Share one set of chambers across mounts only when their tap stations, mounting types and effective pair wiring match. Otherwise each mount uses its own set.",
         value=>{
           if(value==="shared" && canShare) config.sharedChambers=true;
           else delete config.sharedChambers;
           sharedChamberWarnings.delete(state);commit();
         }),"mount-chambers");
-      chamberSelect.disabled=!canShare || (rows.length===1 && !config.sharedChambers);
-      if(sharedChamberWarnings.has(state)) {
+      if(rows.length>1 && sharedChamberWarnings.has(state)) {
         const note=el("p","editor-driver-adjustment","Mount chambers switched to separate because the mounts no longer match in tap stations, mounting type or pair wiring.");
         note.setAttribute("role","status");controls.append(note);
       }
@@ -1390,7 +1452,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           pairRow.dataset.mountStripe=tr.dataset.mountStripe;
           rowLabel(pairRow,"Pair wiring","mount-number");
           const pairCell=el("td");pairCell.colSpan=3;
-          linkedControl(selectField(pairCell,label+" pair wiring",pairOptions,row.coilWiring||"",pairTip,
+          linkedControl(selectField(pairCell,label+" pair wiring",visiblePairOptions,pairValue(row),visiblePairTip,
             value=>{setPairWiring(row,value);commit();}),"pair/"+i,true);
           pairRow.append(pairCell);body.append(pairRow);
         }
@@ -1429,9 +1491,10 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       const section=el("fieldset","editor-drive");
       section.append(el("legend",null,"Amplifier and drive"));
       driveParent.append(section);
-      for (const p of drive) field(section,p,state,edited,false);
-      if (drive.some(p=>p.key==="Eg")) {
-        updatePower=powerReadouts(section,state);
+      const eg=drive.find(p=>p.key==="Eg");
+      if(eg)updatePower=driveInputControls(section,state,edited,eg);
+      for (const p of drive) if(p.key!=="Eg")field(section,p,state,edited,false);
+      if (eg) {
         if(state===active){
           updateActivePower=updatePower;
           const button=el("button","editor-drive-limit-button","Set drive level to Xmax…");
@@ -1444,7 +1507,8 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             ["enabled","Apply maximum output to all graphs","Frequency-by-frequency linear prediction at the active Xmax/Pmax ceiling. Does not change Eg."],
             ["xmaxEnabled","Limit by Xmax","One-way excursion rating per physical driver."],
             ["pmaxEnabled","Limit by Pmax","Rated real electrical input power per physical driver."],
-            ["voltageEnabled","Limit amplifier voltage","Maximum open-circuit RMS voltage per amplifier channel after signal filters."]
+            ["voltageEnabled","Limit amplifier voltage","Maximum open-circuit RMS voltage per amplifier channel after signal filters."],
+            ["portCompressionEnabled","Limit by port compression (highly experimental)","Approximate 1 dB onset using the revised STV Strouhal correlation. Editable vented and bandpass boxes only; not a nonlinear compression simulation."]
           ]){
             const row=el("label","editor-maximum-option"),check=el("input");check.type="checkbox";row.title=title;
             row.append(check,el("span",null,label));limits.append(row);limitControls[key]=check;
@@ -1456,6 +1520,14 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
           voltageInput.title="Maximum RMS amplifier voltage, per channel. Default 320 V RMS.";
           voltageEntry.append(voltageInput,el("span","hr-input-unit","V RMS"));voltageRow.append(voltageLabel,voltageEntry);limits.append(voltageRow);
           voltageInput.addEventListener("change",()=>{const v=voltageInput.valueAsNumber;if(Number.isFinite(v)&&v>0)onMaximumOutputChange({...getMaximumOutputOptions(),voltageLimit:v});else updateMaximumOutputControls();});
+          const marginRow=el("label","editor-maximum-option"),marginLabel=el("span",null,"Strouhal safety margin"),marginInput=el("input","editor-number"),marginEntry=el("span","hr-unit-entry");
+          marginInput.type="number";marginInput.step="any";marginInput.min="0";marginInput.dataset.desktopWheelStep="5";
+          marginInput.setAttribute("aria-label","Strouhal safety margin (%)");
+          marginInput.title="Additional margin on the empirical minimum Strouhal number, reducing available peak velocity. Zero uses the nominal experimental threshold.";
+          marginEntry.append(marginInput,el("span","hr-input-unit","%"));marginRow.append(marginLabel,marginEntry);limits.append(marginRow);
+          marginInput.addEventListener("change",()=>{const v=marginInput.valueAsNumber;if(Number.isFinite(v)&&v>=0)onMaximumOutputChange({...getMaximumOutputOptions(),portCompressionMargin:v});else updateMaximumOutputControls();});
+          const portHint=el("p","editor-muted","Experimental ~1 dB onset estimate, not actual loss. Assumes equivalent round ports; short, flared, slot and bent ports may differ substantially.");
+          const source=el("a",null,"STV / port optimizer");source.href="https://freespeakertools.com/port-optimizer/";source.target="_blank";source.rel="noopener noreferrer";portHint.append(" ",source);limits.append(portHint);
           const hint=el("p","editor-muted","Uses the enabled limits at each frequency. Not a fixed amplifier voltage or a nonlinear thermal model.");
           limits.append(hint);section.append(limits);
           updateMaximumOutputControls=()=>{
@@ -1463,6 +1535,9 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
             limitControls.enabled.checked=!!options.enabled;
             limitControls.voltageEnabled.checked=options.voltageEnabled!==false;
             voltageInput.value=String(options.voltageLimit??320);voltageInput.disabled=!limitControls.voltageEnabled.checked;
+            limitControls.portCompressionEnabled.checked=!!options.portCompressionEnabled;
+            marginInput.value=String(options.portCompressionMargin??0);marginInput.disabled=!limitControls.portCompressionEnabled.checked;
+            portHint.hidden=!limitControls.portCompressionEnabled.checked;
             for(const [key,rating] of [["xmaxEnabled","Xmax"],["pmaxEnabled","Pmax"]]){
               const value=state.hornrespDriver?.extra?.[rating];
               const available=Number.isFinite(value)&&value>0;
@@ -1476,58 +1551,80 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     }
     return true;
   }
-  function powerReadouts(section,state) {
-    const block=el("div","editor-amp-power");
-    const separate=el("p","editor-muted","Eg and Rg are per amplifier channel. See Input / output power for the total electrical power with filters applied.");
-    section.append(block,separate);
-    const box=tipControl(block,"Nominal load",
-      "Load in ohms. Auto uses the impedance curve’s lowest point and Re, including the selected wiring. Type the manufacturer’s rating or any custom total load to override. Clear it to return to Auto. This does not change the simulation.");
-    const override=el("input","editor-number");
-    override.type="number";override.step="any";override.min=".0001";
-    override.value=state.nominalLoadOhms??"";
-    box.assign(override);
-    const loadEntry=el("span","hr-unit-entry");loadEntry.append(override,el("span","hr-input-unit","Ω"));
-    box.row.append(loadEntry);box.end();
-    const list=el("dl","editor-power-readouts");
-    block.append(list);
-    function output(label) {
-      const row=el("div","editor-power-readout");
-      const title=el("dt",null,label);
-      const holder=el("dd");
-      const out=el("output");
-      out.setAttribute("aria-live","off");
-      holder.append(out);row.append(title,holder);list.append(row);
-      return out;
-    }
-    const dc=output("Estimated power at Re");
-    const rated=output("Estimated power at nominal impedance");
-    block.append(el("p","editor-muted","Resistive-load estimates from Eg (V RMS) and Rg, not the simulated power curve. For dual voice coils, use the wired Re (e.g. two 1.4 Ω coils give 2.8 Ω series or 0.7 Ω parallel)."));
-    const wfmt=n=>n.toLocaleString("en-GB",{maximumSignificantDigits:4});
-    const text=(w,z)=>w===null?"—":`${wfmt(w)} W at ${wfmt(z)} Ω`;
+  function driveInputControls(section,state,onEdit,eg) {
+    const block=el("div","editor-signal-drive");
+    const group=prefix+"-signal-drive-"+(++serial);
+    const radios={},inputs={};
+    let setting=driveInputFor(state);
+    const row=(mode,label)=>{
+      const line=el("div","editor-signal-drive-row");
+      const choice=el("label","editor-signal-drive-choice");
+      const radio=el("input");radio.type="radio";radio.name=group;radio.value=mode;
+      choice.append(radio,el("span",null,label));
+      line.append(choice);block.append(line);radios[mode]=radio;
+      radio.addEventListener("change",()=>{
+        if(!radio.checked)return;
+        setting={...setting,mode};state.driveInput={...setting};
+        update();onEdit();
+      });
+      return line;
+    };
+    const number=(parent,key,label,unit,min,step)=>{
+      const entry=el("span","hr-unit-entry");
+      const input=el("input","editor-number");
+      input.type="number";input.step="any";input.required=true;input.min=String(min);
+      input.dataset.desktopWheelStep=String(step);input.setAttribute("aria-label",label);
+      entry.append(input,el("span","hr-input-unit",unit));parent.append(entry);inputs[key]=input;
+      return input;
+    };
+    const v=number(row("voltage","Signal as voltage"),"voltage","Signal voltage (Eg)","V RMS",eg.min??.01,eg.step??.01);
+    const powerRow=row("power","Signal as power");
+    const pair=el("div","editor-signal-rating");
+    const w=number(pair,"watts","Amplifier power (W)","W",0,1);
+    pair.append(el("span","editor-muted","at"));
+    const z=number(pair,"ohms","Amplifier rated load (Ω)","Ω",0,.1);
+    powerRow.append(pair);
+    const hint=el("p","editor-muted","Power is an amplifier rating into the entered resistive load (per channel). Eg = √(W × Ω). Actual driver power uses the simulated impedance; Rg and signal filters still apply.");
+    block.append(hint);section.append(block);
+    let shown={};
     function update() {
-      block.hidden=!!state.signal?.independent;
-      separate.hidden=!block.hidden;
-      if(block.hidden)return;
-      const estimate=ampPowerEstimate(state.values,state.drivers,state.nominalLoadOhms,impedanceMinimums.get(state));
-      override.placeholder=estimate.autoNominal===null?"Auto":"Auto · "+wfmt(estimate.autoNominal);
-      dc.textContent=text(estimate.reWatts,estimate.resistance);
-      rated.textContent=text(estimate.nominalWatts,estimate.nominal);
+      setting=driveInputFor(state);
+      radios.voltage.checked=setting.mode==="voltage";radios.power.checked=setting.mode==="power";
+      v.disabled=setting.mode!=="voltage";w.disabled=z.disabled=setting.mode!=="power";
+      const next={voltage:setting.mode==="power"?Number(state.values.Eg).toFixed(2):fmt(state.values.Eg,14),watts:fmt(ratingFromVoltage(state.values.Eg,setting.loadOhms)??0,12),ohms:fmt(setting.loadOhms,14)};
+      for(const [key,input] of Object.entries(inputs)){
+        // Solver completion or another driver edit must not erase uncommitted typing.
+        if(document.activeElement!==input||input.value===shown[key]||input.disabled){
+          input.value=next[key];input.setCustomValidity("");
+        }
+        shown[key]=next[key];
+      }
     }
-    override.addEventListener("input",()=>{
-      const previous=state.nominalLoadOhms;
-      const v=override.valueAsNumber;
-      if(override.value==="" && !override.validity.badInput) delete state.nominalLoadOhms;
-      else if(override.checkValidity() && Number.isFinite(v) && v>0) state.nominalLoadOhms=v;
-      else return;
-      update();
-      if(state===active&&previous!==state.nominalLoadOhms) changed(copy(active),{estimateOnly:true});
-    });
-    // A reference calculation should never block creating the record.
-    override.addEventListener("blur",()=>{
-      if(!override.checkValidity()) override.value=state.nominalLoadOhms??"";
-    });
-    update();
-    return update;
+    function commit(key) {
+      const input=inputs[key];
+      if(input.disabled||input.value===shown[key])return;
+      const val=input.valueAsNumber;
+      if(!input.checkValidity()||!Number.isFinite(val)||val<=0){
+        input.setCustomValidity("Enter a positive finite value.");input.reportValidity();return;
+      }
+      if(key==="voltage"){
+        state.values.Eg=val;
+      }else{
+        const load=key==="ohms"?val:setting.loadOhms;
+        const watts=key==="watts"?val:ratingFromVoltage(state.values.Eg,setting.loadOhms);
+        const voltage=voltageFromRating(watts,load);
+        if(voltage===null){input.setCustomValidity("Enter a rating that produces at least 0.01 V RMS.");input.reportValidity();return;}
+        state.values.Eg=voltage;setting={mode:"power",loadOhms:load};state.driveInput={...setting};
+      }
+      shown[key]=input.value;update();onEdit();
+    }
+    for(const [key,input] of Object.entries(inputs)){
+      input.addEventListener("input",()=>input.setCustomValidity(""));
+      input.addEventListener("change",()=>commit(key));
+      input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();commit(key);}});
+      input.addEventListener("blur",()=>{if(!input.checkValidity()){input.setCustomValidity("");input.value=shown[key];}});
+    }
+    update();return update;
   }
   function dependsOn(model,key) {
     return (model.params || []).some(({showWhen}) =>
@@ -1549,7 +1646,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     if (!model) return;
     if(draft?.id!==id){
       if(draft)wizardDrafts.set(canonicalWizardId(draft.id),draft);
-      draft=wizardDrafts.get(canonicalWizardId(id))||newEditorRecord(model,units);
+      draft=wizardDrafts.get(canonicalWizardId(id))||newWizardRecord(model,units);
     }
     const spaces=spacesFor(template(draft));
     if (spaces.length && spaces.some(s=>String(s.value)===String(location))) draft.values.space=location;
@@ -1746,12 +1843,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         const config=readArrangement(draft,isIndependentTapModel(model) ? (draft.sections.main || []).length : 0);
         add("Driver arrangement",config.rows.length+" "+(config.rows.length===1 ? "mount" : "mounts")+" · "+physicalDriverCount(config)+" physical drivers");
         if(config.rows.length>1) {
-          add("Wiring between mounts",config.wiring==="series" ? "Series" : "Parallel");
+          if(!draft.signal?.independent) add("Wiring between mounts",config.wiring==="series" ? "Series" : "Parallel");
           if(isIndependentTapModel(model)) add("Mount chambers",config.sharedChambers ? "Shared across mounts" : "Separate at each mount");
         }
         for(const [i,row] of config.rows.entries()) {
           const label=row.mount==="isobaric" ? "Ideal isobaric pair" : "Single driver";
-          const wiring=row.mount==="isobaric" ? " · "+(row.coilWiring||config.wiring)+" pair wiring"+(row.coilWiring ? "" : " (follows mount wiring)") : "";
+          const wiring=row.mount==="isobaric" ? " · "+(row.coilWiring||config.wiring)+" pair wiring"+(row.coilWiring || config.rows.length===1 || draft.signal?.independent ? "" : " (follows mount wiring)") : "";
           add("Mount "+(i+1),label+(row.taps ? " at "+row.taps.map(s=>"S"+s).join(" and ") : "")+wiring);
         }
       } else if (draft.taps) add("Taps",draft.taps.map(s=>"S"+s).join(" and "));
@@ -1797,7 +1894,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   }
   function newRecord() {
     opener=document.activeElement;wizardDrafts.clear();
-    draft=newEditorRecord(T.get(canonicalWizardId(active.id))||template(active),units); family=template(active).family;
+    draft=newWizardRecord(T.get(canonicalWizardId(active.id))||template(active),units); family=template(active).family;
     location=active.values.space ?? 2; step=0; previewView="cabinet";
     wizard.hidden=false;
     if (dialog?.showModal && !dialog.open) dialog.showModal();
@@ -1832,7 +1929,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     }
   }
   renderEditor();
-  return {load,setUnits,newRecord,getState:()=>copy(active),setMaximumOutputOptions(){updateMaximumOutputControls();},setSignal(signal){
+  return {load,setUnits,newRecord,getState:()=>copy(active),setMaximumOutputOptions(){updateMaximumOutputControls();},setRoomResponseControls(){updateRoomResponseControls();},setSignal(signal){
     if(JSON.stringify(signal)===JSON.stringify(active.signal))return;
     const scroller=editorScroller(), top=scroller?.scrollTop;
     if(signal)active.signal=copy(signal);else delete active.signal;

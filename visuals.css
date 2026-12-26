@@ -19,6 +19,8 @@
 .hr-plot-figure{flex:1 1 0;display:grid;position:relative;place-items:center;min-width:0;min-height:8.5rem;overflow:hidden}
 .hr-chart-svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden}
 .hr-chart-svg:focus-visible{outline-offset:-2px}
+/* Mouse focus keeps cursor/arrow-key interaction without drawing a border. */
+.hr-chart-svg:focus:not(:focus-visible),.hr-chart-svg.hr-chart-pointer-focus:focus{outline:none}
 .hr-chart-label,.hr-schematic-text,.hr-schematic-station{font:14px system-ui,sans-serif;fill:var(--hr-v-ink)}
 .hr-chart-label{font-size:12px;font-variant-numeric:tabular-nums}
 .hr-axis-unit{font-size:11px;font-weight:600;fill:var(--hr-v-dim)}
@@ -33,6 +35,7 @@
 .hr-trace-toggle{display:inline-flex;align-items:center;gap:.25rem;font-size:.8rem;line-height:1.15;max-width:100%;min-height:1.32rem;padding:.06rem .28rem;border-color:transparent}
 .hr-trace-swatch{width:.85rem;flex:none;border-top:2px solid currentColor}
 .hr-trace-swatch.hr-dashed{border-top-style:dashed}
+.hr-trace-swatch.hr-dotted{border-top-style:dotted}
 .hr-trace-value{font-variant-numeric:tabular-nums;font-size:.8rem;white-space:nowrap;color:var(--hr-v-dim)}
 .hr-trace-value:empty{display:none}
 .hr-visual-empty{font-size:.92rem;color:var(--hr-v-dim,#4e616a);padding:.65rem;text-align:center;margin:0}
@@ -107,6 +110,10 @@
 .hr-chart-xmax-label{fill:#bc6400;font-size:11px;font-weight:600}
 html[data-theme="dark"] .hr-chart-xmax{stroke:#ffb759}
 html[data-theme="dark"] .hr-chart-xmax-label{fill:#ffb759}
+.hr-chart-xmech{stroke:#bd2020;stroke-width:1.6;stroke-dasharray:6 3;vector-effect:non-scaling-stroke}
+.hr-chart-xmech-label{fill:#bd2020;font-size:11px;font-weight:600}
+html[data-theme="dark"] .hr-chart-xmech{stroke:#ff5252}
+html[data-theme="dark"] .hr-chart-xmech-label{fill:#ff5252}
 
 /* Connected direct radiator size models use one scale for physical components;
    the light route lines only show their acoustic connections. */
@@ -153,3 +160,27 @@ html[data-theme="dark"] .hr-chart-xmax-label{fill:#ffb759}
 .hr-chart-axis-zoom-y{cursor:ns-resize}
 .hr-direct-duct-outline{stroke:var(--cabinet-edge,var(--hr-v-ink))}
 .hr-direct-duct-air{stroke:color-mix(in srgb,var(--paper) 87%,#b89454)}
+
+/* Match the red maximum-SPL curve to its legend in the default dark theme. */
+html[data-theme="dark"] .hr-plot .hr-trace-swatch[data-trace-color="8"]{border-top-color:var(--desk-trace-8,#ff777f)}
+
+/* Give visible traces the same two-level hover treatment as record tabs.
+   Reserve the close affordance's space so the legend never jumps on hover. */
+html .hr-plot .hr-trace-toggle:hover:not(:disabled){
+  background:var(--hr-theme-button-hover,var(--desk-hover,#dbe9f8));border-color:transparent
+}
+.hr-trace-close{
+  position:relative;flex:none;display:inline-block;width:1.05rem;height:1.05rem;border-radius:.18rem;
+  visibility:hidden;margin-inline-start:.05rem
+}
+.hr-trace-toggle:is(:hover,:focus-visible) .hr-trace-close{visibility:visible}
+.hr-trace-close::before{
+  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:.65rem;height:.65rem;background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3L13 13M13 3L3 13' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat
+}
+.hr-trace-close:hover{background:color-mix(in srgb,var(--ink,#172333) 12%,var(--hr-theme-button-hover,var(--desk-hover,#dbe9f8)))}
+.hr-legend-trace-dimmed{opacity:.17}
+.hr-chart-trace-layer path.hr-legend-trace-emphasized{stroke-width:2.8}
+.hr-chart-trace-layer circle.hr-legend-trace-emphasized{r:4}
+@media(prefers-reduced-motion:no-preference){.hr-chart-trace-layer > *{transition:opacity 90ms ease}}

@@ -29,7 +29,7 @@ export function graphCsv(graph) {
  */
 export function createWebContextMenu({
   doc=document, run=()=>{}, setStatus=()=>{}, workspaceState=()=>({}),
-  describeGraph=()=>null, editGraphAxes=()=>{}, resetGraphAxis=()=>{}, resetSharedFrequency=null, hideGraph=()=>{},
+  describeGraph=()=>null, editGraphAxes=()=>{}, resetGraphAxis=()=>{}, hideGraph=()=>{},
   canSendToRew=()=>false, sendToRew=()=>{}, canExportCurve=()=>false, exportCurve=()=>{}, downloadGraphCsv=()=>{}
 }={}) {
   const win=doc.defaultView;
@@ -147,14 +147,13 @@ export function createWebContextMenu({
     return list;
   }
 
-  function graphActions(panel,axis) {
+  function graphActions(panel) {
     const graph=describeGraph(panel);
     const name=graph?.label||panel.getAttribute('aria-label')||'Graph';
     const rows=[];
-    if(graph?.canEditAxes)rows.push(make('Edit graph axes…',()=>editGraphAxes(panel,describeGraph(panel),origin,axis)));
-    else rows.push(app('Graph axes…','graph-axes'));
-    if(graph?.canEditAxes)rows.push(make('Reset Y axis',()=>resetGraphAxis(panel,describeGraph(panel))));
-    if(graph?.canEditAxes&&axis==='x'&&resetSharedFrequency)rows.push(make('Reset shared frequency range',resetSharedFrequency));
+    if(graph?.canEditAxes)rows.push(make('Edit graph axes',()=>editGraphAxes(panel,describeGraph(panel),origin)));
+    else rows.push(app('Graph axes','graph-axes'));
+    if(graph?.hasManualAxis)rows.push(make('Reset vertical axis',()=>resetGraphAxis(panel,describeGraph(panel))));
     if(graph?.traces?.length&&graph.visibleRange[0]>=0)rows.push(make('Copy visible curves (CSV)',()=>{
       const live=describeGraph(panel), csv=live&&graphCsv(live);
       if(!csv)throw new Error('No visible graph data is available to copy.');
@@ -216,15 +215,16 @@ export function createWebContextMenu({
       else if(!doc.getElementById('record-info')?.hidden)rows.push(make('Rename record',()=>{
         const input=doc.querySelector('.hr-record-info-name');focus(input);input?.select();
       }));
+      if(tab.dataset.recordKind==='record')rows.push(make('Duplicate record',()=>run('duplicate-record',{recordId:tab.dataset.recordId})));
       rows.push(make('Copy tab name',()=>copy(caption,'Tab name copied.')),line,click('Close tab',tab.querySelector('.hr-record-tab-close')));
       return [caption,rows];
     }
     const panel=el.closest('.hr-plot[data-panel]');
-    if(panel){const [name,items]=graphActions(panel,el.closest("[data-axis-zoom]")?.dataset.axisZoom);return [name,[...rows,...items]];}
+    if(panel){const [name,items]=graphActions(panel);return [name,[...rows,...items]];}
     if(el.closest('#system-model-pane')){
       const alternate=doc.querySelector('#model-views button[aria-pressed=false]');
       if(alternate)rows.push(click('Show '+plain(alternate.textContent).toLowerCase(),alternate));
-      rows.push(app('Open record editor…','record-editor'));
+      rows.push(app('Open record editor','record-editor'));
       return ['System model',rows];
     }
     const state=workspaceState();
@@ -239,7 +239,7 @@ export function createWebContextMenu({
     const toggle=el.closest('.hr-plot-toggle');
     if(toggle) {
       rows.push(click((toggle.getAttribute('aria-pressed')==='true'?'Hide ':'Show ')+plain(toggle.textContent).toLowerCase(),toggle));
-      rows.push(app('Graph axes…','graph-axes'));
+      rows.push(app('Graph axes','graph-axes'));
       return ['Graphs',rows];
     }
     if(el.closest('#editor,#record-info')&&state.hasRecord) {
@@ -247,15 +247,15 @@ export function createWebContextMenu({
       if(state.canRedo)rows.push(app('Redo record edit','redo'));
       if(state.hasDriver)rows.push(app('Copy driver parameters','copy-driver'));
       if(state.canUndo||state.canRedo||state.hasDriver)rows.push(line);
-      rows.push(app('Open record editor…','record-editor'),app('Save record as…','collect-project'));
+      rows.push(app('Open record editor','record-editor'),app('Save record as','collect-project'));
       return ['Record',rows];
     }
     if(el.closest('#record-compare')){
       rows.push(app('Compare open records','compare-records'));
       return ['Compare',rows];
     }
-    if(state.ready) rows.push(app('New record…','new-record'),app('Open record…','open-project'),
-      ...(state.hasRecord?[app('Save record as…','collect-project')]:[]),line,app('Keyboard shortcuts','shortcuts'));
+    if(state.ready) rows.push(app('New record','new-record'),app('Open Hornresp Extended record','open-project'),
+      ...(state.hasRecord?[app('Save record as','collect-project')]:[]),line,app('Keyboard shortcuts','shortcuts'));
     rows.push(make('Copy page link',()=>copy(win.location.href,'Page link copied.')));
     return ['Hornresp',rows];
   }

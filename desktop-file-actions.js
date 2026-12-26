@@ -4,7 +4,8 @@
  */
 const {recordLibraryLink,createLocalRecordCopy}=await import(new URL("./record-library.js"+new URL(import.meta.url).search,import.meta.url));
 const { BUNDLED_DRIVERS } = await import(new URL("./bundled-drivers.js"+new URL(import.meta.url).search,import.meta.url));
-const { cleanHornrespDriverData, hornrespDriverDownload } = await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
+const {createDriverPickerList}=await import(new URL("./driver-picker-list.js"+new URL(import.meta.url).search,import.meta.url));
+const { cleanHornrespDriverData, hornrespDriverDownload, prepareSelectedDriver, driverPickerLabel, driverPickerMatchesQuery } = await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 
 const STORE = {
   records: "hornresp.desktop.saved-records.v1",
@@ -140,7 +141,7 @@ export function applyDriverToRecord(state, clipboard) {
   const driver = checkedClipboard(clipboard), next = copy(state);
   for (const key of NATIVE) delete next.values[key];
   Object.assign(next.values, driver.values);
-  if(driver.hornrespDriver)next.hornrespDriver=driver.hornrespDriver;
+  if(driver.hornrespDriver)next.hornrespDriver=prepareSelectedDriver(driver.hornrespDriver);
   else delete next.hornrespDriver;
   if (driver.provided) {
     // The editor recalculates inferred/missing values for this enclosure. Retain
@@ -170,8 +171,10 @@ function editGroup(before, after) {
   if (!same(before.taps,after.taps)) touched.push("taps");
   if (!same(before.signal,after.signal)) touched.push("signal");
   if (!same(before.driveLimit,after.driveLimit)) touched.push("drive-limit");
+  if (!same(before.driveInput,after.driveInput)) touched.push("drive-input");
   if (before.nominalLoadOhms!==after.nominalLoadOhms) touched.push("nominal-load");
   if(before.hornrespDriver?.extra?.Xmax!==after.hornrespDriver?.extra?.Xmax)touched.push("xmax");
+  if(before.hornrespDriver?.extra?.Xmech!==after.hornrespDriver?.extra?.Xmech)touched.push("xmech");
   if(before.hornrespDriver?.extra?.Pmax!==after.hornrespDriver?.extra?.Pmax)touched.push("pmax");
   if (before.drivers?.wiring!==after.drivers?.wiring) touched.push("wiring");
   scan(before.drivers?.rows,after.drivers?.rows,"mount:");
@@ -181,17 +184,17 @@ function editGroup(before, after) {
 function dialogShell(title,description) {
   const modal=document.createElement("dialog");
   modal.className="hr-desktop-library-dialog";
-  modal.style.cssText="width:min(38rem, calc(100vw - 1.5rem)); max-height:calc(100dvh - 1.5rem); color:inherit; background:var(--paper,Canvas); padding:1.1rem; border:1px solid var(--line-strong,GrayText);";
+  modal.style.cssText="width:min(38rem, calc(100vw - 1.5rem)); max-height:calc(100dvh - 1.5rem); color:inherit; background:var(--paper,Canvas); padding:var(--hr-space-lg,.75rem); border:1px solid var(--line-strong,GrayText);";
   const invoker=document.activeElement;
   const titleNode=document.createElement("h2");
   titleNode.textContent=title;
-  titleNode.style.margin="0 0 .4rem";
+  titleNode.style.margin="0 0 var(--hr-space-xs,.25rem)";
   modal.setAttribute("aria-label",title);
   modal.append(titleNode);
   if(description) {
     const p=document.createElement("p");
     p.textContent=description;
-    p.style.margin="0 0 .9rem";
+    p.style.margin="0 0 var(--hr-space-lg,.75rem)";
     modal.append(p);
   }
   const content=document.createElement("div");
@@ -201,7 +204,7 @@ function dialogShell(title,description) {
   status.hidden=true;
   modal.append(status);
   const controls=document.createElement("div");
-  controls.style.cssText="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem;margin-top:1rem";
+  controls.style.cssText="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--hr-space-sm,.375rem);margin-top:var(--hr-space-lg,.75rem)";
   modal.append(controls);
   const dismiss = ()=>modal.close();
   modal.addEventListener("close",()=>{
@@ -226,7 +229,7 @@ function dialogShell(title,description) {
 }
 function labeledInput(container, text, type="text") {
   const label=document.createElement("label");
-  label.style.cssText="display:grid;gap:.35rem;margin-bottom:.8rem";
+  label.style.cssText="display:grid;gap:var(--hr-space-xs,.25rem);margin-bottom:var(--hr-space-md,.5rem)";
   label.append(document.createTextNode(text));
   const input=document.createElement("input");
   input.type=type; input.maxLength=160;
@@ -236,7 +239,7 @@ function labeledInput(container, text, type="text") {
 }
 function selectList(container,label) {
   const wrap=document.createElement("label");
-  wrap.style.cssText="display:grid;gap:.35rem";
+  wrap.style.cssText="display:grid;gap:var(--hr-space-xs,.25rem)";
   wrap.append(document.createTextNode(label));
   const list=document.createElement("select");
   list.size=7;
@@ -261,9 +264,9 @@ function createPickerSort(container,{storage,purpose,record=false,topologies=[],
   let filter=filters.some(([id])=>id===saved?.filter)?saved.filter:"all";
   const toolbar=document.createElement("div");
   toolbar.className="hr-library-sort";
-  toolbar.style.cssText="display:flex;align-items:end;flex-wrap:wrap;gap:.45rem .6rem;margin-bottom:.65rem";
+  toolbar.style.cssText="display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:var(--hr-space-sm,.375rem) var(--hr-space-md,.5rem);margin-bottom:var(--hr-space-md,.5rem)";
   const label=document.createElement("label");
-  label.style.cssText="display:flex;align-items:center;gap:.45rem";
+  label.style.cssText="display:grid;grid-template-columns:4rem minmax(0,1fr);align-items:center;gap:var(--hr-space-sm,.375rem)";
   label.append("Sort by");
   const primary=document.createElement("select");
   primary.className="hr-library-sort-mode";
@@ -424,7 +427,10 @@ export function createDesktopFileActions({
   const priorUse=storedObject(storage,STORE.driverUse,{});
   const driverUse=new Map(plain(priorUse)?Object.entries(priorUse)
     .filter(([key,value])=>key.length<=200 && timestamp(value)):[]);
-  const driverRecency=entry=>Math.max(timestamp(entry.updated),timestamp(driverUse.get(driverUseKey(entry))));
+  // Read the old bundled recency keys for exactly the four renamed presets.
+  const renamedBundled=new Set(["Dayton MX15 D2 (Series)","Dayton UMII-8 D2 (Series)","Sundown Ev3 12 D2 (Series)","Sundown Xv3 15 D2 (Series)"]);
+  const driverRecency=entry=>Math.max(timestamp(entry.updated),timestamp(driverUse.get(driverUseKey(entry))),
+    entry.builtIn&&renamedBundled.has(entry.name)?timestamp(driverUse.get(driverUseKey({...entry,name:entry.name+" - [SLE]"}))):0);
   const recordRecency=entry=>Math.max(timestamp(entry.updated),timestamp(entry.lastUsed));
   function markDriverUsed(entry) {
     if(entry.current)return;
@@ -519,14 +525,17 @@ export function createDesktopFileActions({
     name.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();try{save();}catch(error){s.report(error.message);}}});
     s.show(name);name.select();
   }
-  function storeDriverDialog(imported=null){
+  function storeDriverDialog(imported=null,{sourceFormat,warnings}={}){
     ensureDialogAvailable();
     const driver=imported||driverClipboardRecord(getState());
-    const s=dialogShell(imported?"Import Hornresp driver":"Copy driver to database",imported
-      ?"Save this driver to your browser’s database. Power/excursion limits and advanced inductance and damping settings are kept for export but are not used by the simulator."
+    const s=dialogShell(imported?"Import local driver":"Copy driver to database",imported
+      ?(sourceFormat?sourceFormat+" driver. ":"")+"Save this driver to your browser’s database. Missing measurements remain unknown. Measured semi-inductance settings are enabled when available. Verify the power rating against the manufacturer before using a power limit."
       :"Save these driver parameters in this app. The enclosure is not included.");
     const name=labeledInput(s.content,"Driver name");
     name.value=driver.hornrespDriver?.name||"";
+    if(imported&&Array.isArray(warnings)&&warnings.length){
+      const note=document.createElement("p");note.textContent=warnings.join(" ");note.style.margin="0 0 .75rem";s.content.append(note);
+    }
     s.button("Cancel",()=>s.dismiss());
     let confirmReplace="";
     const save=()=>{
@@ -562,7 +571,7 @@ export function createDesktopFileActions({
     let shown=[],downloadButton;
     function refresh(){
       shown=updatePickerList(list,shown,sortedEntries(entries.filter(sorting.matches),sorting.order(),driverRecency),
-        entry=>entry.current?"Current record: "+entry.name:entry.name);
+        entry=>(entry.current?"Current record: ":"")+driverPickerLabel(entry));
       if(downloadButton)downloadButton.disabled=!shown.length;
       s.report(shown.length?"":"No drivers match this filter.");
     }
@@ -583,22 +592,24 @@ export function createDesktopFileActions({
     ensureDialogAvailable();
     if(!isDesign(getState())||getState().stockReadOnly) throw new Error("Open or create an editable enclosure before pasting a driver.");
     const s=dialogShell("Paste driver from database","Select a bundled or saved driver to replace the current record's driver parameters.");
+    s.modal.classList.add("hr-driver-database-dialog");
     const search=labeledInput(s.content,"Search driver names","search");
     const sorting=createPickerSort(s.content,{storage,purpose:"paste-driver-from-db",refresh,report:s.report});
-    const list=selectList(s.content,"Stored drivers");
+    const picker=createDriverPickerList(s.content,"Stored drivers"),list=picker.element;
     let entries=availableDrivers(storage);
     let shown=[],pending=null,pasteButton,removeButton;
     function refresh(){
       const needle=search.value.trim().toLocaleLowerCase();
-      const next=sortedEntries(entries.filter(x=>sorting.matches(x)&&x.name.toLocaleLowerCase().includes(needle)),sorting.order(),driverRecency);
-      shown=updatePickerList(list,shown,next,x=>x.name);
+      const next=sortedEntries(entries.filter(x=>sorting.matches(x)&&driverPickerMatchesQuery(x,needle)),sorting.order(),driverRecency);
+      const selected=shown[picker.selectedIndex];
+      shown=next;picker.setRows(shown,shown.indexOf(selected));
       pending=null;
       if(pasteButton) pasteButton.disabled=!shown.length;
-      if(removeButton) removeButton.disabled=!shown.length || shown[list.selectedIndex]?.builtIn!==false;
+      if(removeButton) removeButton.disabled=!shown.length || shown[picker.selectedIndex]?.builtIn!==false;
       s.report(shown.length?"":entries.length?"No matching drivers.":"No drivers in the local database yet.");
     }
     const paste=async()=>{
-      const selected=shown[list.selectedIndex];
+      const selected=shown[picker.selectedIndex];
       if(!selected)return;
       await replaceDriver(selected.driver);
       markDriverUsed(selected);
@@ -606,7 +617,7 @@ export function createDesktopFileActions({
       s.dismiss();
     };
     removeButton=s.button("Remove local driver",()=>{
-      const selected=shown[list.selectedIndex];
+      const selected=shown[picker.selectedIndex];
       if(!selected || selected.builtIn)return;
       if(pending!==selected){pending=selected;s.report("Press Remove local driver again to remove "+selected.name+".");return;}
       const next=removeLocalDriverEntries(localDriverEntries(storage),selected);
@@ -614,7 +625,7 @@ export function createDesktopFileActions({
     });
     s.button("Cancel",()=>s.dismiss());
     pasteButton=s.button("Paste selected",paste);
-    list.addEventListener("change",()=>{ pending=null; removeButton.disabled=shown[list.selectedIndex]?.builtIn!==false; });
+    list.addEventListener("change",()=>{ pending=null; removeButton.disabled=shown[picker.selectedIndex]?.builtIn!==false; });
     list.addEventListener("dblclick",()=>paste().catch(error=>s.report(error.message)));
     list.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();paste().catch(error=>s.report(error.message));}});
     search.addEventListener("input",()=>{pending=null;refresh();});
@@ -627,7 +638,7 @@ export function createDesktopFileActions({
       case "paste-driver": await replaceDriver(parseDriverClipboard(payload?.text));break;
       case "record-editor": case "find-record": case "sort-records": recordDialog(action);break;
       case "copy-driver-to-db": storeDriverDialog();break;
-      case "import-hr-driver": storeDriverDialog(checkedClipboard(payload.driver));break;
+      case "import-hr-driver": storeDriverDialog(checkedClipboard(payload.driver),{sourceFormat:payload.sourceFormat,warnings:payload.warnings});break;
       case "export-hr-driver": exportDriverDialog();break;
       case "paste-driver-from-db": driverDatabaseDialog();break;
       default: return null;

@@ -20,6 +20,8 @@ export function cleanHornrespDriverData(data) {
     const value=data.extra?.[key];
     if(Number.isFinite(value)&&value>=0&&(!FLAG.has(key)||value===0||value===1))extra[key]=value;
   }
+  // Xmech is Extended metadata, not a field in native Hornresp driver TXT.
+  if(Number.isFinite(data.extra?.Xmech)&&data.extra.Xmech>0)extra.Xmech=data.extra.Xmech;
   const name=nameText(data.name);
   const dimensionsCm={};
   for(const k of ["diameter","depth"]){
@@ -28,6 +30,40 @@ export function cleanHornrespDriverData(data) {
   }
   return name||Object.keys(extra).length||Object.keys(dimensionsCm).length
     ? {name,extra,...(Object.keys(dimensionsCm).length?{dimensionsCm}:{})} : undefined;
+}
+
+/** Availability is determined by the five measured circuit values, not the
+ * stored checkbox flag or a name suffix. Zero is allowed only for Re′ / Leb. */
+export function hasSemiInductanceParameters(extra) {
+  return ["rePrime","Leb","semiLe","Ke","Rss"].every(key=>{
+    const v=extra?.[key];
+    return Number.isFinite(v)&&(key==="rePrime"||key==="Leb"?v>=0:v>0);
+  });
+}
+
+/** A replacement driver is a new selection. Default to its complete advanced
+ * circuit, independent of the source file's enabled flag. Do not call this
+ * during ordinary record loading/rendering, which preserves the user toggle. */
+export function prepareSelectedDriver(data) {
+  const next=cleanHornrespDriverData(data);
+  if(!next)return undefined;
+  if(hasSemiInductanceParameters(next.extra)){
+    next.extra.SemiInductance=1;next.extra.LossyLe=0;
+  }else if(next.extra.SemiInductance===1)next.extra.SemiInductance=0;
+  return next;
+}
+
+/** Show the stored display name honestly. SLE availability is separate metadata. */
+export function driverPickerDisplayName(entry) {
+  return String(entry?.name??"");
+}
+export function driverPickerLabel(entry) {
+  return driverPickerDisplayName(entry)+(hasSemiInductanceParameters(entry?.driver?.hornrespDriver?.extra)?" · SLE":"");
+}
+export function driverPickerMatchesQuery(entry,query) {
+  const needle=String(query??"").trim().toLocaleLowerCase();
+  if(needle==="sle"||needle==="[sle]")return hasSemiInductanceParameters(entry?.driver?.hornrespDriver?.extra);
+  return driverPickerLabel(entry).toLocaleLowerCase().includes(needle);
 }
 
 /** Xmax is optional one-way peak displacement (mm), not a T/S inference. */
@@ -40,6 +76,20 @@ export function setDriverXmax(state,value) {
   if(value==null||value==="")delete data.extra.Xmax;
   else if(Number.isFinite(value)&&value>0)data.extra.Xmax=value;
   else throw new Error("Xmax must be a positive one-way excursion in mm.");
+  const next=cleanHornrespDriverData(data);
+  if(next)state.hornrespDriver=next;else delete state.hornrespDriver;
+  return state;
+}
+/** Optional measured one-way mechanical travel limit (mm). Never infer it from Xmax. */
+export function driverXmech(state){
+  const n=state?.hornrespDriver?.extra?.Xmech;
+  return Number.isFinite(n)&&n>0?n:undefined;
+}
+export function setDriverXmech(state,value){
+  const data=cleanHornrespDriverData(state.hornrespDriver)??{name:"",extra:{}};
+  if(value==null||value==="")delete data.extra.Xmech;
+  else if(Number.isFinite(value)&&value>0)data.extra.Xmech=value;
+  else throw new Error("Xmech must be a positive one-way mechanical excursion in mm.");
   const next=cleanHornrespDriverData(data);
   if(next)state.hornrespDriver=next;else delete state.hornrespDriver;
   return state;

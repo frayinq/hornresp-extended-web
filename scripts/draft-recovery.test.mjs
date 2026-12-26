@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {DRAFT_PREFIX,DRAFT_SESSION_KEY,DRAFT_RETENTION_MS,MAX_DRAFT_SNAPSHOTS,beginDraftSession,recoverableRecords,listDraftSnapshots,saveDraftSnapshot,pruneDraftSnapshots,consumeRecoveredDrafts} from "../draft-recovery.js";
+import {DRAFT_PREFIX,DRAFT_SESSION_KEY,DRAFT_RETENTION_MS,MAX_DRAFT_SNAPSHOTS,MAX_CLOSED_RECORD_DRAFTS,CLOSED_RECORD_RETENTION_MS,beginDraftSession,recoverableRecords,listDraftSnapshots,saveDraftSnapshot,saveClosedRecordDraft,pruneDraftSnapshots,consumeRecoveredDrafts} from "../draft-recovery.js";
 const libraryKey="hornresp.desktop.saved-records.v1";
 const memory=()=>{
  const data=new Map();
@@ -70,4 +70,49 @@ test("Recovery retention is bounded by age and recent snapshot count",()=>{
  assert.equal(local.getItem(DRAFT_PREFIX+"page-id-000"),null);
  pruneDraftSnapshots(local,{now:at+DRAFT_RETENTION_MS+100});
  assert.equal(local.length,0);
+});
+
+test("Closing a dirty record immediately archives an independent copy, even after subsequent session persistence",()=>{
+ const local=memory();local.setItem(libraryKey,'[{"name":"Saved untouched"}]');
+ saveDraftSnapshot(local,"page-id-001",[tab("a"),tab("b")],{now:at});
+ assert.equal(saveClosedRecordDraft(local,tab("a"),{id:"closed-id-001",now:at+1}),true);
+ saveDraftSnapshot(local,"page-id-001",[tab("b")],{now:at+2});
+ const [closed]=listDraftSnapshots(local,{currentId:"page-id-001",now:at+3});
+ assert.equal(closed.kind,"closed-record");assert.equal(closed.closed,true);
+ assert.equal(closed.records[0].name,"Name a");assert.equal(closed.records[0].comments,"Notes a");
+ assert.equal(closed.records[0].libraryLink,undefined);
+ assert.deepEqual(closed.records[0].roomGain,{freq:[20],db:[0]});
+ saveDraftSnapshot(local,"page-id-001",[],{now:at+4});
+ assert.equal(listDraftSnapshots(local,{now:at+5})[0].id,"closed-id-001");
+ assert.equal(local.getItem(libraryKey),'[{"name":"Saved untouched"}]');
+ assert.equal(consumeRecoveredDrafts(local,closed,["a"],{now:at+6}),true);
+ assert.equal(listDraftSnapshots(local,{now:at+6}).length,0);
+});
+test("Saved clean records and comparison tabs are not archived; storage errors do not report success",()=>{
+ const local=memory();
+ assert.equal(saveClosedRecordDraft(local,tab("saved",false),{id:"closed-id-002",now:at}),false);
+ assert.equal(saveClosedRecordDraft(local,{...tab("comparison"),kind:"comparison"},{id:"closed-id-003",now:at}),false);
+ assert.equal(saveClosedRecordDraft({...memory(),setItem(){throw new Error("Quota exceeded");}},tab("a"),{id:"closed-id-004",now:at}),false);
+ assert.equal(local.length,0);
+});
+test("Closed-record retention has its own 100 entries without evicting existing draft sessions",()=>{
+ const local=memory();
+ for(let i=0;i<MAX_DRAFT_SNAPSHOTS;i++)saveDraftSnapshot(local,"page-id-"+String(i).padStart(3,"0"),[tab("r"+i)],{now:at+i,closed:true});
+ for(let i=0;i<MAX_CLOSED_RECORD_DRAFTS+2;i++)assert.equal(saveClosedRecordDraft(local,tab("r"+i),{id:"closed-id-"+String(i).padStart(3,"0"),now:at+100+i}),true);
+ const rows=listDraftSnapshots(local,{now:at+200});
+ assert.equal(rows.filter(x=>x.kind==="closed-record").length,MAX_CLOSED_RECORD_DRAFTS);
+ assert.equal(rows.filter(x=>x.kind!=="closed-record").length,MAX_DRAFT_SNAPSHOTS);
+ assert.equal(local.getItem(DRAFT_PREFIX+"closed-id-000"),null);
+ assert.ok(local.getItem(DRAFT_PREFIX+"page-id-000"));
+ pruneDraftSnapshots(local,{now:at+DRAFT_RETENTION_MS+200});
+ assert.equal(local.length,MAX_CLOSED_RECORD_DRAFTS);
+ pruneDraftSnapshots(local,{now:at+CLOSED_RECORD_RETENTION_MS+1000});
+ assert.equal(local.length,0);
+});
+
+test("Closed records survive the thirty-day boundary, then expire",()=>{
+ const local=memory();
+ assert.equal(saveClosedRecordDraft(local,tab("closed"),{id:"closed-id-001",now:at}),true);
+ assert.equal(listDraftSnapshots(local,{now:at+CLOSED_RECORD_RETENTION_MS}).length,1);
+ assert.equal(listDraftSnapshots(local,{now:at+CLOSED_RECORD_RETENTION_MS+1}).length,0);
 });

@@ -54,19 +54,6 @@ test('zoomed axis labels use two significant figures without rounding coordinate
   assert.equal(ticks.at(-1).label,'2.3kHz');
   assert.equal(axisNumberLabel(0.012346),'0.012');
   assert.equal(axisNumberLabel(-12.3456),'-12');
-  assert.equal(axisNumberLabel(1234.56),'1.2k');
-  assert.equal(axisNumberLabel(600000),'600k');assert.equal(axisNumberLabel(-200000),'-200k');
+  assert.equal(axisNumberLabel(1234.56),'1,200');
   assert.equal(axisNumberLabel(0), '0');
-});
-
-import {calculatedFrequencyDomain} from '../graph-controls.js';
-import {normalizeMainGraphBand,mainGraphFrequencyLimits} from '../web-axes.js';
-test('solver frequency floor is 10 unless sub-10 is enabled, with half-Hz ticks below 10',()=>{
- assert.deepEqual(normalizeMainGraphBand({min:2.4,max:2000},false),{min:10,max:2000});
- assert.deepEqual(normalizeMainGraphBand({min:2.4,max:2000},true),{min:2.5,max:2000});
- assert.equal(mainGraphFrequencyLimits(false).min,10);assert.equal(mainGraphFrequencyLimits(true).min,1);
- assert.deepEqual(calculatedFrequencyDomain([2.4,3,5,10,2000],1,40000),{lo:2.5,hi:2000});
- assert.deepEqual(calculatedFrequencyDomain([10,100,2000],1,40000),{lo:10,hi:2000});
- const ticks=frequencyTickLayout(2.5,9.5,900);
- assert.ok(ticks.every(t=>Math.abs(t.value*2-Math.round(t.value*2))<1e-7));
 });

@@ -57,6 +57,8 @@ Run `npm test` with Node.js 22 or newer. Solver-archive regression tests are in 
 node scripts/build-driver-catalog.mjs ./path/to/base-drivers ./path/to/additional-drivers
 ```
 
+The optional early-start editor catalog is generated from the solver archive. After replacing `solver.zip`, run `python scripts/generate-solver-catalog.py` (or `py` on Windows) and include the resulting `solver-catalog.js`. The browser verifies its archive fingerprint and falls back to the live Python catalog if it is missing or stale. Use `--check` to verify the snapshot before release.
+
 ### Commit descriptions
 
 Use a specific subject and short, consistent fields for each logical change, so the review feed can display clear, useful summaries on either contributor branch:

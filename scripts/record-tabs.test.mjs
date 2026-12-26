@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createRecordTabs} from '../record-tabs.js';
+import {createRecordTabs,duplicateRecordSnapshot} from '../record-tabs.js';
 class Element {
   constructor(){this.children=[];this.attrs={};this.dataset={};this.events={};this.value='';}
   setAttribute(k,v){this.attrs[k]=String(v)}
@@ -53,4 +53,18 @@ test('Notes is a single active-record action and toggles the existing editor',()
    ui.render({tabs,activeId:'b'});assert.equal(notesA().hidden,true);assert.equal(notesB().hidden,false);
    notesB().click();assert.equal(comments.value,'two');assert.equal(notesB().getAttribute('aria-expanded'),'true');
  }finally{globalThis.document=original}
+});
+
+test('duplication creates an independent unsaved record with no library linkage or history',()=>{
+ const source={id:'r1',name:'Bandpass',comments:'design notes',record:{id:'bp6s',values:{Eg:2.83},sections:{main:[{a:100}]},drivers:{rows:[{count:1}]},signal:{filters:[{gain:2}]},hornrespDriver:{extra:{Xmech:30}}},roomGain:{freq:[20],gainDb:[3]},libraryLink:{id:'saved'},history:{undo:[1]},cached:{result:1}};
+ const {record,options}=duplicateRecordSnapshot(source,['Bandpass']);
+ assert.equal(options.name,'Bandpass - Copy');assert.equal(options.defaultName,options.name);
+ assert.equal(options.dirty,true);assert.equal(options.libraryLink,null);assert.equal(options.comments,source.comments);
+ assert.deepEqual(record,source.record);assert.deepEqual(options.roomGain,source.roomGain);
+ record.values.Eg=12;record.sections.main[0].a=50;record.drivers.rows[0].count=2;record.signal.filters[0].gain=8;record.hornrespDriver.extra.Xmech=40;options.roomGain.gainDb[0]=9;
+ assert.equal(source.record.values.Eg,2.83);assert.equal(source.record.sections.main[0].a,100);assert.equal(source.record.drivers.rows[0].count,1);assert.equal(source.record.signal.filters[0].gain,2);assert.equal(source.record.hornrespDriver.extra.Xmech,30);assert.equal(source.roomGain.gainDb[0],3);
+ assert.equal(duplicateRecordSnapshot(source,['Bandpass - Copy']).options.name,'Bandpass - Copy (2)');
+ assert.equal(duplicateRecordSnapshot({record:{},defaultName:'Example'}).options.name,'Example - Copy');
+ assert.equal(duplicateRecordSnapshot({record:{},name:'a'.repeat(120)}).options.name.length,120);
+ assert.throws(()=>duplicateRecordSnapshot({kind:'comparison'}));
 });

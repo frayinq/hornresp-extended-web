@@ -1,28 +1,65 @@
 const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
-const {normalizeUnitSettings,applyUnitPreset,changeUnitSetting,changeUnitScope,presetName,unitPreview}=await import(moduleUrl('unit-preferences.js'));
-
-const [{cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},{cleanHornrespDriverData,parseHornrespDriver,driverXmax}]=await Promise.all([
-  import(moduleUrl('driver-arrangement.js')),import(moduleUrl('web-theme.js')),
-  import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),import(moduleUrl('hornresp-driver-file.js'))
+// Start the Python worker while the independent interface modules load. The
+// worker begins fetching the solver and runtime on warmup, not on first solve.
+let worker,workerFailure=null,sequence=0;
+const pending=new Map();
+function failWorker(error){
+  workerFailure=error instanceof Error?error:new Error(String(error||'Browser solver could not start.'));
+  for(const p of pending.values())p.reject(workerFailure);
+  pending.clear();
+}
+try{
+  worker=new Worker(moduleUrl('solver-worker.js'));
+  worker.onmessage=({data})=>{
+    const request=pending.get(data.id);
+    if(!request)return;
+    pending.delete(data.id);
+    data.error?request.reject(new Error(data.error)):request.resolve(data.result);
+  };
+  worker.onerror=error=>failWorker(error.message||'Browser solver could not start.');
+  worker.postMessage({kind:'warmup'});
+}catch(error){failWorker(error);}
+const catalogPromise=import(moduleUrl('solver-catalog.js')).catch(()=>null).then(async snapshot=>{
+  const usable=snapshot?.catalog?.schemaVersion===1&&Array.isArray(snapshot.catalog.templates)&&snapshot.catalog.templates.length;
+  const result=await workerCall('catalog',usable?{bundleSha256:snapshot.bundleSha256}:undefined);
+  return result?.snapshotVerified&&usable?snapshot.catalog:result;
+});
+catalogPromise.catch(()=>{});
+const editorModules=Promise.all([
+  import(moduleUrl('editor.js')),import(moduleUrl('visuals.js')),import(moduleUrl('record-tabs.js')),
+  import(moduleUrl('record-compare.js')),import(moduleUrl('compare-curves.js')),
+  import(moduleUrl('topology-diagram-data.js')),import(moduleUrl('topology-diagram.js'))
 ]);
-const {createWebContextMenu}=await import(moduleUrl('web-context-menu.js'));
-const {createWorkshopRecords,WORKSHOP_STARTER_NAMES}=await import(moduleUrl('workshop-starter.js'));
-const {rewCurves,sendRewGraph}=await import(moduleUrl('web-rew.js'));
-const {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles}=await import(moduleUrl('response-export.js'));
-const {cleanDriveLimit,limitingDrive,showXmaxDrive}=await import(moduleUrl('xmax-drive.js'));
-const {updatePowerComparison}=await import(moduleUrl('power-comparison.js'));
-const {updateGroupDelay}=await import(moduleUrl('group-delay.js'));
-const {updateMaximumSpl}=await import(moduleUrl('maximum-spl.js'));
-const {maximumOutputView,DEFAULT_VOLTAGE_LIMIT}=await import(moduleUrl('maximum-output.js'));
-let maximumOutputOptions={enabled:false,voltageEnabled:true,voltageLimit:DEFAULT_VOLTAGE_LIMIT};
-const {createSpecSummaryDialog}=await import(moduleUrl('spec-summary.js'));
-const {beginDraftSession,listDraftSnapshots,saveDraftSnapshot,consumeRecoveredDrafts}=await import(moduleUrl('draft-recovery.js'));
-const {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage}=await import(moduleUrl('record-library.js'));
-const [{enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND,mainGraphFrequencyLimits,normalizeMainGraphBand}]=await Promise.all([
-  import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js'))
+// Observe an early failure until initialize installs its normal error handler.
+editorModules.catch(()=>{});
+const [
+  {normalizeUnitSettings,applyUnitPreset,changeUnitSetting,changeUnitScope,presetName,unitPreview},
+  {cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},
+  {cleanHornrespDriverData,driverXmax,driverXmech},{createWebContextMenu},
+  {parseLocalDriver,SUPPORTED_DRIVER_EXTENSIONS},{duplicateRecordSnapshot},
+  {createWorkshopRecords,WORKSHOP_STARTER_NAMES},{rewCurves,sendRewGraph},
+  {showRewRoomGain},{validateRoomProfile:validateProfile,roomResponseView},
+  {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles},
+  {cleanDriveLimit,limitingDrive,showXmaxDrive},{cleanDriveInput},{updatePowerComparison},
+  {updateGroupDelay},{updateMaximumSpl},{maximumOutputView,DEFAULT_VOLTAGE_LIMIT},
+  {createSpecSummaryDialog},{beginDraftSession,listDraftSnapshots,saveDraftSnapshot,saveClosedRecordDraft,consumeRecoveredDrafts},
+  {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage},
+  {enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND},{createShortcutSettings}
+]=await Promise.all([
+  import(moduleUrl('unit-preferences.js')),import(moduleUrl('driver-arrangement.js')),
+  import(moduleUrl('web-theme.js')),import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),
+  import(moduleUrl('hornresp-driver-file.js')),import(moduleUrl('web-context-menu.js')),
+  import(moduleUrl('local-driver-import.js')),import(moduleUrl('record-tabs.js')),
+  import(moduleUrl('workshop-starter.js')),import(moduleUrl('web-rew.js')),
+  import(moduleUrl('rew-room-gain.js')),import(moduleUrl('room-response.js')),
+  import(moduleUrl('response-export.js')),import(moduleUrl('xmax-drive.js')),
+  import(moduleUrl('amp-power.js')),import(moduleUrl('power-comparison.js')),
+  import(moduleUrl('group-delay.js')),import(moduleUrl('maximum-spl.js')),import(moduleUrl('maximum-output.js')),
+  import(moduleUrl('spec-summary.js')),import(moduleUrl('draft-recovery.js')),import(moduleUrl('record-library.js')),
+  import(moduleUrl('desktop-wheel.js')),import(moduleUrl('signal.js')),import(moduleUrl('web-axes.js')),import(moduleUrl('web-shortcuts.js'))
 ]);
-const {GRAPH_CATALOG}=await import(moduleUrl("graph-catalog.js"));
+let maximumOutputOptions={enabled:false,voltageEnabled:true,voltageLimit:DEFAULT_VOLTAGE_LIMIT,portCompressionEnabled:false,portCompressionMargin:0};
 const $ = (id) => document.getElementById(id);
 const unitsKey = 'hornresp.preview.units.v1';
 const unitSettingsKey='hornresp.preview.units.v2';
@@ -31,8 +68,8 @@ const rememberGraphVisibilityKey="hornresp.preview.remember-graphs.v1";
 const modelViewKey = 'hornresp.preview.system-view.v1';
 const modelAutoFitKey = 'hornresp.preview.experimental-auto-fit.v1';
 const layoutPriorityKey = 'hornresp.preview.layout-priority.v1';
-let worker, editor, plots, renderSchematic, getTopologyDiagram, getClassicTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, sequence = 0, timer;
-let requested, calculating = false, stateRevision = 0;
+let editor, plots, renderSchematic, getTopologyDiagram, getClassicTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, timer;
+let requested, calculating = false, stateRevision = 0, initializing=true;
 let roomGain=null, fileActions, webMenu, loadingRecord=false, newPending=false, recordTabUI;
 let compareUI,buildComparisonResult,compareVersion=0,inlineCompareTimer;
 const inlineCompare={id:'tab-strip-compare',enabled:false,initialized:false,selectedIds:[],hasPlot:false};
@@ -50,7 +87,6 @@ const draftKey='hornresp.preview.resume-after-update.v3';
 let draftSession;
 try{draftSession=beginDraftSession(sessionStorage);}catch{draftSession=beginDraftSession(null);}
 let supersededDraftId=null,lastDraftPersistOk=true,draftWarningShown=false;
-const pending = new Map();
 const saveLocal = (name, value) => { try { localStorage.setItem(name,value); } catch {} };
 const getLocal = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
 let autosavePreference=normalizeAutosavePreference(),autosaveTimer=null,saveAsTabId=null;
@@ -157,16 +193,15 @@ function changeDisplayUnit(nativeUnit,key,label){
   unitSettings=changeUnitSetting(unitSettings,nativeUnit,key,label);
   applyUnitsToUI();
 }
-const sub10Key='hornresp.preview.allow-sub10.v1';
-let sub10Enabled=getLocal(sub10Key)==='true';
-const syncTraceKey='hornresp.preview.sync-trace.v1';let syncTraceEnabled=getLocal(syncTraceKey)!=='false';
-const valueFormatKey='hornresp.preview.graph-value-format.v1';let graphValueFormat=getLocal(valueFormatKey)==='decimal'?'decimal':'engineering';
 function normalizeAxes(a) {
-  const out={frequency:normalizeMainGraphBand(a?.frequency,sub10Enabled),vertical:{}};
-
-  for(const {id:panel,axes} of GRAPH_CATALOG)for(const {unit,signed} of axes){
+  const out={frequency:{...DEFAULT_FREQUENCY_BAND},vertical:{}};
+  const f=a?.frequency;
+  if(Number.isFinite(f?.min)&&Number.isFinite(f?.max)&&f.min>=1&&f.max<=40000&&f.min<f.max)
+    out.frequency={min:f.min,max:f.max};
+  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W','%'],'apparent-driver-power':['W'],phase:['°','deg'],'group-delay':['ms'],'maximum-spl':['dB'],'acoustic-impedance':['Pa·s/m³']};
+  for(const [panel,units] of Object.entries(allowed))for(const unit of units){
     const r=a?.vertical?.[panel]?.[unit] ?? (panel==="driver-power"&&unit==="W" ? a?.vertical?.power?.W : null);
-    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(signed||r.min>=0))
+    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(['dB','°','deg','ms','Pa·s/m³'].includes(unit)||r.min>=0))
       (out.vertical[panel] ||= {})[unit]={min:r.min,max:r.max};
   }
   return out;
@@ -181,18 +216,12 @@ function applyLayoutPriority(value){
   saveLocal(layoutPriorityKey,layoutPriority);
 }
 applyLayoutPriority(layoutPriority);
-let rememberGraphVisibility=getLocal(rememberGraphVisibilityKey)!=="false";
+let rememberGraphVisibility=getLocal(rememberGraphVisibilityKey)==="true";
 function readGraphVisibility(){
   if(!rememberGraphVisibility)return null;
   try{const saved=JSON.parse(getLocal(graphVisibilityKey));return Array.isArray(saved)?saved:null;}catch{return null;}
 }
 function storeGraphVisibility(ids){if(rememberGraphVisibility)saveLocal(graphVisibilityKey,JSON.stringify(ids));}
-function setRememberGraphs(value){
-  rememberGraphVisibility=!!value;saveLocal(rememberGraphVisibilityKey,String(rememberGraphVisibility));
-  $('settings-remember-graphs').checked=rememberGraphVisibility;
-  if(rememberGraphVisibility)storeGraphVisibility(plots?.visibleGraphs?.()??[]);
-  else saveLocal(graphVisibilityKey,"null");
-}
 
 let graphAxes = normalizeAxes();
 try { graphAxes=normalizeAxes(JSON.parse(getLocal(axesKey)||'null')); } catch {}
@@ -220,9 +249,10 @@ const status = (message, error=false, {persistent=false}={}) => {
 };
 function workerCall(kind, payload) {
   return new Promise((resolve,reject) => {
+    if(workerFailure||!worker){reject(workerFailure??new Error('Browser solver could not start.'));return;}
     const id = ++sequence;
     pending.set(id,{resolve,reject});
-    worker.postMessage({kind,id,payload});
+    try{worker.postMessage({kind,id,payload});}catch(error){pending.delete(id);reject(error);}
   });
 }
 function cleanState(state) {
@@ -232,6 +262,7 @@ function cleanState(state) {
     return {id:state.id,values:{},sections:{},stockReadOnly:true,stockText:state.stockText};
   }
   const template=chooseTemplate(state), values={}, sections={};
+  const driveInput=cleanDriveInput(state.driveInput);
   const nominalLoadOhms=Number.isFinite(state.nominalLoadOhms)&&state.nominalLoadOhms>=.0001?state.nominalLoadOhms:null;
   if(typeof state.values!=='object' || !state.values || typeof state.sections!=='object' || !state.sections)
     throw new Error('The record is missing its parameters or geometry.');
@@ -272,7 +303,7 @@ function cleanState(state) {
   const signal=cleanSignal(state.signal,drivers?.rows.length??1);
   const hornrespDriver=cleanHornrespDriverData(state.hornrespDriver);
   const driveLimit=cleanDriveLimit(state.driveLimit,drivers?.rows.length??1);
-  return {id:template.id,values,sections,...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
+  return {id:template.id,values,sections,...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(driveInput?{driveInput}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
 }
 const openSpecSummary=createSpecSummaryDialog({
   snapshot:()=>({
@@ -350,14 +381,17 @@ function openDraftRecovery(){
   catch(cause){error.textContent=cause.message;}
   select.replaceChildren(...snapshots.map(snapshot=>{
     const option=document.createElement("option");option.value=snapshot.id;
-    option.textContent=new Date(snapshot.updated).toLocaleString()+" · "+(snapshot.closed?"Closed tab":"Recent snapshot")+" · "+snapshot.records.length+" unsaved "+(snapshot.records.length===1?"record":"records");
+    const date=new Date(snapshot.updated).toLocaleString();
+    option.textContent=snapshot.kind==="closed-record"
+      ?date+" · Closed record · "+snapshot.records[0].name
+      :date+" · "+(snapshot.closed?"Closed browser session":"Recent snapshot")+" · "+snapshot.records.length+" unsaved "+(snapshot.records.length===1?"record":"records");
     return option;
   }));
   if(snapshots.length)select.selectedIndex=0;
   const stateFor=id=>snapshots.find(snapshot=>snapshot.id===id);
   function paint(){
     const snapshot=stateFor(select.value);list.replaceChildren();
-    if(!snapshot){const p=document.createElement("p");p.textContent="No recent recoverable drafts from another tab or session.";list.append(p);recover.disabled=true;return;}
+    if(!snapshot){const p=document.createElement("p");p.textContent="No recent closed records or recoverable browser-session drafts.";list.append(p);recover.disabled=true;return;}
     for(const item of snapshot.records){
       const label=document.createElement("label");label.className="hr-recover-record";
       const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=item.id;checkbox.checked=true;
@@ -424,6 +458,17 @@ function addRecordTab(state, options={}){
   selectRecordTab(tab.id);
   return tab;
 }
+function duplicateRecordTab(id=activeTabId){
+  ensureTabSpace();
+  checkpointTab();
+  const source=tabs.find(t=>t.id===id);
+  const {record,options}=duplicateRecordSnapshot(source,tabs.map(visibleTabName));
+  const copy=nextTab(cleanState(record),options);
+  tabs.splice(tabs.indexOf(source)+1,0,copy);
+  selectRecordTab(copy.id);
+  status('Duplicated '+visibleTabName(source)+'.');
+  return copy;
+}
 const normalTabs=()=>tabs.filter(t=>t.kind!=='comparison');
 function selectionFor(ids){
   const live=new Set(normalTabs().map(t=>t.id));
@@ -488,7 +533,7 @@ async function solveRecord(tab,key,band){
   let requests=inFlightRecordSolves.get(tab);
   if(!requests){requests=new Map();inFlightRecordSolves.set(tab,requests);}
   if(requests.has(requestKey))return requests.get(requestKey);
-  const record=tab.record, gain=tab.roomGain;
+  const record=tab.record;
   const promise=(async()=>{
     if(record.driverInputs?.missing?.length||record.driverInputs?.errors?.length)
       throw new Error('Check its driver parameters.');
@@ -496,11 +541,11 @@ async function solveRecord(tab,key,band){
     if(result?.error)throw new Error(result.error);
     if(!Array.isArray(result?.freq)||!result.freq.length||!result.charts)
       throw new Error('No response was returned.');
-    roomOverlay(result,gain??null);
     updatePowerComparison(tab.record,result);
     updateGroupDelay(result);
     updateMaximumSpl(tab.record,result);
     const xmax=driverXmax(record);if(xmax!==undefined)result.xmaxMm=xmax;
+    const xmech=driverXmech(record);if(xmech!==undefined)result.xmechMm=xmech;
     if(record.driveLimit&&record.driveLimit.rangeEnabled!==false)result.driveLimit={min:record.driveLimit.min,max:record.driveLimit.max};
     if(tabs.includes(tab)&&(tab.generation||0)===generation&&key===bandKey())rememberResult(tab,result,key);
     return result;
@@ -542,7 +587,7 @@ async function runComparison(tab){
       try{
         const result=await solveRecord(t,key,band);
         if(!valid())return;
-        results.push({id:tab.id+':'+t.id,name:label,result:maximumOutputView(result,maximumOutputOptions,t.record),colorIndex:i});
+        results.push({id:tab.id+':'+t.id,name:label,result:roomResponseView(maximumOutputView(result,maximumOutputOptions,t.record),t.roomGain),colorIndex:i});
       }catch(e){failures.push(label+': '+(e.message||'Calculation failed.'));}
     }
     if(!valid())return;
@@ -604,7 +649,15 @@ function closeRecordTab(id){
   const i=tabs.findIndex(t=>t.id===id);
   if(i<0) return;
   const tab=tabs[i];
-  if(tab.dirty&&!confirm('Close "'+visibleTabName(tab)+'" and discard its unsaved changes?'))return;
+  let archived=false;
+  if(tab.dirty&&tab.kind!=="comparison"){
+    if(tab.id===activeTabId)checkpointTab();
+    try{archived=saveClosedRecordDraft(localStorage,tab);}catch{}
+    if(!archived){
+      status('Could not retain "'+visibleTabName(tab)+'" as a draft. The tab is still open; use File → Save As to preserve it.',true);
+      return;
+    }
+  }
   tabs.splice(i,1);
   inlineCompare.selectedIds=selectionFor(inlineCompare.selectedIds);
   for(const t of tabs) if(t.kind==='comparison')t.selectedIds=selectionFor(t.selectedIds);
@@ -621,6 +674,7 @@ function closeRecordTab(id){
   }else if(activeTab()?.kind==='comparison')runComparison(activeTab());
   else scheduleInlineComparison();
   renderRecordTabs();persistRecords();
+  if(archived)status('Closed '+visibleTabName(tab)+'. Unsaved changes are available in File → Recover Drafts.');
 }
 function editRecordInfo(id,patch){
   const tab=tabs.find(t=>t.id===id);
@@ -643,14 +697,14 @@ function showResult(result){
   const minimum=(impedance?.values||[]).reduce((min,v)=>Number.isFinite(v)&&v>0?Math.min(min,v):min,Infinity);
   if(!current?.stockReadOnly)editor?.setImpedanceMinimum(minimum);
   if(inlineGraphs())return;
-  const shown=maximumOutputView(result,maximumOutputOptions,current);
+  const shown=roomResponseView(maximumOutputView(result,maximumOutputOptions,current),roomGain);
   plots.render(shown);
   $('welcome').hidden=true;
   const warnings=[...(shown.warnings||[])];
   if(current?.stockReadOnly) warnings.unshift('Stock Hornresp record is open for calculation only; this layout is not editable in the wizard.');
   $('warnings').textContent=warnings.join(' ');
   $('warnings').hidden=!$('warnings').textContent;
-  status('Ready'+(maximumOutputOptions.enabled?' · Maximum output mode':'')+' · '+result.freq.length+' frequencies');
+  status('Ready'+(roomGain&&roomGain.enabled!==false?' · In room':'')+(maximumOutputOptions.enabled?' · Maximum output mode':'')+' · '+result.freq.length+' frequencies');
 }
 function changeMaximumOutput(options){
   maximumOutputOptions={...options};
@@ -662,28 +716,6 @@ function changeMaximumOutput(options){
   if(inlineGraphs()){scheduleInlineComparison(0);return;}
   if(tab.cached?.key===bandKey())showResult(tab.cached.result);
   else queueSimulation();
-}
-const globalRoomGain=()=>roomGain;
-function roomOverlay(result,roomGain=globalRoomGain()) {
-  if(!roomGain) return;
-  const dry = result.charts.power.find(x=>x.unit==='dB' && x.id==='spl') || result.charts.power.find(x=>x.unit==='dB');
-  if(!dry) return;
-  const samples=roomGain.records?.length ? roomGain.records :
-    roomGain.freq.map((f,i)=>[f,roomGain.gainDb[i]]).filter(([,v])=>Number.isFinite(v));
-  function gainAt(f) {
-    if(!samples.length||f<samples[0][0]||f>samples.at(-1)[0])return null;
-    let lo=0,hi=samples.length-1;
-    while(lo<hi){const mid=(lo+hi)>>1; if(samples[mid][0]<f)lo=mid+1;else hi=mid;}
-    if(samples[lo][0]===f||lo===0)return samples[lo][1];
-    const [x,a]=samples[lo-1], [y,b]=samples[lo];
-    return a+(f-x)*(b-a)/(y-x);
-  }
-  const values=result.freq.map((f,i)=>{
-    const gain=gainAt(f), source=dry.values[i];
-    return Number.isFinite(gain)&&Number.isFinite(source)?source+gain:null;
-  });
-  if(values.some(Number.isFinite))result.charts.power.push({id:'room-gain',label:'With room gain',unit:'dB',values});
-  else (result.warnings ||= []).push('The room-gain profile has no usable overlap with this frequency sweep.');
 }
 function changed(state,{estimateOnly=false}={}) {
   const next=structuredClone(state);
@@ -764,7 +796,7 @@ function queueSimulation() {
   }
   requested={tab,revision,key:bandKey(),band:graphAxes.frequency.min===null?null:{...graphAxes.frequency}};
   if(!inline){showCalculating(true);status('Calculating…',false,{persistent:true});}
-  timer=setTimeout(runLatest,175);
+  timer=setTimeout(runLatest,initializing?0:175);
 }
 async function runLatest() {
   if(calculating || !requested) return;
@@ -820,23 +852,23 @@ const exchange = async(kind,payload) => {
   if(!result?.ok) throw new Error(result?.error || 'This exchange format is not available.');
   return result;
 };
-function validateProfile(p) {
-  if(!p||!Array.isArray(p.freq)||!Array.isArray(p.gainDb)||p.freq.length!==p.gainDb.length||p.freq.length>10000
-     ||!p.freq.every(Number.isFinite)||!p.gainDb.every(x=>x==null||Number.isFinite(x)))return null;
-  const records=Array.isArray(p.records) &&
-    p.records.every((r,i,a)=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[0]>0&&(!i||r[0]>a[i-1][0]))?p.records:null;
-  return {name:String(p.name||'Room gain').slice(0,180),freq:p.freq,gainDb:p.gainDb,...(records?{records}:{})};
-}
 function setProfile(profile,id=activeTabId) {
   const tab=tabs.find(t=>t.id===id);
   if(!tab)return;
-  tab.roomGain=validateProfile(profile);tab.dirty=true;tab.cached=null;tab.generation=(tab.generation||0)+1;
+  tab.roomGain=validateProfile(profile);tab.dirty=true;tab.generation=(tab.generation||0)+1;
   if(id===activeTabId){
     roomGain=tab.roomGain;
     $('clear-room-gain').hidden=!roomGain;
-    queueSimulation();
+    editor?.setRoomResponseControls();
+    if(inlineGraphs())scheduleInlineComparison(0);
+    else if(tab.cached?.key===bandKey())showResult(tab.cached.result);
+    else queueSimulation();
   }else if(inlineCompare.selectedIds.includes(id))scheduleInlineComparison(100);
   renderRecordTabs();schedulePersist();
+}
+function changeRoomResponse(enabled){
+  if(!roomGain)return;
+  setProfile({...roomGain,enabled:!!enabled});
 }
 function startNewRecord(){
   ensureTabSpace();
@@ -920,13 +952,13 @@ function pickFile(action) {
   const input=$('web-file-input');
   pickerAction=action;pickerTabId=activeTabId;
   input.accept={'open-project':'.hrgui.json,.json,application/json',
-    'import-hr-record':'.txt,.hr,text/plain','import-hr-driver':'.txt,text/plain', 'import-room-gain':'.txt,.csv,.frd,.dat,text/plain'}[action];
+    'import-hr-record':'.txt,.hr,text/plain','import-hr-driver':SUPPORTED_DRIVER_EXTENSIONS.join(','), 'import-room-gain':'.txt,.csv,.frd,.dat,text/plain'}[action];
   input.value='';
   input.click();
 }
 const rememberedImportPickers={
   'import-hr-record':{id:'hornresp-records',description:'Hornresp records',extensions:['.txt','.hr']},
-  'import-hr-driver':{id:'hornresp-drivers',description:'Hornresp drivers',extensions:['.txt']},
+  'import-hr-driver':{id:'hornresp-drivers',description:'Driver parameter files',extensions:SUPPORTED_DRIVER_EXTENSIONS},
 };
 async function openImportPicker(action) {
   const spec=rememberedImportPickers[action];
@@ -962,7 +994,8 @@ async function loadSelectedFile(file,action,tabId) {
   catch { text=new TextDecoder('windows-1252').decode(bytes); }
   if(text.includes('\0'))throw new Error('Choose a supported text file, not a binary database.');
   if(action==='import-hr-driver'){
-    await handleSharedAction(action,{driver:parseHornrespDriver(text)});
+    const driver=parseLocalDriver(text,file.name);
+    await handleSharedAction(action,{driver,sourceFormat:driver.sourceFormat,warnings:driver.warnings});
     return;
   }
   const result=await handleSharedAction(action,{text,name:file.name,tabId});
@@ -1049,7 +1082,7 @@ async function browserRun(action,payload={}) {
   }
   if(action==='compare-records'){setInlineCompare(true);return;}
   if(action==='graph-axes'){
-    showGraphAxes({getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,frequencyLimits:mainGraphFrequencyLimits(sub10Enabled)});return;
+    showGraphAxes({getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status});return;
   }
   if(action==='theme'){themeSettings.open();return;}
 
@@ -1059,7 +1092,17 @@ async function browserRun(action,payload={}) {
   if(action==='shortcuts'){shortcutSettings.open();return;}
   if(action==='about'){$('web-credits').showModal();return;}
   if(action==='new-record') return startNewRecord();
+  if(action==='duplicate-record') return duplicateRecordTab(payload.recordId??activeTabId);
   if(action==='recover-drafts')return openDraftRecovery();
+  if(action==='import-rew-room-gain'){
+    ensureCurrent();
+    const id=activeTabId;
+    showRewRoomGain($('web-rew-room-gain'),{apply:profile=>{
+      if(!tabs.some(t=>t.id===id))throw new Error('The destination record was closed before the import.');
+      if(!validateProfile(profile))throw new Error('REW returned no usable room gain.');
+      setProfile(profile,id);status('Imported '+profile.name+'.');
+    }});return;
+  }
   if(importActions.has(action))return openImportPicker(action);
   if(action==='save-project')return manualSave();
   if(action==='collect-project')return openSaveAs();
@@ -1163,13 +1206,21 @@ async function checkForUpdate() {
     showPreviewUpdate(next);
   } catch{} finally {polling=false;}
 }
-const responseScrollPane=$('response-scroll-pane');
+// The response area scrolls independently on desktop; compact layouts
+// scroll the document instead. Only offer the shortcut when it can help.
+const responseScrollPane=$('response-controls').closest('.chart-workspace');
 const jumpToTop=$('jump-system-model');
-function updateJumpToTop(){jumpToTop.hidden=!(responseScrollPane.scrollTop>8||window.scrollY>8);}
+function updateJumpToTop(){
+  jumpToTop.hidden=!(responseScrollPane.scrollTop>8 || window.scrollY>8);
+}
 responseScrollPane.addEventListener('scroll',updateJumpToTop,{passive:true});
 window.addEventListener('scroll',updateJumpToTop,{passive:true});
 window.addEventListener('resize',updateJumpToTop,{passive:true});
-jumpToTop.addEventListener('click',()=>{responseScrollPane.scrollTo({top:0,behavior:'auto'});if(window.scrollY>8)window.scrollTo({top:0,behavior:'auto'});updateJumpToTop();});
+jumpToTop.addEventListener('click',()=>{
+  responseScrollPane.scrollTo({top:0,behavior:'auto'});
+  if(window.scrollY>8)window.scrollTo({top:0,behavior:'auto'});
+  updateJumpToTop();
+});
 updateJumpToTop();
 $('model-auto-fit').addEventListener('click',()=>{modelAutoFit=!modelAutoFit;saveLocal(modelAutoFitKey,String(modelAutoFit));updateSchematic();});
 for(const view of ['geometry','topology']){
@@ -1220,7 +1271,6 @@ function scheduleInspectorFit(){
 new MutationObserver(scheduleInspectorFit).observe(editorViewport,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
 if(typeof ResizeObserver==='function')new ResizeObserver(scheduleInspectorFit).observe(editorViewport);
 addEventListener('resize',scheduleInspectorFit);
-const {createShortcutSettings}=await import(moduleUrl('web-shortcuts.js'));
 const shortcutSettings=createShortcutSettings(document);
 let sendingRew=false;
 createWebContextMenu({
@@ -1247,14 +1297,13 @@ createWebContextMenu({
     requireResponseReady();
     status('Downloaded '+download({suggestedName:responseExportName()+' - '+graph.label+'.csv',text:csv})+'.');
   },
-  editGraphAxes:(_panel,graph,returnFocus,axis)=>{if(graph?.canEditAxes)showGraphAxes({
-    getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel:graph.id,unit:graph.unit,returnFocus,axisOnly:axis==="x"?"x":"vertical",frequencyLimits:mainGraphFrequencyLimits(sub10Enabled)
+  editGraphAxes:(_panel,graph,returnFocus)=>{if(graph?.canEditAxes)showGraphAxes({
+    getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel:graph.id,unit:graph.unit,returnFocus
   });},
-  resetSharedFrequency:()=>{const next=normalizeAxes(graphAxes);next.frequency={...DEFAULT_FREQUENCY_BAND};applyGraphAxes(next);status("Shared frequency range reset.");},
   resetGraphAxis:(_panel,graph)=>{
-    if(!graph?.canEditAxes)return;
+    if(!graph?.hasManualAxis)return;
     const next=normalizeAxes(graphAxes);
-    delete next.vertical[graph.id];
+    delete next.vertical[graph.id]?.[graph.unit];
     applyGraphAxes(next);status('Vertical axis reset.');
   },
   hideGraph:panel=>{
@@ -1273,8 +1322,6 @@ function openAppSettings(){
   $("settings-model-view").value=modelView;
   $("settings-layout-priority").value=layoutPriority;
   $("settings-remember-graphs").checked=rememberGraphVisibility;
-  $("settings-sub10").checked=sub10Enabled;
-  $("settings-graph-value-format").value=graphValueFormat;
   settingsDialog.showModal();
 }
 $("open-app-settings").addEventListener("click",openAppSettings);
@@ -1289,9 +1336,11 @@ $("settings-layout-priority").addEventListener("change",e=>applyLayoutPriority(e
 $("settings-model-view").addEventListener("change",e=>{
   modelView=e.target.value==="topology"?"topology":"geometry";saveLocal(modelViewKey,modelView);updateSchematic();
 });
-$("settings-remember-graphs").addEventListener("change",e=>setRememberGraphs(e.target.checked));
-$("settings-graph-value-format").addEventListener("change",e=>{graphValueFormat=e.target.value==='decimal'?'decimal':'engineering';saveLocal(valueFormatKey,graphValueFormat);plots?.refreshReadouts();});
-$("settings-sub10").addEventListener("change",e=>{sub10Enabled=!!e.target.checked;saveLocal(sub10Key,String(sub10Enabled));applyGraphAxes(graphAxes);});
+$("settings-remember-graphs").addEventListener("change",e=>{
+  rememberGraphVisibility=e.target.checked;saveLocal(rememberGraphVisibilityKey,String(rememberGraphVisibility));
+  if(rememberGraphVisibility)storeGraphVisibility(plots?.visibleGraphs?.()??[]);
+  else saveLocal(graphVisibilityKey,"null");
+});
 for(const b of settingsDialog.querySelectorAll("[data-settings-action]"))b.addEventListener("click",async()=>{
   // Advanced editors are non-nested dialogs; return to Settings after closing.
   settingsDialog.close();
@@ -1305,39 +1354,23 @@ for(const b of settingsDialog.querySelectorAll("[data-settings-action]"))b.addEv
 
 async function initialize() {
   try {
-    const [ui,visuals,tabViews,compareView,compareCurves,topologies,topologyRenderer]=await Promise.all([
-      import(moduleUrl('editor.js')),import(moduleUrl('visuals.js')),import(moduleUrl('record-tabs.js')),
-      import(moduleUrl('record-compare.js')),import(moduleUrl('compare-curves.js')),
-      import(moduleUrl('topology-diagram-data.js')),import(moduleUrl('topology-diagram.js'))
-    ]);
+    const [ui,visuals,tabViews,compareView,compareCurves,topologies,topologyRenderer]=await editorModules;
     getTopologyDiagram=topologies.getTopologyDiagram;
     getClassicTopologyDiagram=topologies.getClassicTopologyDiagram;
     renderTopologyDiagram=topologyRenderer.renderTopologyDiagram;
     buildComparisonResult=compareCurves.buildComparisonResult;
-    worker=new Worker(moduleUrl('solver-worker.js'));
-    worker.onmessage=({data})=>{
-      const request=pending.get(data.id);
-      if(!request) return;
-      pending.delete(data.id);
-      data.error ? request.reject(new Error(data.error)) : request.resolve(data.result);
-    };
-    worker.onerror=(error)=>{
-      for(const p of pending.values()) p.reject(new Error(error.message||'Browser solver could not start.'));
-      pending.clear();
-    };
     plots=visuals.createPlots($('plots'),{
-      modelTile:$('system-model-pane'),settingsTrigger:$('open-graph-settings'),
-      getRemember:()=>rememberGraphVisibility,setRemember:setRememberGraphs,getSyncTrace:()=>syncTraceEnabled,setSyncTrace:on=>{syncTraceEnabled=!!on;saveLocal(syncTraceKey,String(syncTraceEnabled));plots?.setAxes(graphAxes);},resetAxes:()=>applyGraphAxes({}),getFrequencyLimits:()=>mainGraphFrequencyLimits(sub10Enabled),getValueFormat:()=>graphValueFormat,
+      modelTile:$('system-model-pane'),controlsHost:$('graph-visibility-controls'),
       initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,onAxesChange:applyGraphAxes,onMaximumOutputChange:changeMaximumOutput,
-      editAxes:(panel,unit,returnFocus,axisOnly=null)=>showGraphAxes({
-        getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus,axisOnly,frequencyLimits:mainGraphFrequencyLimits(sub10Enabled)
+      editAxes:(panel,unit,returnFocus)=>showGraphAxes({
+        getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus
       })
     });
     plots.setAxes(graphAxes);
     renderSchematic=visuals.renderSchematic;
-    catalog=await workerCall('catalog');
+    catalog=await catalogPromise;
     if(!Array.isArray(catalog?.templates)||!catalog.templates.length) throw new Error(catalog?.error||'No enclosure templates are available.');
-    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),inspectorTabs:$('inspector-tabs'),topologyCaption:$('inspector-topology-caption'),panelTitle:$('inspector-panel-title'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,getMaximumOutputOptions:()=>maximumOutputOptions,onMaximumOutputChange:changeMaximumOutput,openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
+    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),inspectorTabs:$('inspector-tabs'),topologyCaption:$('inspector-topology-caption'),panelTitle:$('inspector-panel-title'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,getMaximumOutputOptions:()=>maximumOutputOptions,onMaximumOutputChange:changeMaximumOutput,getRoomProfile:()=>roomGain,onRoomResponseChange:changeRoomResponse,onRoomImport:action=>browserRun(action).catch(error=>status(error.message,true)),openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
     editor.setUnits(unitSettings.active);
     compareUI=compareView.createRecordCompare({host:$('record-compare'),onSelection:changeComparison});
     recordTabUI=tabViews.createRecordTabs({
@@ -1379,7 +1412,7 @@ async function initialize() {
       &&(!r.name||["Default Tapped Horn",initial.label].includes(r.name))
       &&["Default Tapped Horn",initial.label].includes(r.defaultName)
       &&record.id===initial.id&&!record.drivers&&!record.stockReadOnly&&!record.hornrespDriver&&!record.signal
-      &&!record.driveLimit&&!record.nominalLoadOhms&&!r.roomGain
+      &&!record.driveLimit&&!record.nominalLoadOhms&&!record.driveInput&&!r.roomGain
       &&legacyStarters.some(originalStarter=>
         JSON.stringify(record.sections)===JSON.stringify(originalStarter.sections)
         &&JSON.stringify(record.taps)===JSON.stringify(originalStarter.taps)
@@ -1455,6 +1488,6 @@ async function initialize() {
     $('welcome').textContent=message;
     $('welcome').dataset.error='true';
     status('App could not start: '+message,true,{persistent:true});
-  }
+  }finally{initializing=false;}
 }
 initialize();

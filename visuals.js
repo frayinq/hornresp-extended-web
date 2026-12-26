@@ -1,14 +1,21 @@
-const {createPlotMenu,createTraceMenuRow,createTraceToggle,zoomAxisRange,axisZoomHit,calculatedFrequencyDomain,formatGraphValue,frequencyBandMean,primaryGraphTrace}=await import(new URL("./graph-controls.js"+new URL(import.meta.url).search,import.meta.url));
-export {zoomAxisRange,axisZoomHit,calculatedFrequencyDomain};
-const {selectMaximumSplCurves,XMAX_LIMIT_ID,PMAX_LIMIT_ID,VOLTAGE_LIMIT_ID,MAXIMUM_SPL_ID}=await import(new URL("./maximum-spl.js"+new URL(import.meta.url).search,import.meta.url));
+const {selectMaximumSplCurves,MAXIMUM_SPL_ID,XMAX_LIMIT_ID,PMAX_LIMIT_ID,VOLTAGE_LIMIT_ID}=await import(new URL("./maximum-spl.js"+new URL(import.meta.url).search,import.meta.url));
+const {PORT_COMPRESSION_LIMIT_ID}=await import(new URL("./port-compression.js"+new URL(import.meta.url).search,import.meta.url));
 const {groupDelayWithFlight}=await import(new URL("./group-delay.js"+new URL(import.meta.url).search,import.meta.url));
 const {directSizeLayout,drawDirectSizeModel}=await import(new URL("./direct-size-model.js"+new URL(import.meta.url).search,import.meta.url));
 const {resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
-const {GRAPH_CATALOG,graphSettingsOrder,defaultGraphVisibility,normalizedGraphVisibility}=await import(new URL("./graph-catalog.js"+new URL(import.meta.url).search,import.meta.url));
-const {createGraphSettings}=await import(new URL("./graph-settings.js"+new URL(import.meta.url).search,import.meta.url));
-const perfTime=(_name,run)=>run();
 const NS = 'http://www.w3.org/2000/svg';
-const panels=GRAPH_CATALOG.map(g=>[g.id,g.label]);
+const panels = [
+  ['power', 'Power response'],
+  ['excursion', 'Excursion'],
+  ['impedance', 'Impedance'],
+  ['velocity', 'Particle velocity'],
+  ['apparent-driver-power', 'Apparent vs driver power'],
+  ['driver-power', 'Input / output power & efficiency'],
+  ['phase', 'Acoustic phase'],
+  ['acoustic-impedance', 'Acoustical impedance'],
+  ['group-delay', 'Group delay'],
+  ['maximum-spl', 'Maximum SPL']
+];
 const palette = ['#00729b', '#aa4b19', '#6b4f9a', '#237449', '#9a3659', '#826200', '#315db1', '#a32930'];
 const dashes = ['', '7 3', '2 3', '8 3 2 3', '10 3', '3 2'];
 // For this panel the combined lower envelope is always the primary curve.
@@ -48,14 +55,13 @@ const pretty = (value, max = 3) => !isNum(value) ? '—' :
 export function axisNumberLabel(value){
   if(!isNum(value))return '—';
   if(value===0)return '0';
-  if(Math.abs(value)>=1000){const [factor,suffix]=Math.abs(value)>=1e12?[1e12,'T']:Math.abs(value)>=1e9?[1e9,'G']:Math.abs(value)>=1e6?[1e6,'M']:[1e3,'k'];return String(Number((value/factor).toPrecision(2)))+suffix;}
-  if(Math.abs(value)<1e-4)return value.toExponential(1);
+  if(Math.abs(value)<1e-4||Math.abs(value)>=1e6)return value.toExponential(1);
   return value.toLocaleString('en-GB',{minimumSignificantDigits:2,maximumSignificantDigits:2});
 }
 const hzLabel = (hz, showUnit=false) => hz >= 1000
   ? `${axisNumberLabel(hz/1000)}${showUnit?'kHz':'k'}`
-  : (hz<10?String(Math.round(hz*2)/2):axisNumberLabel(hz))+(showUnit?' Hz':'');
-
+  : axisNumberLabel(hz)+(showUnit?' Hz':'');
+const fmt = (value, unit) => `${pretty(value)}${unit ? ' ' + (unit==='deg'?'°':unit) : ''}`;
 const nearestLog = (points, start, end, target) => {
   let l = start, r = end;
   while (l < r) {
@@ -93,7 +99,6 @@ export function frequencyTickLayout(lo,hi,width){
   if(!ticks.length)return ticks;
   const logLo=Math.log(lo),span=Math.log(hi)-logLo;
   const addFine=(value,tier)=>{
-    if(value<10&&Math.abs(value*2-Math.round(value*2))>1e-8)return;
     if(value<=lo||value>=hi||ticks.some(t=>Math.abs(t.value-value)<value*1e-10))return;
     const position=(Math.log(value)-logLo)/span;
     ticks.push({value,tier,bound:null,position,x:position*width});
@@ -140,6 +145,35 @@ export function frequencyTickLayout(lo,hi,width){
     mark(tick,label,'middle');
   }
   return ticks;
+}
+/** Zoom about the pointer, preserving its relative position on the axis.
+ * A log range operates in logarithmic coordinates; linear axes remain linear.
+ * Shift rather than squash when hitting a permitted boundary. */
+export function zoomAxisRange(lo,hi,anchor,factor,{logarithmic=false,min=-Infinity,max=Infinity}={}){
+  if(![lo,hi,anchor,factor].every(Number.isFinite)||hi<=lo||factor<=0||(logarithmic&&(lo<=0||anchor<=0)))return null;
+  const encode=x=>logarithmic?Math.log(x):x,decode=x=>logarithmic?Math.exp(x):x;
+  const low=encode(lo),high=encode(hi);
+  const boundLow=logarithmic&&!(min>0)?-Infinity:encode(min);
+  const boundHigh=logarithmic&&!(max>0)?Infinity:encode(max);
+  const pivot=Math.max(low,Math.min(high,encode(anchor)));
+  let span=(high-low)*factor;
+  const floor=logarithmic?.005:Math.max(Math.abs(pivot)*1e-10,1e-9);
+  span=Math.max(floor,Math.min(span,boundHigh-boundLow));
+  if(!Number.isFinite(span)||span<=0)return null;
+  const fraction=(pivot-low)/(high-low);
+  let a=pivot-span*fraction,b=a+span;
+  if(a<boundLow){a=boundLow;b=a+span;}
+  if(b>boundHigh){b=boundHigh;a=b-span;}
+  const result={min:Math.max(min,decode(a)),max:Math.min(max,decode(b))};
+  return Number.isFinite(result.min)&&Number.isFinite(result.max)&&result.min<result.max?result:null;
+}
+export function axisZoomHit(point,bounds){
+  if(!bounds||!Number.isFinite(point?.x)||!Number.isFinite(point?.y))return null;
+  const {l,t,innerW,innerH,w,h}=bounds;
+  if(point.y>=t+innerH&&point.y<=h&&point.x>=l&&point.x<=l+innerW)return 'x';
+  if(point.x>=0&&point.x<l&&point.y>=t&&point.y<=t+innerH)return 'y';
+  if(bounds.percentAxis&&point.x>l+innerW&&point.x<=w&&point.y>=t&&point.y<=t+innerH)return 'percent';
+  return null;
 }
 
 function niceStep(span, n) {
@@ -243,38 +277,42 @@ function chartTraceLabel(panel, label) {
   return label.replace(/\s*\(\s*downstream of (?:the )?tap\s*\)/gi,'')
     .replace(/\s*(?:[·–—,:-]\s*)?downstream of (?:the )?tap\b/gi,'').trim() || label;
 }
-export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,onAxesChange,onMaximumOutputChange,modelTile,settingsTrigger,getRemember,setRemember,getSyncTrace=()=>true,setSyncTrace,resetAxes,getFrequencyLimits=()=>({min:10,max:40000}),getValueFormat=()=>'engineering'}={}) {
-  const fmt=(value,unit)=>formatGraphValue(value,unit,getValueFormat());
+export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,onAxesChange,onMaximumOutputChange,modelTile,controlsHost}={}) {
+  const toolbar = html('div', 'hr-plot-toolbar');
+  toolbar.append(html('span', 'hr-plot-toolbar-label', 'Visible plots'));
+  toolbar.setAttribute('role', 'group');
+  toolbar.setAttribute('aria-label', 'Visible graphs');
   const grid = html('div', 'hr-plot-grid');
-  const emptyGrid = html('p', 'hr-visual-empty', 'All graphs are hidden. Open Graph settings to show one.');
+  const emptyGrid = html('p', 'hr-visual-empty', 'All graphs are hidden. Select a graph above to show it.');
   emptyGrid.hidden = true;
   container.classList.add('hr-plot-dashboard');
   container.replaceChildren(grid, emptyGrid);
-  let graphSettings=null;
-  if(!settingsTrigger){settingsTrigger=html('button','hr-graph-settings-trigger','Graph settings');settingsTrigger.type='button';container.prepend(settingsTrigger);}
+  if(controlsHost)controlsHost.replaceChildren(toolbar);
+  else container.prepend(toolbar);
   // System Model is a sibling section, not a graph or graph-toggle target.
   const workspace=container.closest?.('.chart-workspace');
   const charts = new Map();
-  const visibility = new Set(normalizedGraphVisibility(initialVisibility));
+  const visibility = new Set(panels.map(([id]) => id).filter(id=>Array.isArray(initialVisibility)?initialVisibility.includes(id):id!=='maximum-spl'));
   const muted = new Set();
   const seenTraces = new Set();
   const unitsByPanel = new Map();
   let result = null;
   let points = [];
-  let start = 0, end = -1, cursor = -1,cursorOwner=null;
+  let start = 0, end = -1, cursor = -1;
   let lo = 0, hi = 0;
   let axisConfig = {frequency:{min:null,max:null},vertical:{}};
   let bandRestricted=false, phaseFlight=false,delayFlight=false;
-  const maxLimits={voltageEnabled:true,voltageLimit:320};
+  const maxLimits={voltageEnabled:true,voltageLimit:320,portCompressionEnabled:false,portCompressionMargin:0};
   let maximumOutputEnabled=false;
-  const maxModeTitle='Applies limits to all curves; Eg is unchanged.';
+  const maxModeTitle='Apply the enabled Xmax/Pmax constraints to SPL, excursion, velocity and watts at every frequency. Eg itself stays unchanged.';
   let maxModeCheck=null;
   function setMaximumOutputOptions(options={}){
     maximumOutputEnabled=!!options.enabled;
-    for(const key of ['xmaxEnabled','pmaxEnabled','voltageEnabled']){
+    for(const key of ['xmaxEnabled','pmaxEnabled','voltageEnabled','portCompressionEnabled']){
       if(options[key]===undefined)delete maxLimits[key];else maxLimits[key]=!!options[key];
     }
     if(Number.isFinite(options.voltageLimit)&&options.voltageLimit>0)maxLimits.voltageLimit=options.voltageLimit;
+    if(Number.isFinite(options.portCompressionMargin)&&options.portCompressionMargin>=0)maxLimits.portCompressionMargin=options.portCompressionMargin;
     if(maxModeCheck)maxModeCheck.checked=maximumOutputEnabled;
   }
   function updateMaxMode(enabled){
@@ -300,31 +338,46 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     tile.style.setProperty('--hr-velocity-menu-top',`${header.offsetHeight}px`);
   }
   for (const [id, label] of panels) {
+    const toggle = html('button', 'hr-plot-toggle', label);
+    toggle.type = 'button';
+    toggle.title = `Show or hide the ${label.toLowerCase()} graph`;
+    toggle.setAttribute('aria-pressed', 'true');
+    toggle.addEventListener('click', () => setVisibility(id));
+    toolbar.append(toggle);
     const tile = html('section', 'hr-plot');
     tile.dataset.panel=id;
     tile.setAttribute('aria-label', label);
     const header = html('div', 'hr-plot-header');
     const heading = html('h3', 'hr-plot-heading', label);
-    if (id==='phase') heading.title='Phase relative to amplifier input; no room correction.';
-    if (id==='group-delay') heading.title='Unwrapped acoustic phase; excludes common flight time by default.';
-    if (id==='maximum-spl') heading.title='Linear ceiling from excursion and power; no nonlinear compression.';
-    if (id==='acoustic-impedance') heading.title='Pressure ÷ volume velocity at a horn station; complex acoustic ohms.';
-    if (id==='driver-power') heading.title='Electrical input excludes amplifier losses; efficiency is output ÷ input.';
-    if (id==='apparent-driver-power') heading.title='Apparent: nominal resistive-load watts, not VA. Driver: actual real watts delivered.';
+    if (id==='phase') heading.title='Phase relative to amplifier input for the selected Hornresp acoustic output, without room correction.';
+    if (id==='group-delay') heading.title='Group delay from the unwrapped acoustic phase, excluding common flight time by default.';
+    if (id==='maximum-spl') heading.title='Linear SPL ceiling from one-way excursion and rated thermal electrical power. Does not predict nonlinear compression.';
+    if (id==='acoustic-impedance') heading.title='Complex acoustic pressure / volume velocity at a modeled horn station; real resistance and imaginary reactance in SI acoustic ohms.';
+    if (id==='driver-power') heading.title='Electrical input watts (excluding amplifier resistance losses), acoustic output watts, and their ratio in percent';
+    if (id==='apparent-driver-power') heading.title='Apparent: watts into a resistive nominal load before frequency-dependent impedance, including Signal filters and Rg. Not apparent electrical power (VA). Driver power: real electrical watts delivered to all drivers, from complex voltage and current. Read-only records may lack the reference.';
     const readout = html('output', 'hr-plot-readout');
     readout.setAttribute('aria-live', 'off');
     const unitSelect = html('select', 'hr-plot-units');
     unitSelect.setAttribute('aria-label', `${label} chart quantity`);
+    unitSelect.title = 'Select the quantity and units for this graph';
     unitSelect.addEventListener('change', () => {
       unitsByPanel.set(id, unitSelect.value);
-      redraw(id);graphSettings?.refresh();
+      redraw(id);
     });
-    const {menu,trigger,options,axisButton,menuTraces}=createPlotMenu(document,label,trigger=>{const chart=charts.get(id);if(typeof editAxes==='function')editAxes(id,chart?.unit,trigger);});
-    axisButton.hidden=true;menu.hidden=!['phase','group-delay','maximum-spl'].includes(id);
+    const menu=html('details','hr-plot-menu');
+    const trigger=html('summary','hr-plot-menu-trigger','⋯');
+    trigger.setAttribute('aria-label','Options for '+label);
+    trigger.title='Graph options';
+    const options=html('div','hr-plot-menu-body');
+    const axisButton=html('button','hr-plot-menu-axes','Edit axes');
+    axisButton.type='button';
+    axisButton.title='Change this graph’s vertical axis or the shared frequency range';
+    const menuTraces=html('div','hr-plot-menu-curves');
+    options.append(axisButton);
     if(id==='phase'){
       const row=html('label','hr-plot-menu-curve');
       const flight=html('input','');flight.type='checkbox';
-      row.title='Common 1 m travel time; relative outlet delays unchanged.';
+      row.title='Add a common 1 m time of flight. Relative outlet path delays are unchanged.';
       row.append(flight,html('span','','Include 1 m flight time'));
       flight.addEventListener('change',()=>{phaseFlight=flight.checked;redraw(id);});
       options.append(row);
@@ -339,7 +392,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       options.append(applyRow);
       for(const [key,label] of [["xmaxEnabled","Apply Xmax (excursion) limit"],["pmaxEnabled","Apply Pmax (power) limit"]]){
         const row=html('label','hr-plot-menu-curve'),check=html('input','');check.type='checkbox';
-        row.title='Limits maximum SPL; individual curves are optional.';
+        row.title='Apply this constraint to the maximum SPL envelope; display individual curves using the trace checkboxes below.';
         row.append(check,html('span','',label));limitControls[key]=check;
         check.addEventListener('change',()=>{maxLimits[key]=check.checked;updateMaxMode(maximumOutputEnabled);});
         options.append(row);
@@ -347,68 +400,63 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     }
     if(id==='group-delay'){
       const row=html('label','hr-plot-menu-curve'), flight=html('input','');flight.type='checkbox';
+      row.title='Include common 1 m travel time for the selected output.';
       row.append(flight,html('span','','Include 1 m flight time'));
       flight.addEventListener('change',()=>{delayFlight=flight.checked;redraw(id);});
       options.append(row);
     }
-    // Trace visibility is always available in the retained checkbox legend.
-    header.append(heading,readout,unitSelect,menu);
+    options.append(menuTraces);
+    menu.append(trigger,options);
+    header.append(heading, readout, unitSelect, menu);
+    menu.addEventListener('keydown',event=>{
+      if (event.key==='Escape' && menu.open) {
+        event.preventDefault();
+        event.stopPropagation();
+        menu.open=false;
+        trigger.focus();
+      }
+    });
     menu.addEventListener('toggle',()=>{
       if (!menu.open) return;
       if (id==='velocity') sizeVelocityMenu(tile,header);
       for (const c of charts.values()) if (c.menu!==menu) c.menu.open=false;
     });
     const figure = html('div', 'hr-plot-figure');
-    const legend = html('div', 'hr-plot-legend hr-retained-trace-legend');
-    {
-      // Mark the start of every actual flex row so separators never appear
-      // at the left edge after wrapping. Changes do not affect item widths.
-      let pending=false;
-      const alignLegend=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{
-        pending=false;let previousTop=null;
-        for(const row of legend.children){
-          const top=row.getBoundingClientRect().top;
-          row.dataset.rowStart=String(previousTop===null||Math.abs(top-previousTop)>1);
-          previousTop=top;
-        }
-      });};
-      legend.alignTraceRows=alignLegend;
-      if(typeof ResizeObserver==='function')new ResizeObserver(alignLegend).observe(legend);
-    }
+    const legend = html('div', 'hr-plot-legend');
     legend.setAttribute('role', 'group');
     legend.setAttribute('aria-label', `${label} traces`);
     tile.append(header, figure, legend);
     grid.append(tile);
-    const chart = {label, tile, header, readout, unitSelect, figure, legend, traces:[], marks:[],
+    const chart = {label, toggle, tile, header, readout, unitSelect, figure, legend, traces:[], marks:[],
       menu, menuTraces, axisButton,limitControls,
       clipId:`hr-plot-clip-${++clipSerial}`,size:{...defaultChartSize}};
+    axisButton.addEventListener('click',()=>{
+      menu.open=false;
+      trigger.focus();
+      if (typeof editAxes==='function') editAxes(id,chart.unit,trigger);
+    });
     charts.set(id, chart);
     observedFigures.set(figure,chart);
     sizes?.observe(figure);
   }
 
-  function syncVisibility(notify=true){
+  function syncVisibility(){
     for (const [key, chart] of charts) {
-      const on = graphAvailable(key,result)&&visibility.has(key);
+      const available=graphAvailable(key,result);
+      const on=available&&visibility.has(key);
+      chart.toggle.hidden=!available;
+      chart.toggle.setAttribute('aria-pressed', String(on));
       chart.tile.hidden = !on;
       if (!on) chart.menu.open=false;
     }
     updateGridCount();
-    graphSettings?.refresh();
-    if(notify)onVisibilityChange?.([...visibility]);
   }
   function setVisibility(id, show, notify=true) {
-    if (!charts.has(id)) return;
+    if (!charts.has(id)||!graphAvailable(id,result)) return;
     if (show ?? !visibility.has(id)) visibility.add(id);
     else visibility.delete(id);
-    syncVisibility(notify);
-    if(result&&getSyncTrace())refreshDomain(points[cursor]);
-  }
-  function restoreDefaults(){
-    visibility.clear();
-    for(const id of defaultGraphVisibility())visibility.add(id);
     syncVisibility();
-    if(result&&getSyncTrace())refreshDomain(points[cursor]);
+    if(notify)onVisibilityChange?.([...visibility]);
   }
   function updateGridCount(){
     const hasModel=!!modelTile&&!modelTile.hidden;
@@ -431,12 +479,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     if(modelTile)modelTile.hidden=!show;
     updateGridCount();
   }
-  graphSettings=createGraphSettings({
-    trigger:settingsTrigger,definitions:graphSettingsOrder(),getVisibility:()=>[...visibility],
-    setVisible:setVisibility,restoreDefaults,getAxisConfig:()=>axisConfig,
-    getGraphUnit:id=>charts.get(id)?.unit,editAxes,getRemember,setRemember,getSyncTrace,setSyncTrace,resetAxes
-  });
-  syncVisibility(false);
+  setVisibility('driver-power',visibility.has('driver-power'),false);
   container.addEventListener('focusout',event=>{
     for (const {menu} of charts.values()) if(menu.open && event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open=false;
   });
@@ -444,16 +487,12 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     for (const {menu} of charts.values()) if(menu.open && !menu.contains(event.target)) menu.open=false;
   });
 
-  function setCursor(idx,source=null) {
-    cursor = idx;cursorOwner=idx<0?null:source??cursorOwner;
-    for (const [id,chart] of charts) {
-      const resting=idx<0||(!getSyncTrace()&&id!==cursorOwner);
-      const active = !resting&&chart.line && idx >= (chart.domainStart??start) && idx <= (chart.domainEnd??end);
-      const primary=primaryGraphTrace(id,chart.marks.map(m=>m.trace),idx);
-      const value=primary?.values?.[idx],frequency=active?Math.round(points[idx])+' Hz':'';
-      const formatted=active&&isNum(value)?fmt(value,primary.unit):'';
-      chart.readout.textContent=active?frequency+(formatted?' · '+formatted:''):chart.marks.length&&resting?'Avg':'';
-      chart.readout.title=formatted?frequency+' · '+chartTraceLabel(id,primary.label)+': '+formatted:resting&&chart.marks.length?'Average over visible frequency range':'';
+  function setCursor(idx) {
+    cursor = idx;
+    for (const chart of charts.values()) {
+      const active = chart.line && idx >= start && idx <= end;
+      const spl=chart.cursorSpl?.values?.[idx];
+      chart.readout.textContent = active ? `${pretty(points[idx],2)} Hz${isNum(spl)?' · '+fmt(spl,'dB'):''}` : '';
       if (chart.line) {
         chart.line.setAttribute('visibility', active ? 'visible' : 'hidden');
         if (active) {
@@ -462,13 +501,13 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
           chart.line.setAttribute('x2', x);
         }
       }
-      for (const {marker, trace, valueNode, y, axis, mean} of chart.marks) {
+      for (const {marker, trace, valueNode, y, axis} of chart.marks) {
         const n = trace.values?.[idx];
         const available = active && isNum(n);
         const show = available && n>=axis.low && n<=axis.high;
         const binding=trace.bindingConstraint?.[idx];
-        valueNode.textContent = available ? fmt(n, trace.unit)+(binding?' · '+(binding==='both'?'Xmax/Pmax':binding==='xmax'?'Xmax':binding==='pmax'?'Pmax':binding==='voltage'?'Voltage':binding==='port'?'Port compression (est.)':'Multiple limits'):'') : resting&&isNum(mean)?fmt(mean,trace.unit):'';
-        valueNode.title=resting&&isNum(mean)?'Average over visible frequency range: '+valueNode.textContent:valueNode.textContent;marker.setAttribute('visibility', show ? 'visible' : 'hidden');
+        valueNode.textContent = available ? fmt(n, trace.unit)+(binding?' · '+(binding==='both'?'Xmax/Pmax':binding==='xmax'?'Xmax':binding==='pmax'?'Pmax':binding==='voltage'?'Voltage':binding==='port'?'Port compression (est.)':'Multiple limits'):'') : '';
+        marker.setAttribute('visibility', show ? 'visible' : 'hidden');
         if (show) {
           marker.setAttribute('cx', chart.xScale(points[idx]));
           marker.setAttribute('cy', y(n));
@@ -494,8 +533,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     }
   }
 
-  function redraw(id,domain={lo,hi,start,end}) {
-    let {lo,hi,start,end}=domain;
+  function redraw(id) {
     const chart = charts.get(id);
     chart.line = null;
     chart.marks = [];
@@ -504,6 +542,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.figure.replaceChildren();
     chart.legend.replaceChildren();
     chart.readout.textContent = '';
+    chart.cursorSpl=null;
     const traceMenuScroll=chart.menuTraces.scrollTop;
     chart.menuTraces.replaceChildren();
     let sources=result?.charts?.[id]??[];
@@ -526,7 +565,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       if(maximumOutputEnabled&&result?.maximumOutput?.enabled){
         sources=sources.filter(t=>{
           const key=t.sourceTraceId??t.id;
-          return key===XMAX_LIMIT_ID?maxLimits.xmaxEnabled!==false:key===PMAX_LIMIT_ID?maxLimits.pmaxEnabled!==false:key===VOLTAGE_LIMIT_ID?maxLimits.voltageEnabled!==false:true;
+          return key===XMAX_LIMIT_ID?maxLimits.xmaxEnabled!==false:key===PMAX_LIMIT_ID?maxLimits.pmaxEnabled!==false:key===VOLTAGE_LIMIT_ID?maxLimits.voltageEnabled!==false:key===PORT_COMPRESSION_LIMIT_ID?!!maxLimits.portCompressionEnabled:true;
         });
       }else sources=selectMaximumSplCurves(sources,maxLimits);
     }
@@ -562,14 +601,6 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.unit=unit;
     chart.axisButton.disabled=!unit || typeof editAxes!=='function';
     chart.traces = available.filter(t => dualPower ? ['W','%'].includes(t.unit) : (t.unit ?? '') === unit);
-    // A room profile or special stock model can leave the leading/trailing
-    // points undefined. Clip this tile to its actual acoustic data span;
-    // do not let it invent empty frequency extensions.
-    const validIndices=points.map((f,i)=>i).filter(i=>i>=start&&i<=end&&chart.traces.some(trace=>isNum(trace.values[i])));
-    const extent=validIndices.length?calculatedFrequencyDomain([points[validIndices[0]],points[validIndices.at(-1)]],lo,hi):null;
-    if(extent){lo=extent.lo;hi=extent.hi;start=points.findIndex(f=>f>=lo*(1-1e-12));end=points.findLastIndex(f=>f<=hi*(1+1e-12));}
-    else {start=-1;end=-1;}
-    chart.domainStart=start;chart.domainEnd=end;
     const bandContainsSamples=start>=0 && end>=start;
     const bandContainsValues=chart.traces.some(trace=>{
       for (let i=start;bandContainsSamples&&i<=end;i++) if (isNum(trace.values[i])) return true;
@@ -590,6 +621,9 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       if (!seenTraces.has(key) && trace.defaultVisible === false) muted.add(key);
       seenTraces.add(key);
     }
+    if (id==='power' && unit==='dB') {
+      chart.cursorSpl=chart.traces.find(t=>t.id==='spl' && !muted.has(`${id}:${t.id}`));
+    }
     const visible = [];
     const draw = svg('svg', {class: 'hr-chart-svg', preserveAspectRatio:'none',
       tabindex:0, role:'group', 'aria-label': `${chart.label}. Use left and right arrows to read values at different frequencies.`});
@@ -604,23 +638,58 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const dash = id==="maximum-spl"?maximumSplDash(trace):compareIndex===null
         ? dashes[Math.floor(i / palette.length) % dashes.length] || dashes[i % dashes.length]
         : dashes[(within+compareIndex%3+Math.floor(compareIndex/palette.length))%dashes.length];
+      const button = html('button', 'hr-trace-toggle');
+      button.type = 'button';
+      button.dataset.traceId=trace.id;
       const label=chartTraceLabel(id,trace.label);
-      const {button,valueNode}=createTraceToggle(document,{id:trace.id,label,on,color,paletteIndex:traceColor['data-trace-color'],checkbox:true,dashed:Boolean(dash)&&id!=='maximum-spl',dotted:Boolean(dash)&&id==='maximum-spl',
-        onHighlight:id=>highlightLegendTrace(chart,id),onToggle:next=>{if(next)muted.delete(key);else muted.add(key);redraw(id);const replacement=[...chart.legend.querySelectorAll('[data-trace-id]')].find(n=>n.dataset.traceId===trace.id);(replacement?.querySelector('input')||replacement||chart.menu.querySelector('summary'))?.focus({preventScroll:true});}});
-      chart.legend.append(button);
+      button.title = `${on ? 'Hide' : 'Show'} ${label} trace`;
+      button.setAttribute('aria-pressed', String(on));
+      const swatch = html('span', 'hr-trace-swatch');
+      swatch.style.color = color;
+      swatch.setAttribute('data-trace-color',traceColor['data-trace-color']);
+      swatch.classList.toggle('hr-dashed', Boolean(dash)&&id!=='maximum-spl');
+      swatch.classList.toggle('hr-dotted', Boolean(dash)&&id==='maximum-spl');
+      swatch.setAttribute('aria-hidden','true');
+      const traceLabel = html('span', 'hr-trace-label', label);
+      const valueNode = html('output','hr-trace-value');
+      valueNode.setAttribute('aria-live','off');
+      const close=html('span','hr-trace-close');
+      close.setAttribute('aria-hidden','true');
+      button.append(swatch, traceLabel, valueNode,close);
+      button.addEventListener('pointerenter',()=>highlightLegendTrace(chart,trace.id));
+      button.addEventListener('pointerleave',()=>highlightLegendTrace(chart,null));
+      button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))highlightLegendTrace(chart,trace.id);});
+      button.addEventListener('blur',()=>highlightLegendTrace(chart,null));
+      button.addEventListener('click', () => {
+        if (on) muted.add(key); else muted.delete(key);
+        redraw(id);
+        const replacement=[...chart.legend.querySelectorAll('button')].find(n=>n.dataset.traceId===trace.id);
+        (replacement||chart.menu.querySelector('summary'))?.focus({preventScroll:true});
+      });
+      if (on) chart.legend.append(button);
+      const row=html('label','hr-plot-menu-curve');
+      const check=html('input','');
+      check.type='checkbox';
+      check.checked=on;
+      row.append(check,html('span','',label));
+      check.addEventListener('change',()=>{
+        if (check.checked) muted.delete(key); else muted.add(key);
+        redraw(id);
+        chart.menuTraces.querySelectorAll('input')[i]?.focus({preventScroll:true});
+      });
+      chart.menuTraces.append(row);
       if (on) visible.push({trace,valueNode,color,dash,traceColor});
     }
 
-    chart.legend.alignTraceRows?.();
     chart.menuTraces.scrollTop=traceMenuScroll;
 
     // Match SVG coordinates to the real figure dimensions. A 12px label is
     // 12px in every tile, without letterboxing as the graph layout reflows.
-    chart.paint = () => perfTime("graph paint",()=>{
+    chart.paint = () => {
       const {w,h} = chart.size;
       const targetTicks=Math.max(3,Math.min(10,Math.floor((h-29)/31)));
-      const traces=chart.traces.filter(t=>!dualPower||t.unit==='W');
-      const percentTraces=dualPower?chart.traces.filter(t=>t.unit==='%'):[];
+      const traces=visible.map(item=>item.trace).filter(t=>!dualPower||t.unit==='W');
+      const percentTraces=dualPower?visible.map(item=>item.trace).filter(t=>t.unit==='%'):[];
       const percentAxis=percentTraces.length?efficiencyAxis(percentTraces,targetTicks,start,end,axisConfig.vertical[id]?.['%']):null;
       const auto=['power','maximum-spl'].includes(id)&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
         id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:targetTicks<5?[-180,0,180]:[-180,-90,0,90,180]} :
@@ -628,11 +697,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const xmax=id==="excursion"&&unit==="mm"&&isNum(result?.xmaxMm)&&result.xmaxMm>0?result.xmaxMm:null;
       const xmech=id==="excursion"&&unit==="mm"&&isNum(result?.xmechMm)&&result.xmechMm>0?result.xmechMm:null;
       const axis=applyManualAxis(auto,axisConfig.vertical[id]?.[unit],targetTicks);
-      const l=52;
-      // Linked cursors share plot gutters, including a common right gutter
-      // when the selected power/efficiency graph has a second Y axis.
-      const linkedDual=getSyncTrace()&&visibility.has('driver-power')&&graphAvailable('driver-power',result);
-      const r=percentAxis||linkedDual?46:12,t=11,b=23;
+      const l = Math.max(34,Math.min(78,Math.max(...axis.ticks.map(n=>axisNumberLabel(n).length))*6 + 12));
+      const r = percentAxis ? Math.max(39,Math.min(78,Math.max(...percentAxis.ticks.map(n=>axisNumberLabel(n).length))*6+13)) : 12, t = 11, b = 23;
       const innerW = Math.max(1,w-l-r), innerH = Math.max(1,h-t-b);
       const y = n => t + innerH * (axis.high-n)/(axis.high-axis.low);
       const percentY=n=>t+innerH*(percentAxis.high-n)/(percentAxis.high-percentAxis.low);
@@ -747,39 +813,38 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
           traceLayer.append(traceNode);chart.legendTraceNodes.push({traceId:trace.id,node:traceNode});
         }
         chart.marks.push({marker:svg('circle',{r:3.3,fill:color,class:'hr-chart-dot',visibility:'hidden',...traceColor}),
-          trace,valueNode,y:traceY,axis:traceAxis,mean:frequencyBandMean(points,trace.values,start,end,{circular:trace.unit==='°'||trace.unit==='deg'})});
+          trace,valueNode,y:traceY,axis:traceAxis});
       }
       if(onAxesChange){
-        const xZone=svg('rect',{x:l,y:t+innerH,width:innerW,height:b,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-x','data-axis-zoom':'x',tabindex:0,role:'button','aria-label':'Edit shared frequency axis'});
-        xZone.append(svg('title',{},'Scroll on frequency labels to zoom all graphs. Double-click to edit frequency limits.'));
-        const yZone=svg('rect',{x:0,y:0,width:l,height:t+innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'y',tabindex:0,role:'button','aria-label':'Edit '+chart.label+' vertical axis'});
-        yZone.append(svg('title',{},'Scroll on Y-axis labels to zoom only this graph. Double-click to edit vertical limits.'));
+        const xZone=svg('rect',{x:l,y:t+innerH,width:innerW,height:b,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-x','data-axis-zoom':'x'});
+        xZone.append(svg('title',{},'Scroll on frequency labels to zoom all graphs. Double-click to reset to 10 Hz–2 kHz.'));
+        const yZone=svg('rect',{x:0,y:t,width:l,height:innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'y'});
+        yZone.append(svg('title',{},'Scroll on Y-axis labels to zoom only this graph. Double-click to restore Auto.'));
         draw.append(xZone,yZone);
-        if(percentAxis){const zone=svg('rect',{x:l+innerW,y:0,width:r,height:t+innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'percent',tabindex:0,role:'button','aria-label':'Edit efficiency axis'});zone.append(svg('title',{},'Scroll efficiency labels to adjust percentage-axis range; visible curves stay in view. Double-click to edit vertical limits.'));draw.append(zone);}
+        if(percentAxis){const zone=svg('rect',{x:l+innerW,y:t,width:r,height:innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'percent'});zone.append(svg('title',{},'Scroll efficiency labels to adjust percentage-axis range; visible curves stay in view. Double-click to restore Auto.'));draw.append(zone);}
       }
       chart.line=svg('line',{y1:t,y2:t+innerH,class:'hr-chart-cursor',visibility:'hidden'});
       clipped.append(chart.line,...chart.marks.map(item=>item.marker));
       highlightLegendTrace(chart,chart.hoveredLegendTrace);
-    });
+    };
     draw.addEventListener('pointermove', event => {
       const matrix = draw.getScreenCTM();
       if (!matrix) return;
       const point = new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
       const {l,innerW}=chart.axisBounds;
       const fraction = Math.max(0, Math.min(1, (point.x-l)/innerW));
-      setCursor(nearestLog(points,start,end,Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*fraction)),id);
+      setCursor(nearestLog(points,start,end,Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*fraction)));
     });
-    draw.addEventListener('pointerleave',()=>setCursor(-1));
     draw.addEventListener('pointerdown', () => {
       draw.classList.add('hr-chart-pointer-focus');
       draw.focus({preventScroll:true});
     });
-    draw.addEventListener('blur', () => {draw.classList.remove('hr-chart-pointer-focus');setCursor(-1);});
+    draw.addEventListener('blur', () => draw.classList.remove('hr-chart-pointer-focus'));
     const axisPoint=event=>{
       const matrix=draw.getScreenCTM();
       return matrix?new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()):null;
     };
-    const changeAxis=(event,edit=false)=>{
+    const changeAxis=(event,reset=false)=>{
       if(!onAxesChange||event.ctrlKey||event.metaKey||!chart.axisBounds)return;
       const point=axisPoint(event),hit=axisZoomHit(point,chart.axisBounds);
       if(!hit)return; // Wheel over the actual plot body keeps normal page scrolling.
@@ -788,14 +853,16 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const {low,high}=hit==='percent'?chart.axisBounds.percentAxis:chart.axisBounds;
       const zoomUnit=hit==='percent'?'%':unit;
       const next=structuredClone(axisConfig);
-      if(edit){editAxes?.(id,zoomUnit,draw,hit==='x'?'x':'y');return;}
-      else{
+      if(reset){
+        if(hit==='x')next.frequency={min:10,max:2000};
+        else if(next.vertical[id])delete next.vertical[id][zoomUnit];
+      }else{
         const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?chart.size.h:1);
         if(!delta)return;
         const factor=Math.exp(Math.max(-1.3,Math.min(1.3,delta*.002)));
         if(hit==='x'){
           const anchor=Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*(point.x-l)/innerW);
-          const range=zoomAxisRange(lo,hi,anchor,factor,{logarithmic:true,...getFrequencyLimits()});
+          const range=zoomAxisRange(lo,hi,anchor,factor,{logarithmic:true,min:1,max:40000});
           if(!range)return;
           next.frequency=range;
         }else{
@@ -811,17 +878,15 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     draw.addEventListener('wheel',changeAxis,{passive:false});
     draw.addEventListener('dblclick',event=>changeAxis(event,true));
     draw.addEventListener('keydown', event => {
-      const axis=event.target?.dataset?.axisZoom;
-      if(axis&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();editAxes?.(id,axis==='percent'?'%':unit,draw,axis==='x'?'x':'y');return;}
       draw.classList.remove('hr-chart-pointer-focus');
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       event.preventDefault();
       const delta = event.key === 'ArrowRight' ? 1 : -1;
       setCursor(event.key === 'Home' ? start : event.key === 'End' ? end :
         cursor < start ? Math.round((end + start) / 2) :
-        Math.max(start, Math.min(end, cursor + delta * (event.shiftKey ? 10 : 1))),id);
+        Math.max(start, Math.min(end, cursor + delta * (event.shiftKey ? 10 : 1))));
       const values = chart.marks.map(({trace}) => `${chartTraceLabel(id,trace.label)}: ${fmt(trace.values[cursor],trace.unit)}`);
-      chart.announcer.textContent = `${points[cursor]<10?String(Math.round(points[cursor]*2)/2):pretty(points[cursor])} Hz. ${values.join('; ')}`;
+      chart.announcer.textContent = `${pretty(points[cursor])} Hz. ${values.join('; ')}`;
     });
     chart.announcer = html('div','hr-visual-sr');
     chart.announcer.setAttribute('role','status');
@@ -836,8 +901,12 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     bandRestricted=min!==null||max!==null;
     const valid=n=>isNum(n)&&n>0;
     const rawLo=points.find(valid), rawHi=points.findLast(valid);
-    const domain=calculatedFrequencyDomain(points,min,max);
-    lo=domain?.lo??NaN;hi=domain?.hi??NaN;
+    lo=min??rawLo;
+    hi=max??rawHi;
+    if (!bandRestricted && rawLo!==undefined && rawLo===rawHi) {
+      lo=rawLo/1.1;
+      hi=rawHi*1.1;
+    }
     const tolerance=1e-12;
     const included=n=>valid(n) && n>=lo*(1-tolerance) && n<=hi*(1+tolerance);
     start=hi>lo?points.findIndex(included):-1;
@@ -847,7 +916,6 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       if(graphAvailable(id,result))redraw(id);
       else {const chart=charts.get(id);chart.traces=[];chart.line=null;chart.paint=null;chart.marks=[];chart.figure.replaceChildren();chart.legend.replaceChildren();chart.menuTraces.replaceChildren();}
     }
-    graphSettings?.refresh();
   }
 
   function render(next, message) {
@@ -879,10 +947,10 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     if(!chart||!graphAvailable(id,result))return null;
     const traces=chart.traces.filter(t=>!muted.has(id+':'+t.id));
     return {id,label:chart.label,unit:chart.unit,traces,frequencies:points,charts:result?.charts??null,
-      visibleRange:[chart.domainStart??start,chart.domainEnd??end],canEditAxes:!chart.axisButton.disabled,
+      visibleRange:[start,end],canEditAxes:!chart.axisButton.disabled,
       hasManualAxis:Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.min) || Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.max) || (id==='driver-power'&&Number.isFinite(axisConfig.vertical[id]?.['%']?.min))};
   }
-  return {render,toggle:setVisibility,setAxes,contextFor,setModelVisible,setMaximumOutputOptions,visibleGraphs:()=>[...visibility],refreshReadouts:()=>setCursor(cursor)};
+  return {render,toggle:setVisibility,setAxes,contextFor,setModelVisible,setMaximumOutputOptions,visibleGraphs:()=>[...visibility]};
 }
 
 const countN = value => Math.max(0, Number(value) || 0);
