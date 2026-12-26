@@ -83,7 +83,7 @@ function record(name,source,extra,sourceFormat,warnings,extraFields={}){
   const values=Object.fromEntries(native.filter(k=>Number.isFinite(derived.values[k])).map(k=>[k,derived.values[k]]));
   if(derived.missing.length)warnings.push('Missing '+derived.missing.join(', ')+'. Supply these measurements in the driver editor.');
   if(derived.errors.length)warnings.push(...derived.errors);
-  return {format:'hornresp-driver',version:1,values,provided,hornrespDriver:{name,extra},sourceFormat,warnings:[...new Set(warnings)],...extraFields};
+  return {format:'hornresp-driver',version:1,values,provided,hornrespDriver:{name,extra,...(extraFields.libraryMetadata?{libraryMetadata:extraFields.libraryMetadata}:{})},sourceFormat,warnings:[...new Set(warnings)],...Object.fromEntries(Object.entries(extraFields).filter(([key])=>key!=="libraryMetadata"))};
 }
 const si=[['Sd','Sd',1e4],['Bl','Bl',1],['Cms','Cms',1],['Rms','Rms',1],['Mms','Mms',1e3],['Mmd','Mmd',1e3],['Le','Le',1e3],['Re','Re',1],['Fs','Fs',1],['Qes','Qes',1],['Qms','Qms',1],['Qts','Qts',1],['Vas','Vas',1e3]];
 function winisd(text,file){
@@ -93,7 +93,7 @@ function winisd(text,file){
   const extra=convert(s,[['xmax','Xmax',1e3],['pe','Pmax',1]],w);
   if(pos(numeric(s.kle))||pos(numeric(s.fle)))w.push('WinISD frequency-dependent inductance was not imported; basic Le only.');
   if(numeric(s.le)===0)w.push('WinISD Le=0 may mean unknown; left blank.');
-  return record(nameStr([s.brand||s.manufacturer,s.model].filter(Boolean).join(' '))||pathBase(file),source,extra,'WinISD',w);
+  return record(nameStr([s.brand||s.manufacturer,s.model].filter(Boolean).join(' '))||pathBase(file),source,extra,'WinISD',w,{libraryMetadata:{brand:nameStr(s.brand||s.manufacturer),model:nameStr(s.model)}});
 }
 function speakerSim(text,file){
   const s=json(text),w=[];
@@ -114,7 +114,7 @@ function speakerbench(text,file){
   const extra=convert(s,[['xmax','Xmax',1]],w);
   if(!['ts1','ts2'].includes(s.comments))w.push('Speakerbench advanced impedance and suspension model is not transferable; using conventional T/S equivalent and classical l3 inductance.');
   if(Object.hasOwn(s,'le')&&!Object.hasOwn(s,'l3'))w.push('Speakerbench advanced le is not the classical voice-coil inductance; supply l3 instead.');
-  return record(nameStr((s.brand+' '+s.model).replaceAll('_',' '))||pathBase(file),source,extra,'Speakerbench',w);
+  return record(nameStr((s.brand+' '+s.model).replaceAll('_',' '))||pathBase(file),source,extra,'Speakerbench',w,{libraryMetadata:{brand:nameStr(s.brand),model:nameStr(s.model)}});
 }
 function basta(text,file){
   const s=ini(text,'basta'),w=[];

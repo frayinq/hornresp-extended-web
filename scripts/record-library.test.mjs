@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {RECORD_LIBRARY_KEY,createLocalRecordCopy,updateLinkedLocalRecord,recordLibraryLink,normalizeLibraryLink,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,autosaveTargets,runAutosaveCycle,autosaveStatusMessage} from "../record-library.js";
+import {RECORD_LIBRARY_KEY,createLocalRecordCopy,updateLinkedLocalRecord,recordLibraryLink,localRecordReplacementChoices,replaceLocalRecordCopy,resolveLinkedLibraryEntry,editLinkedRecordMetadata,libraryRecordAlreadyOpen,normalizeLibraryLink,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,autosaveTargets,runAutosaveCycle,autosaveStatusMessage} from "../record-library.js";
 
 const memory=initial=>{
  const data=new Map(initial?[ [RECORD_LIBRARY_KEY, JSON.stringify(initial)] ]:[]);
@@ -112,4 +112,101 @@ test("Autosave only reports an actual successful write or a first failure, never
  assert.equal(autosaveStatusMessage(runAutosaveCycle([tab],{enabled:true,seconds:600},fail),clock),null);
  assert.equal(attempts,2);
  assert.equal(tab.dirty,true);
+});
+
+test("Save As replacement requires explicit target identity, preserves source and target ID, and archives old contents",()=>{
+ const storage=memory();
+ const source=createLocalRecordCopy(storage,{state:model(40),name:"Source"},opts);
+ const target=createLocalRecordCopy(storage,{state:model(75),name:"Target",meta:{comments:"old",roomGain:{name:"Stored profile"}}},{...opts,makeId:()=>"fixture-2"});
+ const tabs=[{id:"source-tab",libraryLink:recordLibraryLink(source),dirty:true}];
+ const choices=localRecordReplacementChoices(storage,tabs,"source-tab");
+ assert.equal(choices.find(t=>t.name==="Source").disabledReason,"Current record");
+ assert.equal(choices.find(t=>t.name==="Target").disabledReason,"");
+ let archived;
+ const saved=replaceLocalRecordCopy(storage,recordLibraryLink(target),{state:{...model(90),id:"sealed"},meta:{name:"ignored",comments:"new"}},{...opts,tabs,sourceId:"source-tab",archive:entry=>{archived=entry;return true}});
+ assert.equal(saved.id,target.id);assert.equal(saved.name,"Target");assert.equal(saved.topology,"sealed");assert.equal(saved.meta.name,"Target");
+ assert.equal(saved.updated,101);assert.deepEqual(archived,target);assert.deepEqual(records(storage)[0],source);
+ assert.equal(records(storage)[1].state.values.Vc1,90);assert.equal(records(storage).length,2);
+});
+test("replace blocks current and other open entries, stale target, name/topology collisions, and recovery failure",()=>{
+ const storage=memory();
+ const target=createLocalRecordCopy(storage,{state:model(),name:"Target"},opts),link=recordLibraryLink(target);
+ const payload={state:model(99)},base={...opts,sourceId:"a",archive:()=>true};
+ assert.throws(()=>replaceLocalRecordCopy(storage,link,payload,{...base,tabs:[{id:"a",libraryLink:link}]}),/current record/);
+ assert.throws(()=>replaceLocalRecordCopy(storage,link,payload,{...base,tabs:[{id:"b",libraryLink:link,dirty:true}]}),/unsaved changes/);
+ assert.throws(()=>replaceLocalRecordCopy(storage,link,payload,{...base,tabs:[{id:"b",libraryLink:link,dirty:false}]}),/another tab/);
+ assert.throws(()=>replaceLocalRecordCopy(storage,link,payload,{...base,archive:()=>false}),/Nothing was replaced/);
+ assert.deepEqual(records(storage)[0],target);
+ const next=updateLinkedLocalRecord(storage,link,{state:model(60),name:"Target"},opts);
+ assert.throws(()=>replaceLocalRecordCopy(storage,link,payload,base),/changed elsewhere/);
+ createLocalRecordCopy(storage,{state:{...model(),id:"sealed"},name:"Target"},{...opts,makeId:()=>"fixture-2"});
+ assert.throws(()=>replaceLocalRecordCopy(storage,recordLibraryLink(next),{state:{...model(80),id:"sealed"}},base),/already uses/);
+ assert.deepEqual(records(storage)[0],next);
+});
+test("legacy replacement target acquires an ID without a name-based surprise; exact ID wins",()=>{
+ const storage=memory([{name:"Legacy",topology:"bp6s",updated:90,state:model(),meta:{}},{name:"Other",topology:"bp6s",id:"other",updated:90,state:model(66),meta:{}}]);
+ const link=recordLibraryLink(records(storage)[0]);
+ const saved=replaceLocalRecordCopy(storage,link,{state:model(77)},{...opts,archive:()=>true});
+ assert.equal(saved.id,"fixture-1");assert.equal(saved.name,"Legacy");assert.equal(records(storage)[1].state.values.Vc1,66);
+});
+
+
+test("canonical Record Library owns first-save, Save As and replace mode without separate picker/dialog markup",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("../app.js",import.meta.url),"utf8");
+ const actions=readFileSync(new URL("../desktop-file-actions.js",import.meta.url),"utf8");
+ const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+ assert.doesNotMatch(html,/id="web-save-as"/);
+ assert.doesNotMatch(source,/replacementPicker|save-as-library-list/);
+ assert.match(source,/if\(!tab\.libraryLink\)\{openSaveAs\(\{initialSave:true\}\)/);
+ assert.match(source,/fileActions\.openRecordSave\(/);
+ assert.match(source,/replaceLocalRecordCopy\(localStorage,recordLibraryLink\(entry\)/);
+ assert.match(actions,/openRecordSave:context=>recordDialog\("save-record",context\)/);
+ assert.match(actions,/function recordDialog\(mode,saveContext=null,editContext=null\)/);
+ assert.match(actions,/createPickerSort\(browse,\{storage,purpose:"record-editor"/);
+ assert.match(actions,/removal\.open\(saveButton/);
+});
+
+test("metadata-only edit updates exact identity and version without saving any geometry or changing unrelated stored metadata",()=>{
+ const storage=memory();
+ const original=createLocalRecordCopy(storage,{state:model(55),name:"A",meta:{comments:"Old\nDescription",roomGain:{name:"Profile"},unknown:{keep:1}}},opts);
+ const other=createLocalRecordCopy(storage,{state:model(70),name:"B"},{...opts,makeId:()=>"other"});
+ const link=recordLibraryLink(original);
+ assert.deepEqual(resolveLinkedLibraryEntry(records(storage),link),original);
+ const updated=editLinkedRecordMetadata(storage,link,{name:"A renamed",comments:"Description\n  with spacing  "},opts);
+ assert.equal(updated.id,original.id);assert.equal(updated.updated,101);assert.deepEqual(updated.state,original.state);
+ assert.equal(updated.meta.comments,"Description\n  with spacing  ");assert.deepEqual(updated.meta.roomGain,original.meta.roomGain);assert.deepEqual(updated.meta.unknown,original.meta.unknown);
+ assert.deepEqual(records(storage)[1],other);
+ assert.throws(()=>editLinkedRecordMetadata(storage,link,{name:"Stale",comments:"x"},opts),/changed elsewhere/);
+ assert.throws(()=>editLinkedRecordMetadata(storage,{...recordLibraryLink(updated),id:"wrong"},{name:"Wrong",comments:"x"},opts),/missing or ambiguous/);
+ assert.throws(()=>editLinkedRecordMetadata(storage,recordLibraryLink(updated),{name:"B",comments:"x"},opts),/already uses/);
+ assert.deepEqual(records(storage)[0],updated);
+});
+test("linked metadata edit is a canonical Record Library mode, while unsaved Edit goes to first-save workflow",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const app=readFileSync(new URL("../app.js",import.meta.url),"utf8"),actions=readFileSync(new URL("../desktop-file-actions.js",import.meta.url),"utf8");
+ assert.match(app,/function editRecordLibraryDetails\(id\)/);
+ assert.match(app,/if\(!link\)\{[\s\S]*?openSaveAs\(\{initialSave:true\}\);return;/);
+ assert.match(app,/editLinkedRecordMetadata\(localStorage,link,\{name,comments\}\)/);
+ assert.match(actions,/openRecordEdit:context=>recordDialog\("edit-record",null,context\)/);
+ assert.match(actions,/resolveLinkedLibraryEntry\(entries,editContext.link\)/);
+ assert.match(actions,/browse.inert=true/);
+ assert.match(actions,/selected\(\)!==editEntry/);
+});
+
+test("reopening the exact linked saved identity only creates independent copies, never additional autosave owners",async()=>{
+ const {duplicateRecordSnapshot}=await import("../record-tabs.js");
+ const storage=memory(),saved=createLocalRecordCopy(storage,{state:model(55),name:"Daily",meta:{comments:"Saved comments"}},opts);
+ const link=recordLibraryLink(saved);
+ const open={id:"existing",name:"Daily",record:model(100),dirty:true,libraryLink:{...link,updated:90}};
+ const tabs=[open];
+ assert.equal(libraryRecordAlreadyOpen(tabs,link),true);
+ const snapshot=duplicateRecordSnapshot({record:saved.state,name:saved.name,comments:saved.meta.comments,libraryLink:link},tabs.map(t=>t.name));
+ assert.equal(snapshot.record.values.Vc1,55);assert.equal(snapshot.options.name,"Daily - Copy");assert.equal(snapshot.options.dirty,true);assert.equal(snapshot.options.libraryLink,null);
+ tabs.push({id:"copy",record:snapshot.record,...snapshot.options});
+ snapshot.record.values.Vc1=90;assert.equal(open.record.values.Vc1,100);assert.equal(records(storage)[0].state.values.Vc1,55);
+ assert.deepEqual(autosaveTargets(tabs,{enabled:true}).map(t=>t.id),["existing"]);
+ assert.equal(libraryRecordAlreadyOpen([tabs[1]],link),false);
+ assert.equal(libraryRecordAlreadyOpen(tabs,{...link,id:"different"}),false);
+ assert.equal(libraryRecordAlreadyOpen([{id:"legacy",libraryLink:{name:"Daily",topology:"bp6s",updated:1}}],link),true);
 });

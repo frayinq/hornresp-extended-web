@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {BUNDLED_DRIVERS} from '../bundled-drivers.js';
+import {enrichBundledDriver,driverFamilyKey,groupDriverEntries,multiMeasurementFamilyKeys,normalizeDriverLibraryMetadata} from '../driver-library-metadata.js';
+import {driverSeriesHierarchy,groupDriverSeries,driverSeriesSuggestion,driverSeriesKey} from '../driver-series-hierarchy.js';
+const rows=BUNDLED_DRIVERS.map(entry=>({...enrichBundledDriver(entry),builtIn:true}));
+const groups=groupDriverSeries(rows);
+const ulti=groups.find(g=>g.name==='Dayton Audio Ultimax');
+const sundown=groups.find(g=>g.name==='Sundown Audio X');
+test('grouped series merges verified generations and sizes while individual model families and exact measurements are preserved',()=>{
+ assert.equal(groups.flatMap(g=>g.variants).length,95);
+ assert.equal(new Set(groups.flatMap(g=>g.variants).map(e=>e.name)).size,95);
+ assert.equal(ulti.variants.length,11);
+ assert.equal(groupDriverEntries(ulti.variants).length,10);
+ assert.equal(sundown.variants.length,2);
+ assert.ok(groups.some(g=>g.name==='Dayton Audio Reference HF'));
+ assert.ok(groups.some(g=>g.name==='Dayton Audio Reference HFA'));
+ assert.equal(multiMeasurementFamilyKeys(rows).size,4);
+});
+test('large known-generation series only exposes revision and size, then exact same-size measurements',()=>{
+ const eight=ulti.variants.find(e=>e.name==='Dayton UMII-8 D2 (Series)');
+ const menu=driverSeriesHierarchy(ulti.variants,eight);
+ assert.deepEqual(menu.controls.map(c=>c.id),['revision','leaf']);
+ assert.equal(menu.controls[0].selected,'ii');
+ assert.ok(menu.controls[0].options.some(o=>o.label==='II · Latest in library'));
+ assert.deepEqual(menu.controls[1].options.map(o=>o.label),['8″','10″','12″','15″','18″']);
+ assert.deepEqual(menu.variants.map(e=>e.name),['Dayton UMII-8 D2 (Series)','Dayton UMII8-22']);
+ const original=menu.controls[0].options.find(o=>o.label==='Original').preferred;
+ const next=driverSeriesHierarchy(ulti.variants,original);
+ assert.equal(next.controls[0].selected,'original');assert.equal(next.variants.length,1);
+});
+test('sparse actual series combinations flatten; no phantom revisions or singleton controls',()=>{
+ const menu=driverSeriesHierarchy(sundown.variants,sundown.variants[0]);
+ assert.deepEqual(menu.controls.map(c=>[c.id,c.label]),[['leaf','Revision / size']]);
+ assert.deepEqual(menu.controls[0].options.map(o=>o.label),['V3 · 15″','V3 · 18″']);
+ assert.equal(menu.variants.length,1);
+ const singleton=driverSeriesHierarchy([sundown.variants[0]],sundown.variants[0]);assert.deepEqual(singleton.controls,[]);
+ const onlyOne=driverSeriesHierarchy([ulti.variants[0]],ulti.variants[0],()=>0,{allVariants:ulti.variants});assert.deepEqual(onlyOne.controls,[]);
+});
+const custom=(name,size,revision,revisionOrder,model='X')=>({name,builtIn:false,driver:{hornrespDriver:{libraryMetadata:{brand:'Example',model,series:'X',size,revision,revisionOrder}}}});
+test('latest marker comes from explicit known order, not lexical labels or filtered-out generations',()=>{
+ const old=custom('old','12','V10',1),newer=custom('new','12','V2',2),other=custom('another','15','Unknown');
+ const hierarchy=driverSeriesHierarchy([old,newer,other],newer);
+ assert.deepEqual(hierarchy.controls[0].options.filter(o=>o.label.includes('Latest')).map(o=>o.preferred.name),['new']);
+ assert.match(hierarchy.controls[0].options.find(o=>o.preferred===newer).label,/Latest known/);
+ const filtered=driverSeriesHierarchy([old,other],old,()=>0,{allVariants:[old,newer,other]});
+ assert.ok(filtered.controls[0].options.every(o=>!o.label.includes('Latest')));
+ const unverified=[custom('x','12','V1'),custom('y','15','V3')];
+ assert.ok(driverSeriesHierarchy(unverified,unverified[0]).controls[0].options.every(o=>!o.label.includes('Latest')));
+});
+test('revision order and hidden level selection preserve exact recency; sparse matched model cannot merge distinct physical leaves',()=>{
+ const a=custom('A','12','Original',1),b=custom('B','12','Original',1),c=custom('C','15','II',2);
+ const sorted=groupDriverSeries([a,b,c],e=>e===b?10:e===c?5:0);
+ assert.equal(sorted[0].preferred,b);
+ const menu=driverSeriesHierarchy(sorted[0].variants,b,e=>e===b?10:0);
+ assert.deepEqual(menu.variants,[a,b]);assert.equal(menu.selected,b);
+ const other=custom('Other','12','Original',1,'Distinct physical model');
+ const separate=driverSeriesHierarchy([a,other],a);
+ assert.equal(separate.controls[0].options.length,2);
+ assert.notEqual(separate.controls[0].options[0].label,separate.controls[0].options[1].label);
+ assert.equal(driverFamilyKey(a)===driverFamilyKey(other),false);
+});
+test('exact known brand/model or manufacturer part-number suggests the hierarchy; arbitrary lookalikes do not',()=>{
+ assert.deepEqual(driverSeriesSuggestion(rows,{brand:'Dayton Audio',model:'Ultimax II'}),{series:'Ultimax',revision:'II',revisionOrder:2});
+ assert.deepEqual(driverSeriesSuggestion(rows,{brand:'Dayton Audio',model:'UMII8-22'}),{series:'Ultimax',revision:'II',revisionOrder:2});
+ assert.equal(driverSeriesSuggestion(rows,{brand:'Dayton Audio',model:'Ultimax III'}),null);
+ assert.equal(driverSeriesSuggestion(rows,{brand:'Different Dayton',model:'Ultimax II'}),null);
+ assert.equal(normalizeDriverLibraryMetadata({series:'X',revision:'V2',revisionOrder:2}).revisionOrder,2);
+ assert.equal(normalizeDriverLibraryMetadata({series:'X',revision:'V2',revisionOrder:-2}).revisionOrder,undefined);
+});

@@ -25,9 +25,9 @@ function qspeakersAttributes(text){
   text=text.replace(/^\s*<!DOCTYPE\s+(?:QSpeakersProject|QSpeakers)(?:\s+PUBLIC\s+(['"])[^'"]*\1\s+(['"])[^'"]*\2)?\s*>/i,'');
   if(/<!DOCTYPE|<!ENTITY|<\?/.test(text))throw new Error('Unsupported XML declarations.');
   const root=text.match(/^\s*<(speakers|project)(?:\s[^>]*)?>[^]*<\/\1>\s*$/);
-  if(!root)throw new Error('Expected a QSpeakers project or speaker database XML.');
+  if(!root)throw new Error('Expected a QSpeakers project or speaker library XML.');
   const speakers=[...text.matchAll(/<speaker\b((?:[^"'<>]|"[^"]*"|'[^']*')*)\/\s*>/g)];
-  if(speakers.length!==1)throw new Error(speakers.length?'Choose one QSpeakers driver, not a multi-driver database.':'No QSpeakers speaker found.');
+  if(speakers.length!==1)throw new Error(speakers.length?'Choose one QSpeakers driver, not a multi-driver file.':'No QSpeakers speaker found.');
   const attrs=Object.create(null);
   let rest=speakers[0][1];
   while(rest.trim()){
@@ -84,7 +84,7 @@ export function parseExtraLocalDriver(text,filename=''){
   if(pe!==undefined){extra.Pmax=pe;warnings.push('QSpeakers Pe is maximum normal-use power; rating convention not inferred as RMS.');}
   if(raw('vc')>1)warnings.push('Voice-coil count is present in source; confirm the imported electrical measurement wiring.');
   if(raw('dia')!==undefined)warnings.push('QSpeakers cutout diameter is not the frame diameter; it was not used as cabinet dimensions.');
-  return {format:'hornresp-driver',version:1,values:derived.values,provided,hornrespDriver:{name,extra},sourceFormat:'QSpeakers',warnings:[...new Set(warnings)]};
+  return {format:'hornresp-driver',version:1,values:derived.values,provided,hornrespDriver:{name,extra,libraryMetadata:{brand:a.vendor,model:a.model}},sourceFormat:'QSpeakers',warnings:[...new Set(warnings)]};
 }
 
 
@@ -103,13 +103,13 @@ function readDecimal(value,label,zero=false){
 function cleanName(value,filename,source){
   return (String(value||'').trim()||String(filename).split(/[\\/]/).at(-1).replace(/\.[^.]*$/,'')||source+' driver').replace(/[\x00-\x1f]/g,' ').trim().slice(0,160);
 }
-function finish(source,name,provided,extra,warnings){
+function finish(source,name,provided,extra,warnings,libraryMetadata){
   if(!['Sd','Re','Fs','Vas','Bl'].some(k=>Object.hasOwn(provided,k)))throw new Error('No recognized T/S data in '+source+' driver.');
   const d=deriveDriver(provided);
   if(d.missing.length)warnings.push('Missing '+d.missing.join(', ')+'. Supply these in the driver editor.');
   warnings.push(...d.errors);
   if(extra.Pmax!==undefined)warnings.push('Power rating imported as reported; confirm whether continuous/RMS or peak.');
-  return {format:'hornresp-driver',version:1,values:d.values,provided,hornrespDriver:{name,extra},sourceFormat:source,warnings:[...new Set(warnings)]};
+  return {format:'hornresp-driver',version:1,values:d.values,provided,hornrespDriver:{name,extra,...(libraryMetadata?{libraryMetadata}:{})},sourceFormat:source,warnings:[...new Set(warnings)]};
 }
 function parseLegacyText(text,filename,source){
   const isMfb=source==='MFB Labs',a=Object.create(null),warnings=[],provided={},extra={};
@@ -163,5 +163,5 @@ function parse00Driver(text,filename){
   }
   if(a.Le===0)warnings.push('Le zero/unavailable left blank rather than assuming an ideal coil.');
   if(a.numVC!==undefined||a.Znom!==undefined)warnings.push('Source coil count '+(a.numVC??'unknown')+'; nominal impedance '+(a.Znom??'unknown')+' Ω. Imported Re as stated; confirm wiring, which is not inferred.');
-  return finish('00 Simulator',cleanName([o.driver.brand||a.brand,o.driver.model||a.model].filter(Boolean).join(' ')||o.driver.id,filename,'00 Simulator'),provided,extra,warnings);
+  return finish('00 Simulator',cleanName([o.driver.brand||a.brand,o.driver.model||a.model].filter(Boolean).join(' ')||o.driver.id,filename,'00 Simulator'),provided,extra,warnings,{brand:o.driver.brand||a.brand,model:o.driver.model||a.model});
 }

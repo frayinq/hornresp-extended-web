@@ -1,3 +1,4 @@
+const {normalizeDriverLibraryMetadata}=await import(new URL("./driver-library-metadata.js"+new URL(import.meta.url).search,import.meta.url));
 /** Stock Hornresp driver text, distinct from a stock enclosure record. */
 const BASIC = ["Sd","Bl","Cms","Rms","Mmd","Le","Re"];
 // The later Le and Rms are not the basic inductance and suspension damping.
@@ -28,8 +29,9 @@ export function cleanHornrespDriverData(data) {
     const v=data.dimensionsCm?.[k];
     if(Number.isFinite(v)&&v>0)dimensionsCm[k]=v;
   }
-  return name||Object.keys(extra).length||Object.keys(dimensionsCm).length
-    ? {name,extra,...(Object.keys(dimensionsCm).length?{dimensionsCm}:{})} : undefined;
+  const libraryMetadata=normalizeDriverLibraryMetadata(data.libraryMetadata);
+  return name||Object.keys(extra).length||Object.keys(dimensionsCm).length||libraryMetadata
+    ? {name,extra,...(Object.keys(dimensionsCm).length?{dimensionsCm}:{}),...(libraryMetadata?{libraryMetadata}:{})} : undefined;
 }
 
 /** Availability is determined by the five measured circuit values, not the
