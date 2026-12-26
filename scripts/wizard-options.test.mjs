@@ -12,7 +12,7 @@ test("wizard lists familiar examples first without mutating or losing the filter
   assert.deepEqual(result.map(o=>o.group),
     ["Sealed, ported and passive radiator boxes","Sealed, ported and passive radiator boxes","Sealed, ported and passive radiator boxes",
       "4th-order bandpass","6th-order bandpass","Multi-chamber vented boxes","Open drivers, baffles and frames","Other layouts"]);
-  assert.equal(result[1].label,"BASS-REFLEX");
+  assert.equal(result[1].label,"BR · Bass reflex");
   assert.equal(direct[0].id,"bp6p");
   assert.deepEqual(wizardEnclosureOptions(input("ph2","od1","th1","front-loaded","sh3","rear-loaded","th","ch2"),"horn").map(o=>o.value),
     ["front-loaded","rear-loaded","th","od1","sh3","ch2","ph2"]);
@@ -29,7 +29,7 @@ test("equivalent stock IDs never appear as separate choices; Paraflex routes sta
   assert.deepEqual(choices.map(x=>x.value),["front-loaded","rear-loaded","th","od","sh1","ch","ph1","ph2","ph3","ph4"]);
   assert.deepEqual(choices.flatMap(x=>x.variants||[x.value]).sort(),list.map(x=>x.id).sort());
   assert.deepEqual(choices.slice(-4).map(x=>x.label),
-    ["PH1 · Paraflex closed-side feed","PH2 · Paraflex mouth-side feed","PH3 · Paraflex lower main neck","PH4 · Paraflex upper main neck"]);
+    ["PHC · Paraflex · closed-side feed","PHM · Paraflex · mouth-side feed","PHL · Paraflex · lower main neck","PHU · Paraflex · upper main neck"]);
   assert.ok(choices.every(x=>!/(?:TH|OD|SH|CH)[1-4]/.test(x.label)));
 });
 

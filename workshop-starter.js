@@ -15,7 +15,7 @@ export function createWorkshopStarter(catalog,newEditorRecord,units) {
   const preset=BUNDLED_DRIVERS.find(t=>t.name===WORKSHOP_STARTER_DRIVER);
   if(!template || !preset) throw new Error("The default series bandpass or driver preset is unavailable.");
   const starter=applyDriverToRecord(newEditorRecord(template,units),preset.driver);
-  Object.assign(starter.values,{Vc1:125,Lc1:45,Ap1:250,Lp1:38.4,Vc2:50,Lc2:18,Ap2:300,Lp2:44.7});
+  Object.assign(starter.values,{Vc1:125,Lc1:45,Ap1:250,Lp1:38.4,Vc2:80,Lc2:35,Ap2:300,Lp2:44.7});
   return {...starter,nominalLoadOhms:4};
 }
 export function createWorkshopRecords(catalog,newEditorRecord,units) {
@@ -34,4 +34,11 @@ export function createWorkshopRecords(catalog,newEditorRecord,units) {
   horn.taps=[2,4];
   horn.nominalLoadOhms=4;
   return [bandpass,horn];
+}
+
+// Only migrate the automatically opened, unlinked and unedited old example.
+// Compare the full canonical record, not just its enclosure dimensions.
+const ordered=value=>Array.isArray(value)?value.map(ordered):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,ordered(value[k])])):value;
+export function isUntouchedSeriesStarter(meta,record,oldStarter){
+ return meta?.id==='record-1'&&meta.name===WORKSHOP_STARTER_NAMES[0]&&meta.defaultName===WORKSHOP_STARTER_NAMES[0]&&!meta.comments&&!meta.dirty&&!meta.libraryLink&&!meta.roomGain&&JSON.stringify(ordered(record))===JSON.stringify(ordered(oldStarter));
 }
