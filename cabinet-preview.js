@@ -1,3 +1,6 @@
+const {pathScope,stationControlLabel}=await import(new URL("./model-labels.js"+new URL(import.meta.url).search,import.meta.url));
+const {annotateStations}=await import(new URL("./station-annotations.js"+new URL(import.meta.url).search,import.meta.url));
+const {drawDriverProfile}=await import(new URL("./schematic-driver-art.js"+new URL(import.meta.url).search,import.meta.url));
 /** Illustrative cabinets for the chooser. None of these coordinates are solver inputs. */
 const {chamberPreviewState}=await import(new URL("./topology-diagram-data.js"+new URL(import.meta.url).search,import.meta.url));
 const NS="http://www.w3.org/2000/svg";
@@ -148,7 +151,7 @@ function drawJunction(g,x,y,label,tx,ty){
   group.append(svg("text",{x:tx,y:ty,"text-anchor":"middle","font-size":13,"font-weight":600,fill:"var(--ink)"},label));
 }
 function drawHorn(g,draw,config){
-  const scene={air:[],panels:[],drivers:[],stations:[],marks:[],labels:[]};
+  const scene={air:[],panels:[],drivers:[],stations:[],marks:[],labels:[],experimental:config.experimental,template:config.template};
   draw(scene);
   const coords=points=>points.map(p=>p.map(n=>Number(n.toFixed(3))).join(",")).join(" ");
   const profile=set(g,"g",{"data-component":"joined-cabinet"});
@@ -172,15 +175,45 @@ function drawHorn(g,draw,config){
     }
   }
   // Stations are acoustic cross-sections, never extra pieces of plywood.
+  const annotations=[];
   for(const mark of scene.marks){
     const gMark=set(g,"g",{"data-segment-station":mark.label,"aria-label":mark.label+(mark.tap?" · driver tap":"")});
     const attrs={x1:mark.x1,y1:mark.y1,x2:mark.x2,y2:mark.y2,stroke:mark.tap?"var(--accent)":"var(--cabinet-edge)","stroke-width":mark.tap?2:1.15,"stroke-dasharray":"4 4",opacity:mark.tap?1:.65};
-    set(gMark,"line",attrs);
-    if(mark.showLabel||mark.tap)gMark.append(svg("text",{x:mark.tx??mark.x1+3,y:mark.ty??mark.y1+11,"font-size":mark.tap?12:10,"font-weight":mark.tap?650:500,fill:"var(--ink)"},mark.label));
+    if(!mark.endpoint)set(gMark,"line",attrs);
+    if(mark.showLabel||mark.tap){
+      if(config.experimental){
+        const a={x:mark.x1,y:mark.y1},b={x:mark.x2,y:mark.y2},want={x:mark.tx??mark.x1,y:mark.ty??mark.y1};
+        const aNear=Math.hypot(a.x-want.x,a.y-want.y)<=Math.hypot(b.x-want.x,b.y-want.y);
+        const parsed=mark.label.match(/(?:^([FR])?S|^Stub )(\d+)/);
+        const group=mark.group??(parsed?.[1]==="F"?"front":parsed?.[1]==="R"?"rear":mark.label.startsWith("Stub")?"stub":"main");
+        const scope=pathScope(config.template,group),offset=config.template?.sections?.find(p=>p.group===group)?.stationOffset??1;
+        const label=parsed?stationControlLabel(scope,Number(parsed[2])+offset-1):mark.label;
+        annotations.push({id:group+":"+mark.label,label,outer:aNear?a:b,inner:aNear?b:a,priority:mark.tap?3:mark.endpoint?2:1,font:scope?11:12});
+      }else gMark.append(svg("text",{x:mark.tx??mark.x1+3,y:mark.ty??mark.y1+11,"font-size":mark.tap?12:10,"font-weight":mark.tap?650:500,fill:"var(--ink)"},mark.label));
+    }
   }
-  for(const args of scene.drivers)driver(g,...args);
-  for(const args of scene.stations)drawJunction(g,...args);
-  for(const label of scene.labels){const item=set(g,"g",{"aria-label":label.text});set(item,"line",{x1:label.x,y1:label.y,x2:label.tx,y2:label.ty+5,stroke:"var(--cabinet-edge)","stroke-width":1,opacity:.75});item.append(svg("text",{x:label.tx,y:label.ty,"font-size":12,"text-anchor":"middle",fill:"var(--ink)"},label.text));}
+  if(config.experimental){
+    const avoid=scene.drivers.map(([x,y,r=23,angle=0])=>{
+      const t=angle*Math.PI/180,cs=Math.cos(t),sn=Math.sin(t);
+      const corners=[0,r*1.55].flatMap(u=>[-r,r].map(v=>[x+u*cs-v*sn,y+u*sn+v*cs]));
+      return {l:Math.min(...corners.map(p=>p[0]))-4,r:Math.max(...corners.map(p=>p[0]))+4,
+        t:Math.min(...corners.map(p=>p[1]))-4,b:Math.max(...corners.map(p=>p[1]))+4};
+    });
+    annotateStations(g,annotations,svg,{width:600,avoid});
+  }
+  for(const args of scene.drivers){
+    if(!config.experimental){driver(g,...args);continue;}
+    const [x,y,r=23,angle=0]=args,rad=angle*Math.PI/180;
+    const a=set(g,"g",{"data-component":"driver","data-illustrative":"true"});
+    drawDriverProfile(a,(u,v)=>[x+u*r*1.55*Math.cos(rad)-v*r*Math.sin(rad),y+u*r*1.55*Math.sin(rad)+v*r*Math.cos(rad)],svg);
+  }
+  for(const args of scene.stations){
+    if(!config.experimental){drawJunction(g,...args);continue;}
+    const [x,y,label,tx,ty]=args,station=String(label).match(/S\d+/)?.[0];
+    // A visible centered station already identifies the same junction.
+    if(station&&!scene.marks.some(mark=>mark.tap&&mark.label.includes(station)))drawJunction(g,x,y,station,tx,ty);
+  }
+  for(const label of scene.labels){if(config.experimental&&!/^[SH]\d+$/.test(label.text))continue;const item=set(g,"g",{"aria-label":label.text});set(item,"line",{x1:label.x,y1:label.y,x2:label.tx,y2:label.ty+5,stroke:"var(--cabinet-edge)","stroke-width":1,opacity:.75});item.append(svg("text",{x:label.tx,y:label.ty,"font-size":12,"text-anchor":"middle",fill:"var(--ink)"},label.text));}
 }
 // One straight shared board provides a steady flare in both directions of
 // travel around the square return. The loaded layouts drive the opposite run.
@@ -239,12 +272,12 @@ function loaded(g,rear,c){
   }
   if(c.front)inlineChamber(g,left,y,r,angle,rear?1:-1,{duct:c.frontDuct,depth:24});
   hornDriver(g,left,y,r,angle);
-  foldedMarks(g,foldedStations(c.mainCount),{fromBottom:true});
+  foldedMarks(g,foldedStations(c.mainCount,[],c.mainCount/2,{experimental:!!c.experimental}),{fromBottom:true});
 }
 // Map acoustic stations onto the two runs of the square fold. Choose an
 // illustrative fold between a tapped driver's two junctions so those junctions
 // land on opposite faces at the same shared partition, without adding walls.
-export function foldedStations(count,taps=[],pivot=count/2){
+export function foldedStations(count,taps=[],pivot=count/2,{experimental=false}={}){
   if(!Number.isInteger(count)||count<1)return [];
   const selected=taps.filter(n=>Number.isInteger(n)&&n>1&&n<=count);
   if(selected.length===2&&selected[0]<selected[1]){
@@ -252,7 +285,7 @@ export function foldedStations(count,taps=[],pivot=count/2){
     pivot=count*a/(a+b);
   }
   pivot=Math.max(.01,Math.min(count-.01,pivot));
-  const left=fold.left+25,end=fold.tip-22;
+  const left=experimental?fold.left:fold.left+25,end=experimental?fold.tip:fold.tip-22;
   return Array.from({length:count+1},(_,i)=>{
     const first=i<=pivot,progress=first?i/pivot:(count-i)/(count-pivot);
     return {station:i+1,first,x:left+(end-left)*progress,tap:selected.includes(i+1)};
@@ -260,13 +293,14 @@ export function foldedStations(count,taps=[],pivot=count/2){
 }
 function foldedMarks(scene,stations,{fromBottom=false}={}){
   const n=stations.length-1,skip=Math.max(1,Math.ceil(n/12));
-  for(const p of stations.slice(1,-1)){
-    if(!p.tap&&(p.station-1)%skip!==0)continue;
+  for(const p of scene.experimental?stations:stations.slice(1,-1)){
+    const endpoint=p.station===1||p.station===stations.length;
+    if(!p.tap&&!endpoint&&(p.station-1)%skip!==0)continue;
     const bottom=p.first===fromBottom,divider=foldDividerY(p.x,fromBottom);
     const top=bottom?divider+WALL/2:fold.top+WALL/2;
     const low=bottom?fold.bottom-WALL/2:divider-WALL/2;
     if(low<=top)continue;
-    scene.marks.push({label:"S"+p.station,x1:p.x,x2:p.x,y1:top,y2:low,tx:p.x+4,ty:bottom?low-4:top+11,tap:p.tap,showLabel:n<=9});
+    scene.marks.push({label:"S"+p.station,x1:p.x,x2:p.x,y1:top,y2:low,tx:p.x+4,ty:bottom?low-4:top+11,tap:p.tap,endpoint,showLabel:n<=9||endpoint});
   }
 }
 function tapped(g,closeTap,c){
@@ -285,7 +319,7 @@ function offset(g,n,c){
   const rear=c.rear;
   foldAir(g);
   const {left:start,top}=fold;
-  const points=foldedStations(c.mainCount,[c.entry],Math.max(c.mainCount/2,c.entry-.5));
+  const points=foldedStations(c.mainCount,[c.entry],Math.max(c.mainCount/2,c.entry-.5),{experimental:!!c.experimental});
   const x=points.find(p=>p.tap)?.x??[177,281,386][n],r=17,left=x-33,right=x+34,driveY=c.front?top-20:top,cap=driveY-30;
   if(rear)hornAir(g,[[left,cap],[right,cap],[right,driveY],[left,driveY]],"rear-chamber");
   hornPanel(g,[[start,top],[x-r,top]],true);
@@ -326,9 +360,9 @@ function stubbed(g,n,c){
     hornPanel(g,[driveTop,backTop,backBottom,driveBottom]);
   }
   if(c.front)inlineChamber(g,driveX,center,driveRadius,180,-1,{depth:30});
-  if(c.mainCount){const skip=Math.max(1,Math.ceil(c.mainCount/12));for(let i=1;i<c.mainCount;i++)if(i%skip===0||i+1===c.stub){const x=throat+(mouth-throat)*i/c.mainCount;g.marks.push({label:"S"+(i+1),x1:x,x2:x,y1:upper(x)+4,y2:lower(x)-4,tap:i+1===c.stub,showLabel:c.mainCount<=9});}}
+  if(c.mainCount){const skip=Math.max(1,Math.ceil(c.mainCount/12));for(let i=c.experimental?0:1;i<(c.experimental?c.mainCount+1:c.mainCount);i++)if(i%skip===0||i+1===c.stub||i===c.mainCount){const x=throat+(mouth-throat)*i/c.mainCount;g.marks.push({label:"S"+(i+1),x1:x,x2:x,y1:upper(x)+4,y2:lower(x)-4,tap:i+1===c.stub,endpoint:i===0||i===c.mainCount,showLabel:c.mainCount<=9||i===0||i===c.mainCount});}}
   const stubCount=c.pathCounts?.stub||0;
-  for(let i=1;i<stubCount;i+=Math.max(1,Math.ceil(stubCount/8))){const yy=lower(station)+(cap-lower(station))*i/stubCount;g.marks.push({label:"Stub "+(i+1),x1:left+4,x2:right-4,y1:yy,y2:yy,showLabel:false});}
+  if(stubCount>0)for(let i=c.experimental?0:1;i<(c.experimental?stubCount+1:stubCount);i+=Math.max(1,Math.ceil(stubCount/8))){const yy=lower(station)+(cap-lower(station))*i/stubCount;g.marks.push({label:"Stub "+(i+1),x1:left+4,x2:right-4,y1:yy,y2:yy,endpoint:i===0||i===stubCount,showLabel:!!c.experimental});}
   hornDriver(g,driveX,center,driveRadius,180);
   hornStation(g,station,atMouth?center:lower(station),
     `S${actual?c.stub:n+1} · ${atMouth?"stub / mouth":"closed stub"}`,atMouth?477:station,262);
@@ -337,8 +371,9 @@ function compound(scene,n,c){
   // Back-to-back passages on opposite faces of one common baffle. Each
   // closed leg is part of its horn's air volume, not a second wall at the tee.
   const y=140, drive=[298,300,290,304][n], r=22;
-  const frontStart=n===0?drive-31:n===1?207:n===2?184:172;
-  const rearEnd=n===3?423:drive+32;
+  const frontEntry=c.frontEntry??(n>0?2:1),rearEntry=c.rearEntry??(n===3?2:1);
+  const frontStart=frontEntry<=1?drive-r:n===1?207:n===2?184:172;
+  const rearEnd=rearEntry<=1?drive+r:423;
   const left=65, right=535;
   // Each main path has a single, straight taper. The offset closed legs
   // remain distinct from the widening run they tee into.
@@ -359,12 +394,12 @@ function compound(scene,n,c){
   if(c.front)inlineChamber(scene,drive,y,r,270,-1,{depth:19});
   if(c.rear)inlineChamber(scene,drive,y,r,270,1,{depth:18,kind:"rear-chamber"});
   hornDriver(scene,drive,y,r,270);
-  const frontCount=c.pathCounts?.front||0,rearCount=c.pathCounts?.rear||0,frontEntry=c.frontEntry??(n>0?2:1),rearEntry=c.rearEntry??(n===3?2:1);
+  const frontCount=c.pathCounts?.front||0,rearCount=c.pathCounts?.rear||0;
   const markPath=(count,entry,start,mid,end,low,high,prefix)=>{
-    for(let i=1;i<count;i++){
-      if(i%Math.max(1,Math.ceil(count/10))&&i+1!==entry)continue;
+    for(let i=c.experimental?0:1;i<(c.experimental?count+1:count);i++){
+      if(i%Math.max(1,Math.ceil(count/10))&&i+1!==entry&&i!==count)continue;
       const e=entry-1,t=i<=e&&e>0?start+(mid-start)*i/e:mid+(end-mid)*(i-e)/Math.max(1,count-e);
-      scene.marks.push({label:prefix+"S"+(i+1),x1:t,x2:t,y1:low(t),y2:high(t),tap:i+1===entry,showLabel:count<=7});
+      scene.marks.push({label:prefix+"S"+(i+1),x1:t,x2:t,y1:low(t),y2:high(t),tap:i+1===entry,endpoint:i===0||i===count,showLabel:count<=7||i===0||i===count});
     }
   };
   markPath(frontCount,frontEntry,frontStart,drive,right,x=>y+4,x=>frontThroat[1]+Math.max(0,(x-drive)/(right-drive))*(frontMouth[1]-frontThroat[1])-4,"F");
@@ -547,6 +582,25 @@ for(let i=0;i<4;i++){
   ][i]];
 }
 export const cabinetPreviewIds=Object.freeze(Object.keys(layouts));
+// For a horn without a verified fitted assembly, keep the actual acoustic
+// topology visible rather than showing disjoint measured strips. Dimensions
+// remain in the Size Model readouts; no schematic geometry enters the solver.
+export function drawConnectedHornExample(model,template,state){
+  const id=template?.id,data=Object.hasOwn(layouts,id)?layouts[id]:null;
+  if(!data||! /^(?:front-loaded|rear-loaded|od[12]?|sh[1-4]|ch[1-3]?)$/.test(id))return false;
+  const config={...chamberPreviewState(template,state),experimental:true,template,mainCount:state?.sections?.main?.length,
+    entry:state?.values?.entry_station,stub:state?.values?.stub_station,
+    pathCounts:Object.fromEntries(Object.entries(state?.sections||{}).map(([k,rows])=>[k,rows.length])),
+    frontEntry:state?.values?.front_entry_station,rearEntry:state?.values?.rear_entry_station};
+  model.replaceChildren(svg("title",{},(template.label||id)+" · connected illustrative cutaway"));
+  model.setAttribute("viewBox","0 0 600 280");
+  model.setAttribute("aria-label",(template.label||id)+" · connected illustrative cutaway; not to scale");
+  model.setAttribute("data-illustrative","true");model.setAttribute("data-connected-horn-example",id);
+  // Reuse chooser's common cabinet colors but keep the Experimental driver art.
+  model.setAttribute("class","hr-schematic-svg hr-model-cutaway hr-cabinet-preview");
+  drawHorn(model,scene=>data[0](scene,config),config);
+  return true;
+}
 export function renderCabinetPreview(template,state){
   const id=template?.id, data=Object.hasOwn(layouts,id)?layouts[id]:null;
   if(!data)return null;
@@ -571,9 +625,7 @@ export function renderCabinetPreview(template,state){
     drawHorn(cut,scene=>draw(scene,config),config);
   else draw(cut);
   const caption=document.createElement("figcaption");
-  const note=document.createElement("strong");
-  note.textContent="Example layout · not to scale";
-  caption.append(note,document.createTextNode(description));
+  caption.append(document.createTextNode(description));
   figure.append(cut,caption);
   return figure;
 }

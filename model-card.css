@@ -1,0 +1,78 @@
+/* One header treatment for all main response tiles. The model is distinct
+   by its frame, not a bespoke toolbar or an unrelated header palette. */
+.independent-model-workspace .hr-plot-header{min-height:calc(1.55rem + .26rem + 1px)}
+@media(any-pointer:coarse){.independent-model-workspace .hr-plot-header{min-height:calc(2rem + .26rem + 1px)}}
+#system-model-pane.hr-model-tile{
+  --hr-v-ink:var(--ink);--hr-v-dim:var(--muted);--hr-v-paper:var(--paper);--hr-v-line:var(--line);--hr-v-soft:var(--panel);
+  border:2px solid var(--line-strong);overflow:visible;position:relative;
+}
+#system-model-pane:has(.hr-model-menu[open]){z-index:5}
+#system-model-pane .hr-model-header{flex:none;flex-wrap:nowrap}
+#system-model-pane .hr-model-header #inspector-topology-caption{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+#system-model-pane .hr-model-menu{flex:none}
+#system-model-pane #model-views{
+  display:grid;gap:var(--hr-space-sm);min-width:12.5rem;max-width:min(20rem,calc(100vw - 1rem));
+  white-space:normal;
+}
+#system-model-pane #model-views button{width:auto;min-height:var(--hr-control-height);margin:0;white-space:nowrap}
+#system-model-pane #model-views .hr-model-menu-group{display:grid;gap:var(--hr-space-xs);padding-bottom:var(--hr-space-sm);border-bottom:1px solid var(--hr-format-divider)}
+#system-model-pane #model-views .hr-model-menu-pair,
+#system-model-pane #model-views #experimental-views:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:.2rem;margin:0}
+#system-model-pane #model-views #experimental-views button{border-radius:3px;margin:0}
+#system-model-pane #model-views .hr-model-menu-check:not([hidden]){display:flex;align-items:center;justify-content:flex-start;gap:.35rem;text-align:left;font-size:var(--hr-format-size-label);padding:.15rem .2rem;cursor:pointer;background:transparent;border-color:transparent}
+#system-model-pane #model-views .hr-model-menu-check:hover{background:var(--surface)}
+.hr-model-menu-checkmark{display:inline-grid;place-items:center;box-sizing:border-box;width:.85rem;height:.85rem;flex:none;border:1px solid var(--line-strong);border-radius:2px;background:var(--paper)}
+.hr-model-menu-check[aria-checked="true"] .hr-model-menu-checkmark{background:var(--accent);border-color:var(--accent)}
+.hr-model-menu-check[aria-checked="true"] .hr-model-menu-checkmark::after{content:"";width:.25rem;height:.43rem;box-sizing:border-box;border:solid var(--paper);border-width:0 .11rem .11rem 0;transform:translateY(-.04rem) rotate(45deg)}
+.hr-model-menu-label{font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);color:var(--hr-format-text)}
+.hr-model-menu-label small{font-weight:var(--hr-format-weight-normal);color:var(--hr-format-secondary)}
+.hr-model-footprint-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem}
+#system-model-pane #model-views .hr-model-footprint-grid button{display:flex;align-items:center;justify-content:center;gap:.3rem}
+.hr-model-size-icon{width:1rem;height:1rem;position:relative;border:1px solid currentColor;opacity:.65;flex:none;border-radius:1px}
+.hr-model-size-icon::after{content:"";position:absolute;inset:0 50% 50% 0;background:currentColor}
+[data-model-footprint="2x1"]>.hr-model-size-icon::after{right:0}
+[data-model-footprint="1x2"]>.hr-model-size-icon::after{bottom:0}
+[data-model-footprint="2x2"]>.hr-model-size-icon::after{right:0;bottom:0}
+/* The graph grid uses display:contents; model and ordered graphs are
+   siblings in the same auto-placement grid. Reserve model slots first. */
+.hr-response-panel{container:hr-response-layout/inline-size}
+.hr-response-panel .independent-model-workspace{--hr-model-width-effective:var(--hr-model-width,1)}
+.hr-response-panel .independent-model-workspace #system-model-pane{
+  grid-column:1 / span var(--hr-model-width-effective,1);
+  grid-row:1 / span var(--hr-model-height,1);
+}
+.hr-response-panel .independent-model-workspace .hr-visual-empty{grid-column:auto;grid-row:auto;align-self:start}
+@media(min-width:1001px) and (min-height:650px){
+  /* V110's grid uses intrinsic max-content track minima so tall trace
+     legends remain readable. A full-width model-only track otherwise has
+     nearly zero intrinsic height because its SVG is flex-sized. Reserve
+     one real chart-sized block per selected model row, plus the shared gap.
+     This is a floor, not a fixed track height: neighboring graphs may still
+     grow to fit their legends without clipping or resize feedback. */
+  #system-model-pane.hr-model-tile{
+    --hr-model-slot-floor:13.5rem;
+    min-block-size:calc(var(--hr-model-height,1) * var(--hr-model-slot-floor) + (var(--hr-model-height,1) - 1) * .5rem);
+  }
+  @container hr-response-layout (max-width:565px){
+    .hr-response-panel .independent-model-workspace{
+      grid-template-columns:minmax(0,1fr)!important;
+      --hr-tile-rows:var(--hr-tile-rows-one,1)!important;
+      --hr-model-width-effective:1;
+    }
+  }
+}
+@media(max-width:1000px),(max-height:649px){
+  #system-model-pane.hr-model-tile{min-height:calc(15rem * var(--hr-model-height,1) + .5rem * (var(--hr-model-height,1) - 1))}
+  #system-model-pane:is([data-footprint="1x2"],[data-footprint="2x2"]) #schematic>.hr-schematic-figure>.hr-schematic-svg,
+  #system-model-pane:is([data-footprint="1x2"],[data-footprint="2x2"]) #schematic-topology .hr-topology-svg{max-height:none;height:100%}
+}
+
+.hr-model-reference-warning .hr-plot-menu-trigger{color:#ad7a14;min-width:1.35rem;padding:0 .1rem}
+html[data-theme="dark"] .hr-model-reference-warning .hr-plot-menu-trigger{color:#e5b74d}
+.hr-model-reference-warning .hr-plot-menu-trigger span{display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;font-size:.72rem;font-weight:var(--hr-format-weight-title);width:.96rem;height:.96rem}
+.hr-model-reference-warning .hr-plot-menu-body{font-size:var(--hr-format-size-caption);line-height:1.35;white-space:normal;width:13.5rem}
+
+/* View explanations live inside the existing experimental reference note. */
+.hr-model-reference-warning .hr-plot-menu-body p{margin:0 0 var(--hr-space-sm)}
+.hr-model-reference-warning .hr-plot-menu-body p:last-child{margin:0}
+.hr-model-reference-warning .hr-plot-menu-body strong{font-weight:var(--hr-format-weight-label)}

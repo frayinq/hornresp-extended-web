@@ -375,8 +375,23 @@ function draftHornReference(base,state){
   }
   return {...base,previewKey:base.label+":"+n+":"+taps.join(",")+":"+(state.sections.stub?.length??0),nodes,edges,description};
 }
+function transmissionLineDiagram(id,template,state){
+  const loaded=id==="mass-loaded-transmission-line",name=loaded?"Mass-loaded transmission line":"Transmission line";
+  const rows=state?.sections?.main??template?.sections?.find(p=>p.group==="main")?.items??(loaded?[{a:350,b:350,l:60},{a:350,b:350,l:120},{a:80,b:80,l:18}]:[{a:350,b:350,l:60},{a:350,b:350,l:120}]);
+  const n=rows.length,entry=Math.max(2,Math.min(n,state?.values?.entry_station??2));
+  const stations=[...new Set([1,entry,n+1,...(n<=4?Array.from({length:n+1},(_,i)=>i+1):[]),...(loaded?[n]:[])])].sort((a,b)=>a-b);
+  const x=Object.fromEntries(stations.map((v,i)=>[v,9+82*i/(stations.length-1)]));
+  const maxArea=Math.max(1,...rows.flatMap(r=>[r.a,r.b])),w=a=>5+11*Math.sqrt(a/maxArea);
+  const nodes=stations.map(i=>i===1?close("s1",x[i],28,"S1 · closed"):i===n+1?mouth("s"+i,x[i],28,"Line mouth"):i===entry?joint("s"+i,x[i],28,"S"+i+" · driver"):station("s"+i,x[i],28,"S"+i));
+  const edges=stations.slice(1).map((b,i)=>{const a=stations[i];return duct("s"+a,"s"+b,b===a+1?"L"+a+(a<9?"":"–")+b:(b-a)+" segments",[],{startWidth:w(rows[a-1].a),endWidth:w(rows[b-2].b),labelOffset:14});});
+  nodes.push(driver("d",x[entry],59,"Driver","right","up"),air("direct",x[entry],90,"right","down"));
+  edges.push(driverLink("d","s"+entry),driverLink("d","direct"));
+  return model(name,"transmission-line","One driver face feeds the line at S"+entry+"; the closed leg and radiating line mouth retain their native path lengths. The opposite diaphragm face radiates directly.",nodes,edges,
+    loaded?"Connectivity only. The starter adds a smaller terminal tube as mass loading; actual segment geometry controls the response.":"Connectivity only. Both direct and line-mouth output may be combined.");
+}
 export function getTopologyDiagram(template,state) {
   const id=typeof template==="string"?template:template?.id;
+  if(["transmission-line","mass-loaded-transmission-line"].includes(id))return transmissionLineDiagram(id,template,state);
   const data=topologyDiagrams[String(id||"").toLowerCase()] ||
       topologyDiagrams[String(template?.topology||"").toLowerCase()] || null;
   if(!data)return null;

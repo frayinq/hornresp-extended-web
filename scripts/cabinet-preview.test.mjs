@@ -30,7 +30,9 @@ test("each existing topology has a distinct finite cabinet cutaway",()=>{
       const [picture,caption]=view.children;
       assert.equal(picture.attrs.role,"img");
       assert.equal(picture.attrs.viewBox,"0 0 600 280");
-      assert.match(caption.children[0].textContent,/not to scale/i);
+      assert.match(picture.children[1].textContent,/not to scale/i); // accessible, not a visible boilerplate caption
+      assert.equal(typeof caption.children[0],"string");
+      assert.doesNotMatch(caption.children[0],/not to scale/i);
       assert.equal(elements(picture).filter(part=>part.attrs["data-component"]==="driver").length,1,id);
       const shapes=picture.children.filter(child=>!["title","desc","defs"].includes(child.tag));
       const body=JSON.stringify(shapes);
