@@ -1,3 +1,4 @@
+const {createMenuSurface,bindMenuDismissal}=await import(new URL("./menu-surface.js"+new URL(import.meta.url).search,import.meta.url));
 /** Workspace-wide context menus. All application commands go through existing entry points. */
 const EDITABLE='textarea,input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel],input[type=password],input[type=number],[contenteditable]';
 const CONTROL='button,input,select,textarea,a[href],summary,[tabindex],[contenteditable]';
@@ -5,6 +6,44 @@ const isNumber=el=>el.matches('input[type=number]');
 const isTextControl=el=>el.matches('input,textarea');
 const isTextEditing=el=>el.isContentEditable || isTextControl(el);
 const plain=(value)=>String(value??'').replace(/\s+/g,' ').trim();
+// Compact labels rely on the menu heading for context. Preserve the original
+// description, action/availability, and keyboard semantics.
+const conciseContextLabels=Object.freeze({
+  'Cut field value':'Cut',
+  'Copy field value':'Copy',
+  'Paste field value':'Paste',
+  'Edit graph axes…':'Axes…',
+  'Graph axes…':'Axes…',
+  'Reset vertical axis':'Reset Y axis',
+  'Copy visible curves (CSV)':'Copy CSV',
+  'Export impedance (.zma)':'Export ZMA…',
+  'Export frequency response (.frd)':'Export FRD…',
+  'Hide this graph':'Hide graph',
+  'Copy selected text':'Copy selection',
+  'Open link in new tab':'Open in new tab',
+  'Copy link address':'Copy link',
+  'Close dialog':'Close',
+  'Switch to this tab':'Select',
+  'Copy tab name':'Copy name',
+  'Close tab':'Close',
+  'Open record editor…':'Record library…',
+  'Use metric units':'Metric',
+  'Use imperial units':'Imperial',
+  'Undo record edit':'Undo edit',
+  'Redo record edit':'Redo edit',
+  'Copy driver parameters':'Copy driver',
+  'Save record as…':'Save As…',
+  'Compare open records':'Compare records',
+  'New record…':'New…',
+  'Open record…':'Open…',
+  'Keyboard shortcuts':'Shortcuts'
+});
+export function contextMenuLabel(label){
+  if(Object.hasOwn(conciseContextLabels,label))return conciseContextLabels[label];
+  if(label.startsWith('Export ')&&label.endsWith(' (.csv)'))return 'Export CSV…';
+  return label;
+}
+
 function csvValue(value) {
   const label=String(value);
   // Comparison labels may be user-entered; keep them as text in spreadsheets.
@@ -29,18 +68,13 @@ export function graphCsv(graph) {
  */
 export function createWebContextMenu({
   doc=document, run=()=>{}, setStatus=()=>{}, workspaceState=()=>({}),
-  describeGraph=()=>null, editGraphAxes=()=>{}, resetGraphAxis=()=>{}, hideGraph=()=>{},
+  selectRecordTab=()=>{},renameRecordTab=()=>{},editRecordTab=()=>{},
+  describeGraph=()=>null, editGraphAxes=()=>{}, resetGraphAxis=()=>{}, resetSharedFrequency=null, hideGraph=()=>{},
   canSendToRew=()=>false, sendToRew=()=>{}, canExportCurve=()=>false, exportCurve=()=>{}, downloadGraphCsv=()=>{}
 }={}) {
   const win=doc.defaultView;
-  const menu=doc.createElement('div');
-  menu.tabIndex=-1;
-  menu.className='hr-context';
-  menu.setAttribute('role','menu');
-  menu.setAttribute('popover','manual');
-  menu.hidden=true;
+  const surface=createMenuSurface(doc,{className:"hr-context"}),menu=surface.element;
   let origin,host,notice,timer,keys=[];
-  const options=()=>[...menu.querySelectorAll('button:not(:disabled)')];
   const make=(label,action,disabled=false)=>({label,action,disabled});
   const line=null;
   const goodLink=/^(https?:|mailto:|tel:)$/;
@@ -147,41 +181,43 @@ export function createWebContextMenu({
     return list;
   }
 
-  function graphActions(panel) {
-    const graph=describeGraph(panel);
+  const graphFor=panel=>panel.rewGraphContext?.()??describeGraph(panel);
+  function graphActions(panel,axis) {
+    const graph=graphFor(panel);
     const name=graph?.label||panel.getAttribute('aria-label')||'Graph';
     const rows=[];
-    if(graph?.canEditAxes)rows.push(make('Edit graph axes',()=>editGraphAxes(panel,describeGraph(panel),origin)));
-    else rows.push(app('Graph axes','graph-axes'));
-    if(graph?.hasManualAxis)rows.push(make('Reset vertical axis',()=>resetGraphAxis(panel,describeGraph(panel))));
+    if(graph?.canEditAxes)rows.push(make('Edit graph axes',()=>graph.editAxes?graph.editAxes(origin,axis):editGraphAxes(panel,graphFor(panel),origin,axis)));
+    else if(!graph?.rewGraph)rows.push(app('Graph axes','graph-axes'));
+    if(graph?.canEditAxes)rows.push(make('Reset vertical axis',()=>graph.resetAxis?graph.resetAxis():resetGraphAxis(panel,graphFor(panel))));
+    if(graph?.canEditAxes&&axis==='x'&&!graph.rewGraph&&resetSharedFrequency)rows.push(make('Reset shared frequency range',resetSharedFrequency));
     if(graph?.traces?.length&&graph.visibleRange[0]>=0)rows.push(make('Copy visible curves (CSV)',()=>{
-      const live=describeGraph(panel), csv=live&&graphCsv(live);
+      const live=graphFor(panel), csv=live&&graphCsv(live);
       if(!csv)throw new Error('No visible graph data is available to copy.');
       return copy(csv,'Visible graph data copied as CSV.');
     }));
     if(graph&&canSendToRew(panel,graph))rows.push(make('Open in REW',()=>{
-      const live=describeGraph(panel);
+      const live=graphFor(panel);
       if(!live||!canSendToRew(panel,live))throw new Error('Run a simulation to open this graph in REW.');
       return sendToRew(panel,live);
     }));
     if(graph&&canExportCurve(graph))rows.push(make(graph.id==='impedance'?'Export impedance (.zma)':'Export frequency response (.frd)',()=>{
-      const live=describeGraph(panel);
+      const live=graphFor(panel);
       if(!live||!canExportCurve(live))throw new Error('Calculate compatible curves before exporting.');
       return exportCurve(live);
     }));
     if(graph?.traces?.length&&graph.visibleRange[0]>=0)rows.push(make('Export '+name.toLowerCase()+' (.csv)',()=>{
-      const live=describeGraph(panel), csv=live&&graphCsv(live);
+      const live=graphFor(panel), csv=live&&graphCsv(live);
       if(!csv)throw new Error('No visible graph data is available to export.');
       return downloadGraphCsv(live,csv);
     }));
-    rows.push(line,make('Hide this graph',()=>hideGraph(panel)));
+    if(graph?.canHide!==false)rows.push(line,make('Hide this graph',()=>hideGraph(panel)));
     return [name,rows];
   }
 
   function commands(el,dialog) {
     const editable=el.closest(EDITABLE);
     if(editable&&isTextEditing(editable)&&!editable.disabled) {
-      const label=plain(editable.labels?.[0]?.textContent||editable.getAttribute('aria-label'));
+      const label=plain(editable.getAttribute('aria-label')||editable.labels?.[0]?.textContent);
       return [label||'Edit field',editableActions(editable)];
     }
     const rows=[];
@@ -193,6 +229,8 @@ export function createWebContextMenu({
       return ['Link',[...rows,make('Open link in new tab',()=>win.open(url,'_blank','noopener,noreferrer')),
         make('Copy link address',()=>copy(url,'Link copied.'))]];
     }
+    const rewPanel=el.closest('.hr-rew-plot');
+    if(rewPanel?.rewGraphContext){const [name,items]=graphActions(rewPanel,el.closest('[data-axis-zoom]')?.dataset.axisZoom);return [name,[...rows,...items]];}
     if(dialog) {
       if(el.closest('.editor-preview-section')){
         const toggles=[...dialog.querySelectorAll('.editor-preview-views button')];
@@ -211,20 +249,18 @@ export function createWebContextMenu({
     if(tab){
       const button=tab.querySelector('.hr-record-tab');
       const caption=plain(tab.querySelector('.hr-record-tab-caption')?.textContent)||'Record';
-      if(button.getAttribute('aria-selected')!=='true')rows.push(click('Switch to this tab',button));
-      else if(!doc.getElementById('record-info')?.hidden)rows.push(make('Rename record',()=>{
-        const input=doc.querySelector('.hr-record-info-name');focus(input);input?.select();
-      }));
-      if(tab.dataset.recordKind==='record')rows.push(make('Duplicate record',()=>run('duplicate-record',{recordId:tab.dataset.recordId})));
+      const id=tab.dataset.recordId;
+      if(tab.dataset.selected!=='true')rows.push(make('Switch to this tab',()=>selectRecordTab(id)));
+      if(tab.dataset.kind!=='comparison')rows.push(make('Rename',()=>renameRecordTab(id)),make('Edit…',()=>editRecordTab(id)),make('Duplicate',()=>run('duplicate-record',{recordId:id})));
       rows.push(make('Copy tab name',()=>copy(caption,'Tab name copied.')),line,click('Close tab',tab.querySelector('.hr-record-tab-close')));
       return [caption,rows];
     }
     const panel=el.closest('.hr-plot[data-panel]');
-    if(panel){const [name,items]=graphActions(panel);return [name,[...rows,...items]];}
+    if(panel){const [name,items]=graphActions(panel,el.closest('[data-axis-zoom]')?.dataset.axisZoom);return [name,[...rows,...items]];}
     if(el.closest('#system-model-pane')){
       const alternate=doc.querySelector('#model-views button[aria-pressed=false]');
       if(alternate)rows.push(click('Show '+plain(alternate.textContent).toLowerCase(),alternate));
-      rows.push(app('Open record editor','record-editor'));
+      rows.push(app('Record library','record-editor'));
       return ['System model',rows];
     }
     const state=workspaceState();
@@ -245,9 +281,8 @@ export function createWebContextMenu({
     if(el.closest('#editor,#record-info')&&state.hasRecord) {
       if(state.canUndo)rows.push(app('Undo record edit','undo'));
       if(state.canRedo)rows.push(app('Redo record edit','redo'));
-      if(state.hasDriver)rows.push(app('Copy driver parameters','copy-driver'));
-      if(state.canUndo||state.canRedo||state.hasDriver)rows.push(line);
-      rows.push(app('Open record editor','record-editor'),app('Save record as','collect-project'));
+      if(state.canUndo||state.canRedo)rows.push(line);
+      rows.push(app('Record library','record-editor'),app('Save record as','collect-project'));
       return ['Record',rows];
     }
     if(el.closest('#record-compare')){
@@ -262,24 +297,11 @@ export function createWebContextMenu({
 
   function close(restoreFocus=false) {
     if(menu.hidden) return;
-    try {if(menu.matches(':popover-open'))menu.hidePopover();}catch {}
-    menu.hidden=true;menu.remove();
+    surface.close();menu.remove();
     if(restoreFocus)focus(origin);
   }
   function dedupeSeparators(rows) {
     return rows.filter((item,i)=>item||(i>0&&i<rows.length-1&&rows[i-1]));
-  }
-  function position(x,y) {
-    const viewport=win.visualViewport;
-    const left=viewport?.offsetLeft||0, top=viewport?.offsetTop||0;
-    const w=viewport?.width||win.innerWidth, h=viewport?.height||win.innerHeight;
-    const pad=8;
-    menu.style.maxWidth=Math.max(0,w-2*pad)+'px';
-    menu.style.maxHeight=Math.max(0,h-2*pad)+'px';
-    const box=menu.getBoundingClientRect();
-    const clamp=(n,low,high)=>Math.max(low,Math.min(n,high));
-    menu.style.left=clamp(x,left+pad,left+w-box.width-pad)+'px';
-    menu.style.top=clamp(y,top+pad,top+h-box.height-pad)+'px';
   }
   function open(el,x,y,keyboard=false) {
     close();
@@ -293,36 +315,24 @@ export function createWebContextMenu({
     menu.replaceChildren();
     const heading=doc.createElement('div');
     heading.className='hr-context-title';heading.textContent=name;heading.setAttribute('aria-hidden','true');
-    menu.append(heading);menu.setAttribute('aria-label',name+' context menu');
+    if(name!=='Dialog')menu.append(heading);menu.setAttribute('aria-label',name+' context menu');
     for(const item of dedupeSeparators(items)){
-      if(!item){const sep=doc.createElement('div');sep.setAttribute('role','separator');menu.append(sep);continue;}
-      const button=doc.createElement('button');
-      button.type='button';button.tabIndex=-1;button.setAttribute('role','menuitem');
-      button.textContent=item.label;button.disabled=item.disabled;
-      button.addEventListener('click',()=>{
+      if(!item){surface.appendSeparator();continue;}
+      const visibleLabel=contextMenuLabel(item.label);
+      surface.appendItem({label:visibleLabel,ariaLabel:visibleLabel!==item.label?item.label:null,disabled:item.disabled,onSelect:()=>{
         close(true);
         try {Promise.resolve(item.action()).catch(error=>result(error.message||'Could not run that command.',true));}
         catch(error){result(error.message||'Could not run that command.',true);}
-      });
-      menu.append(button);
+      }});
     }
-    host.append(menu);menu.hidden=false;
-    try {menu.showPopover?.();}catch{}
-    position(x,y);focus(keyboard?(options()[0]||menu):menu);
+    host.append(menu);surface.openAt({x,y},{focusItem:keyboard?"first":null});
+    if(!keyboard)focus(menu);
   }
   function keydown(event) {
     if(!menu.hidden) {
-      const items=options(), i=items.indexOf(doc.activeElement);
-      let next;
-      switch(event.key){
-        case 'Escape':event.preventDefault();event.stopImmediatePropagation();close(true);return;
-        case 'Tab':close(true);return;
-        case 'ArrowDown':next=i<0?0:(i+1)%items.length;break;
-        case 'ArrowUp':next=i<0?items.length-1:(i+items.length-1)%items.length;break;
-        case 'Home':next=0;break;
-        case 'End':next=items.length-1;break;
-      }
-      if(next!==undefined){event.preventDefault();event.stopPropagation();focus(items[next]);return;}
+      if(event.key==="Escape"){event.preventDefault();event.stopImmediatePropagation();close(true);return;}
+      if(event.key==="Tab"){close(true);return;}
+      if(surface.navigation(event))return;
     }
     if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10'&&!event.altKey&&!event.ctrlKey&&!event.metaKey)) {
       event.preventDefault();event.stopPropagation();
@@ -334,19 +344,17 @@ export function createWebContextMenu({
   function contextmenu(event) {
     if(event.defaultPrevented)return;
     const target=event.target?.closest?.('*')||doc.body;
+    // Badge filters own right-click as an exclusion gesture. Let their
+    // target listener run instead of opening the generic dialog menu.
+    if(target.closest?.('.hr-library-badge-filter'))return;
     event.preventDefault();
     if(menu.contains(target))return;
     const box=target.getBoundingClientRect();
     open(target,event.clientX||event.clientY?event.clientX:box.left,event.clientX||event.clientY?event.clientY:box.bottom);
   }
-  function outside(event){if(!menu.hidden&&!menu.contains(event.target))close();}
   function bind(target,type,fn,capture=true){target.addEventListener(type,fn,capture);keys.push(()=>target.removeEventListener(type,fn,capture));}
   bind(doc,'contextmenu',contextmenu);
   bind(doc,'keydown',keydown);
-  bind(doc,'pointerdown',outside);
-  bind(doc,'focusin',outside);
-  bind(doc,'close',event=>{if(event.target===host)close();});
-  bind(win,'resize',()=>close());
-  bind(win,'blur',()=>close(),false);
+  keys.push(bindMenuDismissal(doc,{isOpen:()=>!menu.hidden,contains:target=>menu.contains(target),close:()=>close(),onHostClose:target=>target===host}));
   return {close,destroy(){close();for(const unbind of keys)unbind();keys=[];notice?.remove();win.clearTimeout(timer);}};
 }

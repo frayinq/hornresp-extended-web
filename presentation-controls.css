@@ -1,0 +1,390 @@
+/* Presentation contract: the driver T/S fields are the reference for numeric
+   controls; the amplifier & radiation controls are the reference for buttons.
+   Keep layout-specific widths (a modal need not equal a different modal). */
+:root{
+  --hr-field-height:1.65rem;
+  --hr-field-font:var(--hr-format-size-body);
+  --hr-field-unit-font:var(--hr-format-size-caption);
+  --hr-field-number-width:6.2rem;
+  --hr-field-pad:.32rem;
+  --hr-menu-row-height:1.875rem;
+  --hr-menu-radius:var(--hr-surface-radius,6px);
+  --hr-menu-padding:var(--hr-space-xs,.25rem);
+  --hr-group-gap:var(--hr-space-md,.5rem);
+}
+
+/* Command menus use web-context-menu.css's shared surface. Specialized
+   warning notes remain the experimental-warning component. */
+html .hr-plot-menu-curve{gap:var(--hr-space-sm);align-items:center;color:inherit}
+html .hr-plot-menu-curves:not(:empty){margin-top:var(--hr-space-xs)}
+
+/* Shared T/S-style numeric surface, extended from the inspector to wizard,
+   axis limits, Xmax tools and signal dialogs. Fixed units do not need dividers. */
+html :is(#wizard,#web-xmax,#web-signal,.hr-axis-dialog) :is(.hr-unit-entry,.hr-axis-field):has(>input[type=number]){
+  display:inline-flex;align-items:center;gap:0;
+  max-width:100%;min-width:0;box-sizing:border-box;
+  border:1px solid var(--line-strong);border-radius:var(--hr-control-radius);
+  background:var(--hr-theme-input,var(--paper));padding:0;
+}
+html :is(#wizard,#web-xmax,#web-signal,.hr-axis-dialog) :is(.hr-unit-entry,.hr-axis-field):has(>input[type=number]):focus-within{
+  border-color:var(--accent);
+  outline:none;
+}
+html :is(#wizard,#web-xmax,#web-signal,.hr-axis-dialog) :is(.hr-unit-entry,.hr-axis-field)>input[type=number]{
+  flex:1 1 var(--hr-field-number-width);min-width:0!important;
+  min-height:var(--hr-field-height);height:auto;box-sizing:border-box;
+  border:0!important;background:transparent;padding:.13rem var(--hr-field-pad);
+  font-size:var(--hr-field-font);font-variant-numeric:tabular-nums;box-shadow:none;
+  appearance:textfield;-moz-appearance:textfield;
+}
+html :is(#wizard,#web-xmax,#web-signal,.hr-axis-dialog) :is(.hr-unit-entry,.hr-axis-field)>input[type=number]::-webkit-inner-spin-button,
+html :is(#wizard,#web-xmax,#web-signal,.hr-axis-dialog) :is(.hr-unit-entry,.hr-axis-field)>input[type=number]::-webkit-outer-spin-button{
+  -webkit-appearance:none;margin:0;
+}
+html :is(#wizard,#web-xmax,#web-signal,.hr-axis-dialog) :is(.hr-unit-entry,.hr-axis-field)>span.hr-input-unit:not([hidden]){
+  display:flex;align-items:center;flex:none;white-space:nowrap;
+  border:0!important;padding-inline:.16rem var(--hr-field-pad);
+  font-size:var(--hr-field-unit-font);color:var(--hr-format-secondary);
+}
+html :is(#wizard,#web-xmax,#web-signal,.hr-axis-dialog) :is(.hr-unit-entry,.hr-axis-field)>span.hr-input-unit[hidden]{display:none!important}
+html #wizard .hr-unit-entry>select{
+  flex:0 0 auto;width:auto;min-width:0;max-width:5.8rem;
+  min-height:var(--hr-field-height);height:auto;
+  border:0!important;border-inline-start:1px solid var(--line)!important;
+  border-radius:0 3px 3px 0;padding:.12rem 1.35rem .12rem .3rem;
+  font-size:var(--hr-field-unit-font);background-color:transparent;
+}
+html #wizard .hr-parameter-entry>input.editor-number{
+  width:var(--hr-aligned-number-width,5.25rem)!important;flex:0 1 var(--hr-aligned-number-width,5.25rem);min-width:0!important;
+}
+html #wizard .editor-numeric-row:has(>.hr-parameter-entry){
+  display:flex!important;flex-wrap:wrap;align-items:center;justify-content:flex-start;
+  width:fit-content;max-width:100%;gap:.24rem .5rem;
+}
+html #wizard .editor-numeric-row:has(>.hr-parameter-entry)>.hr-parameter-entry{flex:0 1 auto;order:0}
+html #wizard .editor-numeric-row:has(>.hr-parameter-entry)>.editor-range{
+  flex:0 1 8rem;min-width:3.5rem!important;width:8rem!important;max-width:100%;order:1;
+}
+html #wizard .hr-driver-grid .hr-driver-entry>input.editor-number{
+  width:var(--hr-aligned-number-width,var(--hr-field-number-width));flex:0 1 var(--hr-aligned-number-width,var(--hr-field-number-width));min-width:0;
+}
+html .hr-axis-dialog .hr-axis-field{width:100%;height:auto}
+html .hr-axis-dialog .hr-axis-field:has(input[aria-invalid=true]){border-color:var(--hr-theme-error-border,var(--error))}
+html .hr-axis-dialog .hr-axis-field>input.hr-axis-bound{height:auto;min-height:var(--hr-field-height);width:100%}
+html #web-xmax .hr-unit-entry>input[type=number]{width:6rem;flex:0 1 6rem}
+
+/* Dialog group headings and action bars share a compact rhythm. Keep wide
+   transfer and Wizard workspaces sized for their content, not forced equal. */
+html :is(#web-save-as,#web-recover-drafts,#web-credits,#spec-summary-dialog,#web-xmax,#web-signal,.hr-desktop-library-dialog,.hr-axis-dialog,.hr-graph-settings){
+  border-radius:var(--hr-surface-radius);box-sizing:border-box;
+  scrollbar-gutter:stable;
+}
+html :is(#web-save-as,#web-recover-drafts,#web-credits,#spec-summary-dialog,#web-xmax,#web-signal,.hr-desktop-library-dialog,.hr-axis-dialog,.hr-graph-settings) :is(h2,.hr-axis-title){
+  font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);line-height:1.25;
+}
+html :is(#web-save-as,#web-recover-drafts,#web-xmax,#web-signal,#spec-summary-dialog,.hr-axis-dialog) :is(.editor-actions,.spec-summary-actions,.hr-axis-controls){
+  border-top:1px solid var(--line);padding-top:var(--hr-space-sm);gap:var(--hr-space-sm);
+}
+html #web-save-as .hr-save-destination{
+  border:1px solid transparent;border-radius:var(--hr-control-radius);
+  padding:.36rem .4rem;margin:.1rem 0;
+}
+html #web-save-as .hr-save-destination:has(input:checked){
+  border-color:var(--line-strong);
+  background:var(--hr-theme-plot-button-on,var(--surface));
+}
+html #web-save-as .hr-save-destination small{color:var(--hr-format-secondary)}
+html .hr-desktop-library-dialog:not(.hr-driver-library) .hr-desktop-library-list{
+  border:1px solid var(--line-strong);padding:.25rem;background:var(--hr-theme-input,var(--paper));
+}
+html .hr-desktop-library-dialog:not(.hr-driver-library) .hr-desktop-library-list>option{padding:.32rem .42rem;border-radius:var(--hr-control-radius)}
+html :is(.hr-graph-settings-row,.hr-keys-row){align-items:center}
+html #web-rew-room-gain .hr-rew-routes [role=tab][aria-selected=true]{
+  border-color:var(--line-strong);background:var(--hr-theme-plot-button-on,var(--surface));
+}
+html #web-rew-room-gain :is(.hr-rew-process-card,.hr-rew-source-row){min-width:0}
+@media(pointer:coarse){html :is(.hr-web-menu-popup .hr-web-menu-item,.hr-context>button[role=menuitem]){min-height:2.5rem}}
+@media(forced-colors:active){html :is(.hr-web-menu-popup,.hr-context,.hr-plot-menu-body,.hr-topology-popup){background:Canvas;color:CanvasText;border-color:CanvasText}}
+
+/* Experimental is always discoverable; the toggle mirrors selected-drive
+   button styling and reveals only active feature settings. */
+html #app-settings #settings-model-view{
+  width:4rem;min-width:4rem;justify-self:start;font-weight:var(--hr-format-weight-label);
+}
+html #app-settings #settings-model-view[aria-pressed=true]{
+  color:var(--hr-theme-plot-button-ink,var(--ink));
+  background:var(--hr-theme-plot-button-on,var(--surface));
+  border-color:var(--accent);
+}
+.hr-settings-dependent-labels{
+  display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:.25rem;
+  color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-label);padding-inline:.22rem;
+}
+#app-settings :is(.hr-settings-precision-joined,.hr-settings-precision-labels){
+  grid-template-columns:minmax(0,1fr) minmax(7.8rem,1fr);
+}
+
+/* Acoustic R/X values retain signed, full engineering units. Compact station
+   names are used in narrow lanes; each checkbox still has its full accessible
+   label and hover hint. Column width is stable over a cursor gesture. */
+.hr-trace-label-compact{display:none}
+/* One legend lane policy for main and REW graphs; no more fixed graph-specific
+   minimum columns. Equal lanes adapt to the widest real label/readout pair. */
+html .hr-plot[data-panel] .hr-retained-trace-legend,
+html .hr-rew-plot .hr-retained-trace-legend,
+html .hr-plot .hr-retained-trace-legend{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,max(var(--hr-legend-lane,12rem),calc((100% - 1.5rem) / 4))),1fr));
+  column-gap:.5rem;
+}
+.hr-plot[data-panel=acoustic-impedance] .hr-trace-checkbox[data-compact-trace-label="true"]{container:hr-acoustic-trace / inline-size;}
+@container hr-acoustic-trace (max-width:15.5rem){
+  .hr-trace-label-full{display:none}
+  .hr-trace-label-compact{display:inline}
+  .hr-trace-label:has(.hr-trace-label-compact){flex:0 0 auto}
+}
+
+/* New Record: the same compact field and action language as the inspector.
+   Only its header/footer change on the Placement step; the radiation picker
+   itself is deliberately left untouched. */
+html #wizard[open]{
+  grid-template-rows:auto minmax(0,1fr) auto;box-sizing:border-box;
+}
+html #wizard>.editor-wizard-header{
+  display:flex;justify-content:space-between;align-items:baseline;
+  min-width:0;gap:.4rem .75rem;flex-wrap:wrap;
+  border-bottom:1px solid var(--line);padding:0 0 .5rem;
+}
+html #wizard .editor-wizard-header>.editor-wizard-heading{
+  margin:0;font-size:var(--hr-format-size-title);font-weight:var(--hr-format-weight-title);
+}
+html #wizard .editor-wizard-progress{
+  color:var(--hr-format-secondary);font-size:var(--hr-format-size-label);white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+html #wizard:not([data-wizard-stage="0"])>.editor-step{
+  padding:.55rem .35rem .45rem 0;align-content:start;
+}
+html #wizard>.editor-nav{
+  display:flex;align-items:center;gap:.4rem;justify-content:flex-end;
+  min-block-size:2.75rem;block-size:auto;max-block-size:none;
+  padding-block:.35rem 0;margin-block-start:.2rem;
+}
+html #wizard>.editor-nav>button{
+  min-height:1.9rem;padding:.2rem .6rem;font-size:var(--hr-format-size-body);white-space:nowrap;
+}
+html #wizard>.editor-nav>.editor-wizard-cancel{
+  margin-inline-end:auto;background:transparent;border-color:transparent;color:var(--hr-format-secondary);
+}
+html #wizard>.editor-nav>.editor-wizard-cancel:hover:not(:disabled){
+  color:var(--hr-format-text);border-color:var(--line);
+}
+html #wizard>.editor-nav>.editor-wizard-primary{
+  border-color:var(--accent);background:var(--hr-theme-plot-button-on,var(--surface));font-weight:var(--hr-format-weight-title);
+}
+html #wizard>.editor-nav>.editor-wizard-primary:hover:not(:disabled){
+  background:var(--hr-theme-button-hover,var(--panel));
+}
+/* The searchable topology tree uses the wizard's full layout groups. It is
+   mounted in the modal top layer, not behind the inert dialog backdrop. */
+html #wizard .editor-wizard-topology-field{
+  display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;
+  gap:.3rem .55rem;width:min(38rem,100%);max-width:100%;margin:.1rem 0 .65rem;
+}
+html #wizard .editor-wizard-topology-field>.editor-label{
+  font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);
+}
+html #wizard .editor-wizard-topology-field>.hr-topology-trigger{
+  display:flex;align-items:center;gap:.42rem;padding:.28rem .45rem;
+  min-height:2rem;width:100%;min-width:0;max-width:100%;text-align:start;
+  background:var(--hr-theme-input,var(--paper));border:1px solid var(--line-strong);
+  border-radius:var(--hr-control-radius);font:inherit;
+}
+html #wizard .editor-wizard-topology-field>.editor-select{max-width:100%}
+html #wizard .hr-topology-modal-popup[popover]{
+  position:fixed;inset:auto;margin:0;min-height:0;max-width:calc(100dvw - 1rem);
+  background:var(--hr-theme-input,var(--paper));border-color:var(--line-strong);
+}
+html #wizard .hr-topology-modal-popup[popover]:not(:popover-open){display:none}
+html #wizard .hr-topology-modal-popup[popover]:popover-open{display:flex}
+html #wizard .hr-topology-trigger[aria-expanded="true"]{
+  border-color:var(--accent);outline:1px solid var(--accent);
+}
+/* Only the type and chamber cards are compacted; no radiation styles are
+   overridden. A selected card retains its native radio and focus behavior. */
+html #wizard:not([data-wizard-stage="0"]) .editor-choice-set{
+  margin:.25rem 0 .5rem;padding:0;
+}
+html #wizard:not([data-wizard-stage="0"]) .editor-choice-set>legend{
+  font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-label);
+}
+html #wizard:not([data-wizard-stage="0"]) .editor-choice-grid{
+  gap:.35rem .45rem;
+}
+html #wizard:not([data-wizard-stage="0"]) .editor-choice-card{
+  min-height:2.15rem;padding:.35rem .48rem;gap:.42rem;
+}
+html #wizard[data-wizard-stage="1"] .editor-choice-grid{
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));
+}
+html #wizard[data-wizard-stage="1"] .editor-choice-card{
+  min-height:4rem;padding:.6rem;align-items:flex-start;
+}
+html #wizard .editor-compact-layout{gap:.7rem;align-items:start}
+html #wizard .editor-compact-controls{gap:.5rem;min-width:0}
+html #wizard .editor-compact-structure{
+  min-width:0;padding:.45rem .58rem;display:grid;gap:.4rem;
+  border-color:var(--line-strong);margin:0;
+}
+html #wizard .editor-compact-structure>legend,
+html #wizard .editor-wizard-review-section>legend{
+  font-weight:var(--hr-format-weight-title);font-size:var(--hr-format-size-section);color:var(--hr-format-text);padding-inline:.28rem;
+}
+html #wizard .editor-compact-structure .editor-path{
+  min-width:0;border:0;border-block-start:1px solid var(--line);
+  border-radius:0;padding:.4rem 0 .1rem;margin:0;
+}
+html #wizard .editor-compact-structure .editor-path>legend{
+  font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-label);padding-inline:0 .25rem;
+}
+html #wizard .editor-compact-structure :is(.editor-field.editor-numeric-field,.editor-field:has(>select)),
+html #wizard .editor-wizard-review-section :is(.editor-field.editor-numeric-field,.editor-field:has(>select)){
+  display:grid;grid-template-columns:minmax(4.6rem,7rem) minmax(0,1fr);align-items:center;
+  gap:.23rem .38rem;min-width:0;
+}
+html #wizard :is(.editor-compact-structure,.editor-wizard-review-section) .editor-field>.editor-label{
+  max-width:100%;min-width:0;font-size:var(--hr-format-size-label);line-height:1.25;
+  overflow-wrap:anywhere;
+}
+html #wizard :is(.editor-compact-structure,.editor-wizard-review-section) .editor-field>select{
+  width:auto;max-width:100%;min-width:0;justify-self:start;
+}
+html #wizard :is(.editor-compact-structure,.editor-wizard-review-section) .editor-numeric-row:has(>.hr-parameter-entry){
+  width:100%!important;max-width:100%;gap:.25rem .45rem;flex-wrap:wrap;
+}
+html #wizard :is(.editor-compact-structure,.editor-wizard-review-section) .editor-numeric-row>.hr-parameter-entry{
+  max-width:100%;min-width:0;flex:0 1 auto;
+}
+html #wizard .editor-compact-advanced{
+  padding:.35rem .42rem;margin:.1rem 0 0;border-color:var(--line);
+}
+html #wizard .editor-compact-advanced>summary{font-size:var(--hr-format-size-label);line-height:1.3}
+html #wizard .editor-preview-header{gap:.35rem .45rem;flex-wrap:wrap}
+html #wizard .editor-preview-header .editor-topology-diagram-title{font-size:var(--hr-format-size-label);min-width:0}
+html #wizard :is(.editor-topology-diagram-title,.editor-wizard-topology-label){display:flex;align-items:center;gap:.35rem;min-width:0}
+html #wizard :is(.editor-topology-diagram-title,.editor-wizard-topology-label) .hr-topology-name{overflow-wrap:anywhere}
+html #wizard .editor-live-path-row{grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:baseline;gap:.35rem .5rem}
+html #wizard .editor-live-path-description{color:var(--hr-format-secondary);overflow-wrap:anywhere}
+@media(max-width:500px){html #wizard .editor-live-path-row{grid-template-columns:minmax(0,1fr);gap:.1rem}}
+html #wizard .editor-preview-views{flex-wrap:wrap}
+html #wizard .editor-wizard-review-section{
+  min-width:0;padding:.46rem .58rem;margin:.1rem 0 .52rem;
+  border:1px solid var(--line-strong);border-radius:var(--hr-control-radius);
+}
+html #wizard .editor-wizard-review-section .editor-review{
+  grid-template-columns:minmax(6.5rem,11rem) minmax(0,1fr);
+  align-items:baseline;gap:.28rem .65rem;font-size:var(--hr-format-size-label);margin:.1rem 0;
+}
+html #wizard .editor-wizard-review-section .editor-review dt{font-weight:var(--hr-format-weight-label);color:var(--hr-format-secondary)}
+html #wizard .editor-wizard-review-section .editor-review dd{overflow-wrap:anywhere;color:var(--hr-format-text)}
+@media(max-width:500px){
+  html #wizard .editor-wizard-topology-field{grid-template-columns:minmax(0,1fr)}
+  html #wizard :is(.editor-compact-structure,.editor-wizard-review-section) .editor-field.editor-numeric-field,
+  html #wizard :is(.editor-compact-structure,.editor-wizard-review-section) .editor-field:has(>select){
+    grid-template-columns:minmax(4.25rem,6rem) minmax(0,1fr)
+  }
+  html #wizard .editor-wizard-review-section .editor-review{
+    grid-template-columns:minmax(5.5rem,7rem) minmax(0,1fr)
+  }
+}
+
+/* Shared compact inline help affordance, including native details summaries. */
+html :is(#wizard .hr-help-button,#web-rew-room-gain .hr-rew-smart-help summary.hr-help-button,.hr-driver-panel .hr-help-button,.hr-driver-help-button.hr-help-button){
+  display:inline-grid;place-items:center;align-content:center;justify-content:center;box-sizing:border-box;
+  width:1.65rem;height:1.65rem;min-width:1.65rem;min-height:1.65rem;padding:0!important;
+  font:600 .9rem/1 system-ui,-apple-system,"Segoe UI",sans-serif;
+  border:1px solid var(--line-strong);border-radius:var(--hr-control-radius,4px);
+  background:var(--hr-theme-button,var(--surface));color:var(--hr-theme-button-text,var(--ink));
+  cursor:pointer;list-style:none;
+}
+html #web-rew-room-gain .hr-rew-smart-help summary.hr-help-button{width:var(--hr-control-height);height:var(--hr-control-height);min-width:var(--hr-control-height);min-height:var(--hr-control-height)}
+html :is(.hr-help-button:hover,.hr-help-button[aria-expanded=true],details[open]>.hr-help-button){background:var(--hr-theme-button-hover,var(--surface));border-color:var(--accent)}
+html .hr-help-button:focus-visible{outline:2px solid var(--hr-theme-focus,var(--accent));outline-offset:1px}
+
+html .hr-driver-help-button.hr-help-button{width:1.35rem;height:1.35rem;min-width:1.35rem;min-height:1.35rem;font-size:.8rem}
+
+/* New Record: placement and both topology families share one setup page.
+   Only the list bodies and selected configuration can scroll on a normal
+   desktop; family headings, placement, and footer remain visible. */
+html #wizard[open]{
+  width:min(72rem,calc(100dvw - 1.25rem));height:min(44rem,calc(100dvh - 1.25rem));
+}
+html #wizard.editor-wizard-combined>.editor-step{
+  display:grid;grid-template-rows:auto minmax(0,1fr);gap:.4rem;overflow:hidden;
+  min-height:0;min-width:0;align-content:stretch;scrollbar-gutter:auto;
+}
+html #wizard .editor-wizard-combined-main{
+  display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);
+  gap:.7rem;min-height:0;min-width:0;
+}
+html #wizard .editor-wizard-family-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;min-height:0;min-width:0;
+}
+html #wizard .editor-wizard-family{
+  display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0;
+  border:1px solid var(--line);border-radius:var(--hr-control-radius);background:var(--paper);
+}
+html #wizard .editor-wizard-family-heading{
+  margin:0;padding:.42rem .52rem;font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);
+  border-bottom:1px solid var(--line);background:var(--panel);
+}
+html #wizard .editor-wizard-family-options{
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;min-height:0;min-width:0;
+  padding:.25rem;scrollbar-gutter:stable;
+}
+html #wizard .editor-wizard-family-subgroup{
+  margin:.44rem .28rem .13rem;color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-title);line-height:1.2;
+}
+html #wizard .editor-wizard-family-subgroup:first-child{margin-top:.13rem}
+html #wizard .editor-wizard-topology-choice{
+  display:flex;align-items:center;gap:.3rem;min-width:0;padding:.24rem .28rem;
+  min-height:1.75rem;border:1px solid transparent;border-radius:var(--hr-control-radius);
+  font-size:var(--hr-format-size-caption);line-height:1.24;cursor:pointer;
+}
+html #wizard .editor-wizard-topology-choice .editor-choice-radio{width:.85rem;height:.85rem}
+html #wizard .editor-wizard-topology-choice .hr-topology-code{width:2.8rem;font-size:var(--hr-format-size-caption)}
+html #wizard .editor-wizard-topology-choice .hr-topology-name{min-width:0;overflow-wrap:anywhere}
+html #wizard .editor-wizard-topology-choice:has(:checked){
+  border-color:var(--accent);background:color-mix(in srgb,var(--paper) 88%,var(--accent));
+}
+html #wizard .editor-wizard-topology-choice:has(:enabled):hover{
+  background:var(--hr-theme-button-hover,var(--panel));
+}
+html #wizard .editor-wizard-topology-choice:has(:focus-visible){outline:1px solid var(--accent);outline-offset:-1px}
+html #wizard .editor-wizard-topology-choice:has(:disabled){opacity:var(--hr-format-disabled-opacity);cursor:default}
+html #wizard .editor-wizard-combined-details{
+  display:flex;flex-direction:column;align-items:stretch;min-height:0;min-width:0;overflow:auto;
+  overscroll-behavior:contain;scrollbar-gutter:stable;padding-inline-end:.25rem;
+}
+html #wizard .editor-wizard-combined-details>.editor-preview-section{position:static;flex:none}
+html #wizard .editor-wizard-combined-details>.editor-compact-controls{flex:none}
+html #wizard.editor-wizard-combined .editor-angular-set{max-width:48rem;margin:0 0 .15rem;padding:0}
+html #wizard.editor-wizard-combined .editor-angular-set .editor-choice-hint{margin:.08rem 0 .18rem;font-size:var(--hr-format-size-caption)}
+html #wizard.editor-wizard-combined .editor-angular-ends{margin:.2rem .15rem .15rem;font-size:var(--hr-format-size-caption)}
+html #wizard.editor-wizard-combined .editor-angular-steps::before{inset:.74rem 0 auto}
+html #wizard.editor-wizard-combined .editor-angular-option{gap:.18rem;padding:.2rem .24rem}
+html #wizard.editor-wizard-combined .editor-angular-caption{gap:.06rem;font-size:var(--hr-format-size-caption)}
+html #wizard.editor-wizard-combined .editor-angular-angle{font-size:var(--hr-format-size-section)}
+html #wizard.editor-wizard-combined .editor-angular-caption small{font-size:var(--hr-format-size-caption)}
+@media(max-width:900px),(max-height:640px){
+  html #wizard.editor-wizard-combined>.editor-step{display:block;overflow:auto;scrollbar-gutter:stable}
+  html #wizard .editor-wizard-combined-main{grid-template-columns:minmax(0,1fr)}
+  html #wizard .editor-wizard-family-options{max-height:min(18rem,42dvh)}
+  html #wizard .editor-wizard-combined-details{overflow:visible;scrollbar-gutter:auto;padding-inline-end:0}
+}
+@media(max-width:560px){
+  html #wizard .editor-wizard-family-grid{grid-template-columns:minmax(0,1fr)}
+  html #wizard .editor-wizard-family-options{max-height:14rem}
+}
+@media(max-width:480px){
+  html #wizard.editor-wizard-combined .editor-angular-steps::before{inset:.9rem auto .9rem .84rem}
+  html #wizard.editor-wizard-combined .editor-angular-option{gap:.4rem;min-height:2rem}
+}

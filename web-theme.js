@@ -2,68 +2,70 @@
 export const THEME_STORAGE_KEY = "hornresp.web.theme.v1";
 const STUDIO_KEY="hornresp.web.theme.studio.v1";
 const DRAFT_KEY="hornresp.web.theme.draft.v1";
+const DRAFT_BASELINE_KEY="hornresp.web.theme.draft-baseline.v1";
 const traceLight=["#00729b","#aa4b19","#6b4f9a","#237449","#9a3659","#826200","#315db1","#a32930"];
 const traceDark=["#8cbfc6","#ffa66f","#c2a6fc","#6dd7a0","#f18ebb","#e9cf69","#a7afd3","#ff777f"];
 const groups=[
   ["Workspace",[
-    ["page","Page background","#ecf0f4","#181818","Space around the editor, schematic and charts."],
-    ["pane","Panel background","#ffffff","#212121","Main surface behind the editor and drawings."],
-    ["raised","Raised surface","#e8eef6","#282828","Secondary panels and small inset areas."],
-    ["top-bar","App bar background","#f8fafc","#2a2a2a","Top strip containing menus, the app name and the calculation indicator."],
-    ["section-bar","Section heading background","#e6edf6","#2a2a2a","Header strips above the system model, editor and graphs."],
-    ["status-bar","Status bar background","#f8fafc","#2a2a2a","Bottom strip that reports solver and file status."],
-    ["dialog","Dialog background","#ffffff","#212121","Wizard, help and other application dialogs."],
-    ["overlay","Dialog backdrop","#12243a55","#0b0b0bb5","Tint laid over the page when a modal is open. The final two digits control opacity."],
-    ["shadow","Dialog shadow","#15203140","#0b0b0bb0","Shadow behind a dialog. The final two digits control opacity."],
-    ["table-stripe","Alternating table rows","#f2f6fa","#252525","Tint on every other geometry row to make long tables easier to scan."],
-    ["table-divider","Geometry row divider","#dce4ec","#515151","Thin line separating rows in the compact geometry table."],
-    ["diagram-panel","Diagram card background","#f9fbfd","#232323","Background around each topology preview in the New Record wizard."],
+    ["page","Page background","#ecf0f4","#131313","Space around the editor, schematic and charts."],
+    ["pane","Panel background","#ffffff","#1b1b1b","Main surface behind the editor and drawings."],
+    ["raised","Raised surface","#e8eef6","#242424","Secondary panels and small inset areas."],
+    ["top-bar","App bar background","#f8fafc","#222222","Top strip containing menus, the app name and the calculation indicator."],
+    ["section-bar","Section heading background","#e6edf6","#242424","Header strips above the system model, editor and graphs."],
+    ["status-bar","Status bar background","#f8fafc","#222222","Bottom strip that reports solver and file status."],
+    ["dialog","Dialog background","#ffffff","#1b1b1b","Wizard, help and other application dialogs."],
+    ["overlay","Dialog backdrop","#00000066","#09090991","Tint laid over the page when a modal is open. The final two digits control opacity."],
+    ["shadow","Dialog shadow","#00000053","#0000008c","Shadow behind a dialog. The final two digits control opacity."],
+    ["table-stripe","Alternating table rows","#f2f6fa","#202020","Tint on every other geometry row to make long tables easier to scan."],
+    ["table-divider","Geometry row divider","#dce4ec","#424242","Thin line separating rows in the compact geometry table."],
+    ["diagram-panel","Diagram card background","#f9fbfd","#1e1e1e","Background around each topology preview in the New Record wizard."],
   ]],
   ["Text & controls",[
     ["ink","Main text","#172333","#f3f3f3","Primary page text, headings and many control labels."],
     ["muted","Secondary text","#4d5d71","#bdbdbd","Quiet labels, units, hints and status text."],
-    ["border","Panel border","#b8c4d2","#515151","Standard separators, panel outlines and section dividers."],
-    ["border-strong","Control border","#899cb1","#7b7b7b","Outline around editable fields and modal windows."],
-    ["accent","Control accent","#165a9d","#c3c3c3","Slider, checkbox and selected control accent color."],
-    ["focus","Keyboard focus ring","#145a95","#d5d5d5","Outline that shows where keyboard input will go."],
-    ["input","Input background","#ffffff","#1c1c1c","Background behind numeric, text and dropdown values."],
+    ["border","Panel border","#b8c4d2","#424242","Standard separators, panel outlines and section dividers."],
+    ["border-strong","Control border","#899cb1","#686868","Outline around editable fields and modal windows."],
+    ["accent","Control accent","#165a9d","#a9a9a9","Slider, checkbox and selected control accent color."],
+    ["focus","Keyboard focus ring","#145a95","#c4c4c4","Outline that shows where keyboard input will go."],
+    ["input","Input background","#ffffff","#161616","Background behind numeric, text and dropdown values."],
     ["input-text","Input text","#172333","#f3f3f3","Values entered in inputs and the selected text of dropdowns."],
+    ["calculated-text","Calculated values","#2c6784","#91bacb","Calculated T/S values and their inline provenance label."],
     ["select-arrow","Dropdown arrow","#4d5d71","#bdbdbd","Small chevron on a select box."],
-    ["button","Button background","#edf3fa","#303030","Ordinary command button fill."],
-    ["button-hover","Hovered button","#dbe9f8","#3e3e3e","Button fill when the pointer is over it."],
+    ["button","Button background","#edf3fa","#292929","Ordinary command button fill."],
+    ["button-hover","Hovered button","#dbe9f8","#353535","Button fill when the pointer is over it."],
     ["button-text","Button text","#172333","#f3f3f3","Text on ordinary command buttons."],
-    ["link","Links","#165a9d","#d0d0d0","Color for links not previously visited."],
+    ["link","Links","#165a9d","#c4c4c4","Color for links not previously visited."],
     ["visited","Visited links","#663b93","#d1bbfb","Color for links previously opened."],
   ]],
   ["Messages & tooltips",[
-    ["info","Information background","#f1f6fc","#282828","Quiet welcome and informational panel fill."],
+    ["info","Information background","#f1f6fc","#242424","Quiet welcome and informational panel fill."],
     ["warning-bg","Warning background","#fff4e1","#372e1b","Background behind solver or record warnings."],
     ["warning-ink","Warning text","#49371e","#f3d896","Text printed in warning panels."],
     ["warning-edge","Warning accent","#a5611a","#ddb159","Visible accent line alongside a warning."],
     ["error","Error text","#9b2525","#ff9ba1","Error text, including failed calculations and invalid driver values."],
     ["error-border","Invalid field border","#ad5056","#ff9ba1","Outline of a field that needs correcting."],
-    ["tooltip","Tooltip background","#f5f8fc","#2d2d2d","Floating help box shown for an editor control."],
+    ["tooltip","Tooltip background","#f5f8fc","#292929","Floating help box shown for an editor control."],
     ["tooltip-ink","Tooltip text","#172333","#f3f3f3","Text inside a floating help box."],
-    ["tooltip-border","Tooltip border","#576a7c","#7b7b7b","Outline separating a tooltip from the editor behind it."],
+    ["tooltip-border","Tooltip border","#576a7c","#686868","Outline separating a tooltip from the editor behind it."],
     ["tooltip-shadow","Tooltip shadow","#12243a33","#0b0b0b90","Soft edge behind a tooltip. Eight-digit hex adds opacity."],
   ]],
   ["Graphs",[
-    ["graph-panel","Graph card background","#ffffff","#212121","Surface behind the chart legend and its frame."],
-    ["graph-header","Graph heading background","#ffffff","#282828","Strip behind the graph title, controls and cursor readout."],
-    ["plot-surface","Plotting surface","#ffffff","#212121","Area behind grid lines and response traces."],
+    ["graph-panel","Graph card background","#ffffff","#1b1b1b","Surface behind the chart legend and its frame."],
+    ["graph-header","Graph heading background","#ffffff","#242424","Strip behind the graph title, controls and cursor readout."],
+    ["plot-surface","Plotting surface","#ffffff","#1b1b1b","Area behind grid lines and response traces."],
     ["plot-ink","Graph labels","#172333","#f3f3f3","Frequency and level tick labels and graph title."],
     ["plot-muted","Graph units and readouts","#4d5d71","#bdbdbd","Axis units, readouts and secondary legend text."],
     ["grid-minor","Minor grid lines","#d5dfe2","#383838","Fainter subdivisions between major graph ticks."],
     ["grid-major","Major grid lines","#aab9bf","#585858","Grid lines associated with the main graph ticks."],
     ["axes","Plot outline","#8d9da4","#7b7b7b","Outline around the plotted data bounds."],
     ["cursor","Graph cursor","#324e60","#bababa","Guide line that tracks the current sample."],
-    ["marker-ring","Cursor marker ring","#ffffff","#212121","Small ring around each sampled point; the center uses its trace color."],
-    ["plot-button-on","Selected graph toggle","#dcecf4","#383838","Fill of a selected graph toggle button."],
-    ["plot-button-hover","Selected graph toggle hover","#d4e9f3","#444444","Fill when hovering over a selected graph toggle."],
-    ["plot-button-line","Selected graph toggle border","#86acbd","#858585","Outline of selected graph toggles."],
-    ["plot-button-ink","Selected graph toggle text","#123b51","#f6f6f6","Text on a selected graph toggle."],
+    ["marker-ring","Cursor marker ring","#ffffff","#1b1b1b","Small ring around each sampled point; the center uses its trace color."],
+    ["plot-button-on","Selected graph toggle","#dcecf4","#303030","Fill of a selected graph toggle button."],
+    ["plot-button-hover","Selected graph toggle hover","#d4e9f3","#3b3b3b","Fill when hovering over a selected graph toggle."],
+    ["plot-button-line","Selected graph toggle border","#86acbd","#7c7c7c","Outline of selected graph toggles."],
+    ["plot-button-ink","Selected graph toggle text","#123b51","#ededed","Text on a selected graph toggle."],
     ...traceLight.map((light,i)=>["trace-"+(i+1),"Trace "+(i+1),light,traceDark[i],
-      "Curve, legend swatch and cursor marker for palette slot "+(i+1)+". Slots repeat after the eighth trace; dash styles remain independent."]),
+      "Simulator curve, trace label and cursor marker for palette slot "+(i+1)+". Slots repeat after the eighth trace; dash styles remain independent. REW measurement roles keep their own colors."]),
   ]],
   ["System schematic",[
     ["model-horn","Horn fill","#d7eaf4","#353535","Fill of the first horn path in the live size-changing system schematic."],
@@ -80,7 +82,7 @@ const groups=[
     ["model-muted","Schematic readout captions","#4d5d71","#bdbdbd","Path names and dimension captions beneath the schematic."],
   ]],
   ["Topology diagrams",[
-    ["topo-paper","Diagram background","#fbfdfe","#1e1e1e","Drawing surface in topology comparison diagrams."],
+    ["topo-paper","Diagram background","#fbfdfe","#181818","Drawing surface in topology comparison diagrams."],
     ["topo-border","Diagram frame","#b8c9d0","#515151","Outer frame around each topology drawing."],
     ["topo-ink","Diagram labels and stations","#203444","#f3f3f3","Main labels and node marks in the topology chooser."],
     ["topo-muted","Secondary diagram labels","#4d6371","#bdbdbd","Smaller edge labels, captions and notes."],
@@ -99,14 +101,20 @@ const groups=[
     ["topo-leader","Label leader line","#7b909b","#a0a0a0","Fine lines connecting a label to a diagram part."],
   ]],
   ["Menus",[
-    ["menu-bg","Menu panel background","#ffffff","#212121","Background of fly-out File, Settings and Help menus."],
+    ["menu-bg","Menu panel background","#ffffff","#1b1b1b","Background of fly-out application and context menus."],
     ["menu-ink","Menu text","#172333","#f3f3f3","Menu names and command labels."],
     ["menu-muted","Keyboard shortcuts","#4d5d71","#bdbdbd","Shortcut hints and secondary menu marks."],
-    ["menu-hover","Menu highlight","#dae5ef","#383838","Fill behind a hovered or open menu command."],
-    ["menu-line","Menu border and dividers","#b8c4d2","#515151","Popup outlines and lines between command groups."],
+    ["menu-hover","Menu highlight","#dae5ef","#353535","Fill behind a hovered or open menu command."],
+    ["menu-line","Menu border and dividers","#b8c4d2","#424242","Popup outlines and lines between command groups."],
     ["menu-shadow","Menu shadow","#00000040","#00000075","Shadow behind an open menu. Eight-digit hex adds opacity."],
   ]],
 ];
+// Preserve existing custom palettes when changing the built-in neutral
+// baseline. A default profile had no overrides; only customized profiles
+// inherit their old effective values before the new default is introduced.
+const LEGACY_DARK_BASELINE=Object.freeze({"page":"#181818","pane":"#212121","raised":"#282828","top-bar":"#2a2a2a","section-bar":"#2a2a2a","status-bar":"#2a2a2a","dialog":"#212121","table-stripe":"#252525","table-divider":"#515151","diagram-panel":"#232323","border":"#515151","border-strong":"#7b7b7b","accent":"#c3c3c3","focus":"#d5d5d5","input":"#1c1c1c","button":"#303030","button-hover":"#3e3e3e","link":"#d0d0d0","info":"#282828","tooltip":"#2d2d2d","tooltip-border":"#7b7b7b","graph-panel":"#212121","graph-header":"#282828","plot-surface":"#212121","marker-ring":"#212121","plot-button-on":"#383838","plot-button-hover":"#444444","plot-button-line":"#858585","plot-button-ink":"#f6f6f6","topo-paper":"#1e1e1e","menu-bg":"#212121","menu-hover":"#383838","menu-line":"#515151"});
+const THEME_BASELINE_KEY="hornresp.web.theme.baseline.v1";
+const THEME_BASELINE_REVISION="charcoal-v1";
 const fields = new Map(groups.flatMap(([group,rows])=>rows.map(([key,label,light,dark,tip])=>
   [key,{key,group,label,light,dark,tip}])));
 export const THEME_FIELDS = Object.freeze([...fields.values()].map(field=>Object.freeze({...field})));
@@ -189,6 +197,18 @@ export function readThemeProfiles(value) {
     return v&&v!==f[mode] ? [[key,v]] : [];
   }))]));
 }
+export function migrateLegacyThemeProfiles(value) {
+  let raw=value;
+  try { if(typeof raw==="string")raw=JSON.parse(raw); } catch { raw=null; }
+  const oldDark=raw?.dark;
+  const customized=oldDark&&Object.entries(oldDark).some(([key,value])=>{
+    const color=normalizeThemeHex(value),field=fields.get(key);
+    return color&&field&&color!==(LEGACY_DARK_BASELINE[key]??field.dark);
+  });
+  if(!customized)return readThemeProfiles({light:raw?.light,dark:{}});
+  const explicit=Object.fromEntries(Object.entries(oldDark).filter(([key,value])=>fields.has(key)&&normalizeThemeHex(value)));
+  return readThemeProfiles({light:raw?.light,dark:{...LEGACY_DARK_BASELINE,...explicit}});
+}
 const el=(tag,className,text)=>{
   const node=document.createElement(tag);
   if (className) node.className=className;
@@ -217,24 +237,33 @@ export function createThemeSettings({getTheme, setAppearance=()=>{}, setStatus=(
     return (selected==="light" || selected==="dark") ? selected : root.dataset.theme==="dark" ? "dark" : "light";
   };
   let profiles;
-  try { profiles=readThemeProfiles(localStorage.getItem(THEME_STORAGE_KEY)); }
-  catch { profiles=readThemeProfiles(null); }
+  let legacyBaseline=false;
+  try {
+    const saved=localStorage.getItem(THEME_STORAGE_KEY);
+    legacyBaseline=localStorage.getItem(THEME_BASELINE_KEY)!==THEME_BASELINE_REVISION;
+    profiles=legacyBaseline?migrateLegacyThemeProfiles(saved):readThemeProfiles(saved);
+    if(legacyBaseline){
+      // Write migrated overrides before recording the baseline version.
+      if(saved!==null)localStorage.setItem(THEME_STORAGE_KEY,JSON.stringify(profiles));
+      localStorage.setItem(THEME_BASELINE_KEY,THEME_BASELINE_REVISION);
+    }
+  }catch{profiles??=readThemeProfiles(null);}
   let studio={}, recovery=null;
   try { studio=JSON.parse(localStorage.getItem(STUDIO_KEY))||{}; } catch {}
-  try { recovery=JSON.parse(sessionStorage.getItem(DRAFT_KEY)); } catch {}
-  let draft=null, dialog=null, originalMode="light", editing="light", group=groups[0][0], rowHost, note, formStatus, preview, commit, popup, popupAnchor, accentSelect;
+  try { recovery=JSON.parse(sessionStorage.getItem(DRAFT_KEY));if(recovery&&sessionStorage.getItem(DRAFT_BASELINE_KEY)!==THEME_BASELINE_REVISION)recovery=migrateLegacyThemeProfiles(recovery); } catch {}
+  let draft=null, dialog=null, originalMode="light", editing="light", group=groups[0][0], rowHost, note, formStatus, preview, commit, popup, popupAnchor, accentSelect, groupTabs;
   const rememberStudio=()=>{
     studio={editing,group};
     try { localStorage.setItem(STUDIO_KEY,JSON.stringify(studio)); } catch {}
   };
   const clearRecovery=()=>{
     recovery=null;
-    try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
+    try { sessionStorage.removeItem(DRAFT_KEY);sessionStorage.removeItem(DRAFT_BASELINE_KEY); } catch {}
   };
   const protectDraft=()=>{
     if(JSON.stringify(draft)===JSON.stringify(profiles)){clearRecovery();return;}
     recovery=draft;
-    try { sessionStorage.setItem(DRAFT_KEY,JSON.stringify(draft)); } catch {}
+    try { sessionStorage.setItem(DRAFT_KEY,JSON.stringify(draft));sessionStorage.setItem(DRAFT_BASELINE_KEY,THEME_BASELINE_REVISION); } catch {}
   };
   const rendered=new Map(), errors=new Map();
   const uid="hr-theme-"+(++instance);
@@ -251,7 +280,7 @@ export function createThemeSettings({getTheme, setAppearance=()=>{}, setStatus=(
     }
     if(note && draft) {
       note.textContent= editing===mode ?
-        "Changes preview in the selected appearance. Apply to keep them, or Cancel to restore the previous appearance." :
+        "Live preview · Apply to save or Cancel to discard." :
         "Previewing the selected colors.";
     }
   }
@@ -296,11 +325,11 @@ export function createThemeSettings({getTheme, setAppearance=()=>{}, setStatus=(
     hideHelp();
     rowHost.replaceChildren();
     const [groupName,palette]=groups.find(([k])=>k===group)||groups[0];
-    const heading=el("h3","hr-theme-group-heading",groupName);
-    const header=el("div","hr-theme-column-head");
-    header.append(el("span",null,"Part of the interface"),el("span",null,"Color"),el("span",null,"Hex value"),el("span",null,""));
-    header.setAttribute("aria-hidden","true");
-    rowHost.append(heading,header);
+    rowHost.setAttribute("aria-labelledby",uid+"-group-"+groups.findIndex(([name])=>name===groupName));
+    for(const tab of groupTabs.children){const active=tab.dataset.group===group;tab.setAttribute("aria-selected",String(active));tab.tabIndex=active?0:-1;}
+    const fieldset=el("fieldset","hr-theme-palette");
+    fieldset.append(el("legend",null,groupName));
+    rowHost.append(fieldset);
     for(const [key] of palette) {
       const f=fields.get(key), fieldId=uid+"-"+editing+"-"+key, errorKey=editing+"/"+key;
       const line=el("div","hr-theme-color-row");
@@ -355,7 +384,8 @@ export function createThemeSettings({getTheme, setAppearance=()=>{}, setStatus=(
       help.addEventListener("focus",explain);
       help.addEventListener("blur",()=>hideHelp(name));
       help.addEventListener("click",()=>popupAnchor===name && popup?.matches(":popover-open") ? hideHelp(name) : explain());
-      line.append(name,picker,hex,reset);rowHost.append(line);
+      const color=el("div","hr-theme-color-field");color.append(picker,hex);
+      line.append(name,color,reset);fieldset.append(line);
     }
   }
   function changeAccent(id) {
@@ -402,8 +432,8 @@ export function createThemeSettings({getTheme, setAppearance=()=>{}, setStatus=(
     dialog=el("dialog","hr-theme-dialog");
     dialog.setAttribute("aria-labelledby",uid+"-title");
     const header=el("header","hr-theme-header");
-    const title=el("h2",null,"Theme");title.id=uid+"-title";
-    header.append(title,el("p",null,"Set exact colors for the light and dark interfaces. Hex values can include opacity.")); 
+    const title=el("h2",null,"Theme editor");title.id=uid+"-title";
+    header.append(title);
     const selectors=el("div","hr-theme-selectors");
     const select=(labelText,options,changed)=>{
       const label=el("label","hr-theme-select-label",labelText);
@@ -420,8 +450,18 @@ export function createThemeSettings({getTheme, setAppearance=()=>{}, setStatus=(
     accentSelect=select("Accent preset",[...accentPresets.map(([id,label])=>[id,label]),["custom","Custom"]],changeAccent);
     accentSelect.querySelector('option[value="custom"]').disabled=true;
     accentSelect.title="Change controls and highlights for this palette. Dark presets also tint workspace surfaces.";
-    const category=select("Color group",groups.map(([name])=>[name,name]),v=>{group=v;renderRows();rowHost.scrollTop=0;});
-    category.dataset.role="category";
+    groupTabs=el("div","hr-theme-groups");groupTabs.setAttribute("role","tablist");groupTabs.setAttribute("aria-label","Color groups");
+    function showGroup(name,focus=false){group=name;rememberStudio();renderRows();rowHost.scrollTop=0;if(focus)[...groupTabs.children].find(tab=>tab.dataset.group===name)?.focus();}
+    for(const [index,[name]] of groups.entries()){
+      const tab=el("button",null,name);tab.type="button";tab.id=uid+"-group-"+index;tab.dataset.group=name;
+      tab.setAttribute("role","tab");tab.setAttribute("aria-controls",uid+"-palette");tab.tabIndex=-1;
+      tab.addEventListener("click",()=>showGroup(name));groupTabs.append(tab);
+    }
+    groupTabs.addEventListener("keydown",event=>{
+      const i=groups.findIndex(([name])=>name===group),last=groups.length-1;
+      const next=event.key==="ArrowRight"?(i+1)%groups.length:event.key==="ArrowLeft"?(i+last)%groups.length:event.key==="Home"?0:event.key==="End"?last:null;
+      if(next!==null){event.preventDefault();showGroup(groups[next][0],true);}
+    });
     note=el("p","hr-theme-note");
     preview=el("div","hr-theme-sample");
     preview.setAttribute("aria-label","Sample of the selected palette");
@@ -433,8 +473,8 @@ export function createThemeSettings({getTheme, setAppearance=()=>{}, setStatus=(
     graph.setAttribute("aria-hidden","true");
     preview.append(graph);
     rowHost=el("section","hr-theme-rows");
-    rowHost.tabIndex=0;
-    rowHost.setAttribute("aria-label","Editable theme colors");
+    rowHost.id=uid+"-palette";rowHost.tabIndex=0;
+    rowHost.setAttribute("role","tabpanel");
     rowHost.addEventListener("scroll",()=>hideHelp());
     formStatus=el("p","hr-theme-form-status"," ");
     formStatus.setAttribute("aria-live","polite");
@@ -448,7 +488,7 @@ export function createThemeSettings({getTheme, setAppearance=()=>{}, setStatus=(
     const footer=el("footer","hr-theme-footer");footer.append(formStatus,buttons);
     popup=el("div","hr-theme-tooltip");
     popup.setAttribute("popover","manual");popup.setAttribute("aria-hidden","true");
-    dialog.append(header,selectors,note,preview,rowHost,footer,popup);
+    dialog.append(header,selectors,preview,groupTabs,rowHost,footer,popup);footer.prepend(note);
     dialog.addEventListener("cancel",event=>{event.preventDefault();discard();dialog.close();});
     dialog.addEventListener("close",()=>{if(draft) discard();});
     document.body.append(dialog);
@@ -464,7 +504,6 @@ export function createThemeSettings({getTheme, setAppearance=()=>{}, setStatus=(
     errors.clear();
     dialog.dataset.profile=editing;
     dialog.querySelector('[data-role="profile"]').value=editing;
-    dialog.querySelector('[data-role="category"]').value=group;
     renderRows();update();
     dialog.showModal();
     accentSelect.focus();

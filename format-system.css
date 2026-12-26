@@ -1,0 +1,719 @@
+/* Workshop coordinate system. This file owns format; domain styles own layout,
+   data visualization, semantic colors, and exceptional interaction shapes.
+   Use role classes directly in new components. Existing selectors in the
+   adapter groups are the migration bridge, not independent visual systems. */
+:root{
+ --hr-format-font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+ --hr-format-disabled-opacity:.56;
+ --hr-format-icon-font:1rem;
+ --hr-space-2xs:.125rem;--hr-space-xs:.25rem;--hr-space-sm:.375rem;--hr-space-md:.5rem;
+ --hr-space-lg:.75rem;--hr-space-xl:1rem;--hr-space-2xl:1.5rem;
+ --hr-format-size-caption:.75rem;--hr-format-size-label:.8125rem;--hr-format-size-body:.875rem;
+ --hr-format-size-section:.9375rem;--hr-format-size-title:1.0625rem;
+ --hr-body-leading:1.35;--hr-format-leading-tight:1.25;
+ --hr-format-weight-normal:400;--hr-format-weight-label:550;--hr-format-weight-title:650;
+ --hr-control-radius:5px;--hr-surface-radius:8px;--hr-format-popover-radius:7px;
+ --hr-control-height:1.75rem;--hr-table-control-height:var(--hr-control-height);
+ --hr-control-pad-block:.1875rem;--hr-control-pad-inline:.4375rem;
+ --hr-format-unit-width:4.4rem;--hr-format-unit-gap:0;--hr-format-icon-size:1.75rem;
+ --hr-format-select-end:1.5rem;--hr-format-select-unit-end:1.25rem;
+ --hr-format-number-width:5.4rem;--hr-format-number-min:calc(6ch + 2 * var(--hr-control-pad-inline));
+ --hr-format-value-lane:calc(var(--hr-format-number-width) + var(--hr-format-unit-width));
+ --hr-format-badge-height:1.125rem;--hr-format-row-height:2rem;
+ --hr-format-gutter:var(--hr-space-lg);--hr-format-section-gap:var(--hr-space-md);
+ --hr-format-text:var(--hr-theme-ink,var(--ink));
+ --hr-format-secondary:var(--hr-theme-muted,var(--muted));
+ --hr-format-field:var(--hr-theme-input,var(--paper));
+ --hr-format-field-text:var(--hr-theme-input-text,var(--ink));
+ --hr-format-border:var(--hr-theme-border-strong,var(--line-strong));
+ --hr-format-divider:var(--hr-theme-border,var(--line));
+ --hr-format-raised:var(--hr-theme-raised,var(--surface));
+ --hr-format-command:var(--hr-theme-button,var(--surface));
+ --hr-format-command-hover:var(--hr-theme-button-hover,var(--panel));
+ --hr-format-focus:var(--hr-theme-focus,var(--accent));
+ --hr-format-calculated:var(--hr-theme-calculated-text,#2c6784);
+ --hr-format-modal-backdrop:var(--hr-theme-overlay,#00000066);
+ --hr-format-modal-shadow:0 6px 20px color-mix(in srgb,var(--hr-theme-shadow,#00000055) 45%,transparent),0 24px 84px var(--hr-theme-shadow,#00000055);
+ --hr-format-risk:var(--hr-theme-error,#9b2525);
+ --hr-format-amber:#ad7a14;--hr-format-amber-text:#8f6515;
+}
+html[data-theme=dark],html[data-hr-theme=dark]{--hr-format-amber:#e5b74d;--hr-format-amber-text:#e5b74d}
+
+/* Role baseline: document flow and native controls share the same font.
+   Graph-coordinate text, icons and keyboard/code labels remain explicit exceptions. */
+html{font-family:var(--hr-format-font-family)}
+body{font-size:var(--hr-format-size-body);font-weight:var(--hr-format-weight-normal);line-height:var(--hr-body-leading);color:var(--hr-format-text)}
+html :is(label,.hr-format-label){font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);line-height:var(--hr-format-leading-tight)}
+html :is(small,.hr-format-secondary){font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-normal);line-height:var(--hr-body-leading);color:var(--hr-format-secondary)}
+
+/* Core controls. Numeric, text, textarea and select share one surface and
+   typography. The surrounding role can change width, never their visual format. */
+html :is(.hr-format-control,input:is([type=text],[type=search],[type=number]),input:not([type]),textarea,select:not([multiple]):not([size])):not(.hr-theme-color-chip,.hr-theme-color-input,.hr-web-menu-title,.hr-web-menu-item){
+ box-sizing:border-box;min-width:0;font-family:inherit;
+ font-size:var(--hr-format-size-body);font-weight:var(--hr-format-weight-normal);
+ line-height:var(--hr-format-leading-tight);border:1px solid var(--hr-format-border);
+ border-radius:var(--hr-control-radius);background-color:var(--hr-format-field);
+ color:var(--hr-format-field-text);padding:var(--hr-control-pad-block) var(--hr-control-pad-inline);
+}
+html :is(.hr-format-control,input:is([type=text],[type=search],[type=number]),input:not([type]),select:not([multiple]):not([size])):not(.hr-theme-color-chip,.hr-theme-color-input){
+ min-height:var(--hr-control-height);height:var(--hr-control-height);
+}
+/* Canonical single-select arrow. Reserve its own text-free lane, regardless
+   of compact numeric/table/toolbar padding; listboxes have no arrow. */
+html select:not([multiple]):is(:not([size]),[size="1"]){
+ appearance:none;
+ padding-inline-end:var(--hr-format-select-end)!important;
+ background-image:
+  linear-gradient(45deg,transparent 40%,var(--hr-format-secondary) 42% 66%,transparent 68%),
+  linear-gradient(-45deg,transparent 40%,var(--hr-format-secondary) 42% 66%,transparent 68%);
+ background-position:right .69rem center,right .44rem center;
+ background-size:.29rem .34rem,.29rem .34rem;background-repeat:no-repeat;
+}
+html select.hr-unit-select:not([multiple]):is(:not([size]),[size="1"]){
+ padding-inline-end:var(--hr-format-select-unit-end)!important;
+ background-position:right .55rem center,right .3rem center
+}
+@media(forced-colors:active){
+ html select:not([multiple]):is(:not([size]),[size="1"]){
+  appearance:auto;background-image:none;padding-inline-end:var(--hr-control-pad-inline)!important
+ }
+}
+html textarea{height:auto;min-height:calc(var(--hr-control-height)*2);resize:vertical}
+html :is(input[type=number],input[data-driver-provenance]){font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+html input[type=number]::-webkit-inner-spin-button,html input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+html :is(input[type=checkbox],input[type=radio]){accent-color:var(--accent);margin:0;flex:none}
+html :is(input,select,textarea,button,summary):focus-visible{outline:2px solid var(--hr-format-focus);outline-offset:2px}
+html input[data-driver-provenance=calculated]::placeholder,html .hr-driver-state[data-state=calculated],html input[data-value-state=calculated]{color:var(--hr-format-calculated)}
+html input[data-driver-provenance=calculated]::placeholder,html input[data-value-state=calculated]{font-weight:var(--hr-format-weight-normal);font-style:normal}
+html :is(input,select,textarea)[aria-invalid=true]{border-color:var(--hr-format-risk)}
+html :is(input,select,textarea,button):disabled{cursor:default;opacity:var(--hr-format-disabled-opacity)}
+html input[readonly]{cursor:default}
+
+/* Unit-field primitive. Derivation and units are explicit roles, not separate
+   field borders. The label matches the same typography everywhere. */
+/* Comparable stacked fields reserve the same value lane, while the suffix
+   sizes to its actual text/options. Absolute joined widths are not a layout
+   contract: unrelated compound controls keep their own intrinsic lanes. */
+.hr-format-aligned-values{--hr-aligned-number-width:var(--hr-format-number-width)}
+html .hr-format-aligned-values :is(.hr-driver-entry,.hr-parameter-entry,.hr-format-unit,.hr-unit-entry,.editor-strouhal-value,.editor-limit-value):has(>input[type=number]){
+ display:inline-flex;align-items:center;gap:0;inline-size:max-content;min-inline-size:0;max-inline-size:100%
+}
+html .hr-format-aligned-values :is(.hr-driver-entry,.hr-parameter-entry,.hr-format-unit,.hr-unit-entry,.editor-strouhal-value,.editor-limit-value)>input[type=number]{
+ flex:0 1 var(--hr-aligned-number-width);inline-size:var(--hr-aligned-number-width);min-inline-size:0;max-inline-size:100%
+}
+@container hr-controls (max-width:20rem){
+ .hr-format-aligned-values{--hr-aligned-number-width:4.6rem}
+}
+@container hr-controls (max-width:16rem){
+ .hr-format-aligned-values{--hr-aligned-number-width:4.1rem}
+}
+
+html :is(.hr-format-unit,.hr-unit-entry,.hr-driver-entry,.editor-strouhal-value,.editor-limit-value,.hr-rew-input-box):has(>input[type=number]){
+ border:1px solid var(--hr-format-border);border-radius:var(--hr-control-radius);
+ background:var(--hr-format-field);box-sizing:border-box;align-items:center;
+ min-height:var(--hr-control-height);gap:0;padding:0;min-width:0;max-width:100%;
+}
+html :is(.hr-format-unit,.hr-unit-entry,.hr-driver-entry,.editor-strouhal-value,.editor-limit-value,.hr-rew-input-box):has(>input[type=number]):focus-within{
+ border-color:var(--hr-format-focus);box-shadow:0 0 0 1px var(--hr-format-focus)
+}
+html :is(.hr-format-unit,.hr-unit-entry,.hr-driver-entry,.editor-strouhal-value,.editor-limit-value,.hr-rew-input-box)>input[type=number]{
+ border:0;outline:none;box-shadow:none;background:transparent;
+ color:var(--hr-format-field-text);font-size:var(--hr-format-size-body);
+ min-height:0;height:calc(var(--hr-control-height) - 2px);
+ padding:var(--hr-control-pad-block) var(--hr-control-pad-inline);
+ border-radius:var(--hr-control-radius);text-align:start;min-width:0
+}
+html :is(.hr-format-unit,.hr-unit-entry,.hr-driver-entry,.editor-strouhal-value,.editor-limit-value,.hr-rew-input-box)>input[type=number]:focus-visible{outline:none}
+html :is(.hr-format-unit,.hr-unit-entry,.hr-driver-entry,.editor-strouhal-value,.editor-limit-value)>span.hr-input-unit:not([hidden]){
+ border:0;white-space:nowrap;padding-inline:var(--hr-space-2xs) var(--hr-space-sm);
+ font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)
+}
+html :is(.hr-format-unit,.hr-unit-entry,.hr-driver-entry)>select.hr-unit-select{
+ border:0;border-inline-start:1px solid var(--hr-format-divider);
+ border-radius:0 var(--hr-control-radius) var(--hr-control-radius) 0;
+ background-color:transparent;height:calc(var(--hr-control-height) - 2px);min-height:0;
+ padding:var(--hr-control-pad-block) var(--hr-format-select-unit-end) var(--hr-control-pad-block) var(--hr-space-xs);
+ font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)
+}
+
+/* Commands and menus. Icon actions are compact affordances, not value inputs.
+   Existing semantic classes remain meaningful: primary, destructive, selected. */
+html :is(.hr-format-command,button):not(.hr-plot-menu-trigger,.hr-trace-toggle,.hr-record-tab,.hr-record-tab-close,.hr-record-tab-new,.hr-chart-axis-zone,.hr-rew-spin-button,.hr-rew-frequency-pick,.hr-theme-color-chip,.hr-theme-help,.hr-theme-info,.hr-theme-reset-one,.hr-library-entry-menu-trigger,.hr-experimental-note,.hr-axis-reset,.hr-web-menu-title,.hr-web-menu-item,.hr-menu-item){
+ font-family:inherit;font-size:var(--hr-format-size-body);font-weight:var(--hr-format-weight-label);
+ line-height:var(--hr-format-leading-tight);border-radius:var(--hr-control-radius);
+ min-height:var(--hr-control-height);padding:var(--hr-control-pad-block) var(--hr-control-pad-inline)
+}
+html :is(.hr-format-command-primary,[data-format-action=primary]){border-color:var(--accent);font-weight:var(--hr-format-weight-title);background:color-mix(in srgb,var(--accent) 13%,var(--hr-format-command))}
+html :is(.hr-format-command-primary,[data-format-action=primary]):hover:not(:disabled){background:color-mix(in srgb,var(--accent) 22%,var(--hr-format-command))}
+html :is(.hr-destructive-action,[data-format-action=destructive]){color:var(--hr-format-risk)}
+/* A standalone destructive command is always a visible button, not a red
+   text link. Context menu entries retain the menu's shared command surface. */
+html button:is(.hr-destructive-action,[data-format-action=destructive]):not([role=menuitem],[role=menuitemcheckbox],.hr-menu-item){
+ border:1px solid var(--hr-format-divider);background:var(--hr-format-command);color:var(--hr-format-risk)
+}
+html button:is(.hr-destructive-action,[data-format-action=destructive]):not([role=menuitem],[role=menuitemcheckbox],.hr-menu-item):hover:not(:disabled){
+ border-color:var(--hr-format-risk);background:color-mix(in srgb,var(--hr-format-risk) 9%,var(--hr-format-command))
+}
+html button:is(.hr-destructive-action,[data-format-action=destructive]):disabled{
+ color:var(--hr-format-secondary);opacity:var(--hr-format-disabled-opacity)
+}
+html :is(.hr-format-menu,.hr-confirm-popover,.hr-rew-context-popover,.hr-topology-popover,.hr-plot-menu-body):not(.hr-menu-surface){
+ font-size:var(--hr-format-size-label);line-height:var(--hr-body-leading);
+ border-radius:var(--hr-format-popover-radius);padding:var(--hr-space-xs);
+ border-color:var(--hr-format-divider);box-shadow:0 .4rem 1rem var(--hr-theme-shadow,#15203135)
+}
+html .hr-format-menu:not(.hr-menu-surface) :is(button,[role=menuitem]){
+ border-radius:var(--hr-control-radius);font-size:var(--hr-format-size-label);min-height:var(--hr-control-height)
+}
+html :is(.hr-format-icon-button,.hr-library-entry-menu-trigger,.hr-plot-menu-trigger){
+ font-family:inherit;line-height:1;display:inline-grid;place-items:center;border-radius:var(--hr-control-radius)
+}
+
+/* Typography and rhythm. Headings have three distinct visual tiers; secondary
+   lines describe only the selected object or state. No obsolete extra captions. */
+html :is(.hr-format-title,dialog h2,.hr-room-library-header h2,.hr-theme-header h2,.editor-wizard-heading){
+ font-size:var(--hr-format-size-title);font-weight:var(--hr-format-weight-title);line-height:var(--hr-format-leading-tight)
+}
+html :is(.hr-format-section-title,fieldset>legend,.editor-grid-caption,.editor-geometry>summary,.hr-room-profile-name,.hr-driver-library-heading,.hr-rew-card-title,.hr-settings-section-title){
+ font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);line-height:var(--hr-format-leading-tight)
+}
+html :is(.hr-format-label,.editor-label,.editor-direct-heading,.hr-settings-row>span,.hr-rew-processing-label,.hr-rew-smooth-control label,.hr-driver-variant-field>span,.hr-library-control label){
+ font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);line-height:var(--hr-format-leading-tight)
+}
+html :is(.hr-format-secondary,.editor-muted,.hr-room-library-count,.hr-room-phase-state,.hr-room-detail-caption,.hr-library-empty-state,.hr-driver-picker-secondary,.hr-rew-match-notice,.hr-settings-row small,.hr-theme-note,.hr-workspace-switch-row small){
+ font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-normal);line-height:var(--hr-body-leading);color:var(--hr-format-secondary)
+}
+html :is(.hr-format-group,.editor-inspector-panel>fieldset,.editor-inspector-panel>.editor-geometry,.hr-rew-process-card,.hr-rew-source-card,.hr-settings-group){
+ border-radius:var(--hr-surface-radius);padding:var(--hr-space-md);min-width:0;
+}
+html :is(.hr-format-stack,.editor-inspector-panel,.editor-direct-controls,.editor-model-settings,.hr-room-library-selected,.hr-room-library-browse,.hr-settings-section){
+ gap:var(--hr-format-section-gap);min-width:0
+}
+html :is(.hr-format-action-row,.editor-actions,.editor-nav,.hr-room-library-actions,.hr-room-library-management,.hr-rew-match-actions){
+ gap:var(--hr-space-sm);align-items:center
+}
+
+/* Badge roles are visually uniform. Their meaning and theme color remain local. */
+html :is(.hr-format-badge,.hr-badge,.hr-record-room-badge,.hr-room-phase-state,.hr-driver-picker-source,.hr-driver-picker-sle){
+ font-family:inherit;font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-label);
+ line-height:1.1;letter-spacing:0;min-height:var(--hr-format-badge-height);
+ display:inline-flex;align-items:center;box-sizing:border-box;white-space:nowrap;
+ border-radius:var(--hr-control-radius);padding:var(--hr-space-2xs) var(--hr-space-xs)
+}
+html :is(.hr-format-list-row,.hr-driver-picker-option,.hr-workspace-switch-row,.hr-recover-record){
+ font-size:var(--hr-format-size-label);line-height:var(--hr-body-leading);
+ padding:var(--hr-space-xs) var(--hr-space-md);min-height:var(--hr-format-row-height);
+ border-radius:var(--hr-control-radius)
+}
+html :is(.hr-format-list-row,.hr-driver-picker-option)[aria-selected=true]{outline:1px solid var(--accent);outline-offset:-1px}
+html .hr-room-library :is(.hr-room-profile-specs,.hr-driver-identity-specs){font-size:var(--hr-format-size-label);line-height:var(--hr-body-leading)}
+
+/* Application shell: three lanes, one compact rhythm, no arbitrary spacers.
+   Preserve wrap on small screens and the graph area's existing grid. */
+html .app-bar{
+ display:grid;grid-template-columns:max-content minmax(8rem,1fr) max-content;
+ align-items:center;gap:var(--hr-space-lg);padding:var(--hr-space-sm) var(--hr-format-gutter);
+ border-bottom:1px solid var(--hr-format-divider)
+}
+html .app-bar .identity{display:flex;align-items:center;min-width:0;gap:var(--hr-space-sm)}
+html .app-bar .identity h1{font-size:var(--hr-format-size-title);font-weight:var(--hr-format-weight-title);line-height:var(--hr-format-leading-tight);white-space:nowrap}
+html .app-bar .identity span{font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+html .app-bar .toolbar{display:flex;align-items:center;justify-content:flex-end;gap:var(--hr-space-md);min-width:0}
+html .app-bar :is(.app-units,.app-autosave){display:flex;align-items:center;gap:var(--hr-space-xs)}
+html .app-bar :is(.unit-field,.app-autosave>label){font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+html #web-app-menu :is(.hr-web-menu-title,[role=menuitem]){font-size:var(--hr-format-size-label);border-radius:var(--hr-control-radius)}
+html #record-strip-row .hr-record-tabstrip{padding:var(--hr-space-xs) var(--hr-format-gutter);gap:var(--hr-space-xs)}
+html .hr-record-tab-item{min-height:var(--hr-control-height);border-radius:var(--hr-control-radius)}
+html #inspector-tabs .editor-inspector-tabs{gap:var(--hr-space-xs);padding:var(--hr-space-xs)}
+html #editor{padding:var(--hr-space-md)}
+@media(max-width:900px){html .app-bar{display:flex;flex-wrap:wrap;gap:var(--hr-space-sm) var(--hr-space-md)}html .app-bar .identity{flex:1}html .app-bar .toolbar{flex:1 1 100%;justify-content:flex-start;flex-wrap:wrap}}
+@media(max-width:500px){html .app-bar .identity span{display:none}html .app-bar .toolbar{gap:var(--hr-space-xs)}}
+
+/* Modal and library shells. Preserve viewport fitting, scrolling and chart size. */
+html dialog:not(.hr-confirm-popover){border-radius:var(--hr-surface-radius);box-shadow:var(--hr-format-modal-shadow)}
+html dialog::backdrop{background:var(--hr-format-modal-backdrop)}
+html .hr-room-library-header{gap:var(--hr-space-md);padding-bottom:var(--hr-space-sm)}
+html .hr-room-library-body{gap:var(--hr-space-lg)}
+html .hr-room-library-footer{gap:var(--hr-space-md);padding-top:var(--hr-space-sm)}
+html .hr-room-library :is(.hr-library-layout-row,.hr-driver-view-row){gap:var(--hr-space-sm)}
+html .hr-room-library .hr-driver-picker-list{border-radius:var(--hr-control-radius)}
+html .hr-settings-row{gap:var(--hr-space-sm) var(--hr-space-md)}
+html .hr-workspace-switch-row{min-height:calc(var(--hr-control-height) + 1rem)}
+html .hr-workspace-rename{gap:var(--hr-space-sm)}
+
+/* Graph and System Model chrome only. Never target SVG, canvas, traces,
+   graph height, axes, chart tracks, legends, or drawing geometry. */
+html :is(.hr-plot-header,.hr-model-header,.response-bar) .hr-plot-heading,
+html :is(.hr-plot-header,.hr-model-header,.response-bar)>h2,
+html .response-bar>h2{font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);line-height:var(--hr-format-leading-tight)}
+html .hr-plot-menu-trigger{border-radius:var(--hr-control-radius);font-size:var(--hr-format-size-body)}
+html .hr-plot-menu-body:not(.hr-menu-surface){font-size:var(--hr-format-size-label)}
+html #open-graph-settings{font-size:var(--hr-format-size-label);min-height:var(--hr-control-height)}
+html :is(.hr-model-reference-warning,.hr-format-experimental-warning)>.hr-plot-menu-trigger{
+ color:var(--hr-format-amber);min-width:1.35rem;padding:0 .1rem
+}
+html :is(.hr-model-reference-warning,.hr-format-experimental-warning)>.hr-plot-menu-trigger>span{
+ display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;
+ font-size:.72rem;font-weight:var(--hr-format-weight-title);line-height:1;width:.96rem;height:.96rem
+}
+html .hr-format-experimental-warning{position:relative;flex:none;display:inline-block}
+html .hr-format-experimental-warning>.hr-plot-menu-body{
+ width:min(14rem,calc(100vw - 1rem));font-size:var(--hr-format-size-caption);line-height:var(--hr-body-leading);white-space:normal;
+ color:var(--hr-format-amber-text);padding:var(--hr-space-md)
+}
+html .hr-model-reference-warning>.hr-plot-menu-body{color:var(--hr-format-amber-text)}
+html .hr-port-nominal-warning :is(.hr-modern-port-choice,input,select){color:var(--hr-format-amber-text);accent-color:var(--hr-format-amber)}
+html .hr-port-choice-line{display:flex;align-items:center;gap:var(--hr-space-2xs);min-width:0}
+
+/* Migration adapters for the existing inspector, library, and Studio markup.
+   These aliases express the same roles; no surface has its own field scale. */
+html :is(#editor,#wizard) :is(.editor-inspector-panel,.editor-form,.editor-driver) :is(input[type=number],input[type=text],select:not(.hr-unit-select):not([size]),textarea):not(.hr-theme-color-input){
+ font-size:var(--hr-format-size-body);border-radius:var(--hr-control-radius)
+}
+html :is(#editor,#wizard) :is(.editor-inspector-panel,.editor-form,.editor-driver) :is(.hr-unit-entry,.hr-driver-entry,.hr-parameter-entry,.editor-strouhal-value,.editor-limit-value)>input[type=number]{
+ height:calc(var(--hr-control-height) - 2px);min-height:0;
+ font-size:var(--hr-format-size-body);padding:var(--hr-control-pad-block) var(--hr-control-pad-inline);
+ border:0;background:transparent;box-shadow:none
+}
+html :is(#editor,#wizard) :is(.editor-inspector-panel,.editor-form,.editor-driver) :is(.hr-unit-entry,.hr-driver-entry,.hr-parameter-entry)>select.hr-unit-select{
+ min-height:0;height:calc(var(--hr-control-height) - 2px);font-size:var(--hr-format-size-caption);
+ border-radius:0 var(--hr-control-radius) var(--hr-control-radius) 0
+}
+html :is(#editor,#wizard) :is(.editor-inspector-panel,.editor-form,.editor-driver) :is(.hr-unit-entry,.hr-driver-entry,.hr-parameter-entry)>span.hr-input-unit:not([hidden]){
+ font-size:var(--hr-format-size-caption);border:0;color:var(--hr-format-secondary)
+}
+html :is(#app-settings,#web-rew-room-gain,#web-signal,#web-xmax,.hr-room-library,.hr-theme-dialog,.hr-desktop-library-dialog) :is(input[type=text],input[type=search],select:not(.hr-unit-select):not([size]),textarea){
+ border-radius:var(--hr-control-radius);font-size:var(--hr-format-size-body);line-height:var(--hr-format-leading-tight)
+}
+html #web-rew-room-gain .hr-rew-input-box{
+ height:var(--hr-control-height);min-height:var(--hr-control-height);border-radius:var(--hr-control-radius)
+}
+html #web-rew-room-gain .hr-rew-input-box input[type=number]{font-size:var(--hr-format-size-body);height:100%;min-height:0}
+html :is(.hr-context,.hr-web-menu-list,.hr-web-menu-submenu,.hr-web-menu-commands){
+ border-radius:var(--hr-format-popover-radius);padding:var(--hr-space-xs);font-size:var(--hr-format-size-label)
+}
+html :is(.hr-context,.hr-web-menu-commands) button[role=menuitem]{
+ font-size:var(--hr-format-size-label);min-height:var(--hr-control-height);border-radius:var(--hr-control-radius)
+}
+/* The outer invalid-state border remains authoritative for joined fields. */
+html :is(.hr-format-unit,.hr-unit-entry,.hr-driver-entry):has(input[aria-invalid=true]:not([data-driver-provenance=conflict])){
+ border-color:var(--hr-format-risk)
+}
+/* All three libraries share a natural details card, not an empty stretched pane. */
+html .hr-room-library .hr-room-library-selected{
+ align-self:start;max-height:100%;min-height:0;overflow:auto;gap:var(--hr-space-sm)
+}
+html .hr-room-library .hr-room-profile-detail{flex:0 1 auto;min-height:0;overflow:auto;max-height:none}
+html .hr-room-library .hr-room-profile-detail[hidden]{display:none!important}
+html .hr-record-library-save-mode .hr-room-library-selected[data-save-state=new] .hr-record-library-save-fields{border:0;padding-top:0}
+html .hr-record-save-header{display:flex;align-items:center;justify-content:space-between;gap:var(--hr-space-xs)}
+html .hr-record-save-header>.hr-library-entry-actions{order:2;min-height:0}
+html .hr-record-save-header h3{margin:0;min-width:0}
+html .hr-record-library-save-fields>button[hidden]{display:none}
+html .hr-record-library-save-fields textarea{min-height:4.25rem}
+html .hr-room-library .hr-room-library-record p{font-size:var(--hr-format-size-caption)}
+/* Popup colors inherit from the current palette, even outside a plot card. */
+html .hr-format-experimental-warning>.hr-plot-menu-body{
+ --hr-v-paper:var(--hr-format-raised);--hr-v-line:var(--hr-format-divider);
+ background:var(--hr-format-raised);border-color:var(--hr-format-divider);
+}
+/* Direct enclosure groups share the label/value lane with chamber ratio
+   controls. A warning is a separate icon, never a word-breaking spacer. */
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"]{--hr-enclosure-label:clamp(6.2rem,22vw,7.2rem)}
+html #editor .hr-port-choice-line>.hr-modern-port-choice{flex:0 0 auto;white-space:nowrap}
+html #editor .hr-port-choice-line>.hr-modern-port-choice span{white-space:nowrap;overflow-wrap:normal}
+html #editor .hr-port-choice-line .hr-plot-menu-body{
+ inset-inline-start:0;inset-inline-end:auto;top:calc(100% + var(--hr-space-xs));z-index:50;
+ width:min(14rem,calc(100vw - 4rem));
+}
+
+/* Match the Graph settings header rhythm to other modal headers. Keep the
+   existing graph order and switches; group the reset actions explicitly. */
+html .hr-graph-settings-header{background:transparent;padding:0 0 var(--hr-space-md);border-bottom:1px solid var(--hr-format-divider);gap:var(--hr-space-md)}
+html .hr-graph-settings-header h2{font-size:var(--hr-format-size-title);font-weight:var(--hr-format-weight-title)}
+html .hr-graph-settings-header p{font-size:var(--hr-format-size-caption);line-height:var(--hr-body-leading)}
+html .hr-graph-settings-list-header{display:flex;flex-direction:column;align-items:stretch;gap:var(--hr-space-sm)}
+html .hr-graph-settings-list-title{display:flex;align-items:baseline;gap:var(--hr-space-md)}
+html .hr-graph-settings-reset-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--hr-space-xs);flex-wrap:wrap}
+html .hr-graph-settings-reset-actions>button[hidden]{display:none!important}
+
+html .hr-format-unit>input[type=number]{
+ min-height:0;height:calc(var(--hr-control-height) - 2px);border:0;box-shadow:none;background:transparent;
+}
+html .hr-graph-settings-row .hr-graph-settings-check{
+ font-size:var(--hr-format-size-label);line-height:var(--hr-body-leading)
+}
+
+/* V142 composition: app chrome is a single plane, distinctly separate from
+   the working surfaces. Keep existing menu categories and floating tabs. */
+html .hr-app-chrome{
+ position:relative;z-index:6;flex:none;min-width:0;
+ background:var(--hr-theme-top-bar,var(--hr-format-raised));
+ border-bottom:1px solid var(--hr-format-divider);box-shadow:none
+}
+html .hr-app-chrome .app-bar{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--hr-space-md);
+ min-height:2.85rem;padding:var(--hr-space-sm) var(--hr-format-gutter);border:0;background:transparent
+}
+html .hr-app-chrome .hr-app-left-group{
+ display:flex;align-items:center;flex-wrap:wrap;gap:var(--hr-space-sm);min-width:0;
+ border:1px solid var(--hr-format-border);border-radius:var(--hr-surface-radius);
+ background:var(--hr-format-raised);padding:0 var(--hr-space-sm);min-height:calc(var(--hr-control-height) + 2px)
+}
+html .hr-app-chrome .identity{display:flex;align-items:center;margin:0;min-width:0;padding-inline:var(--hr-space-xs);flex:0 0 auto}
+html .hr-app-chrome .identity h1{font-weight:var(--hr-format-weight-title);letter-spacing:-.025em;font-size:var(--hr-format-size-title)}
+html .hr-app-chrome #web-app-menu{margin:0;padding:0;align-self:center;padding-inline-start:var(--hr-space-xs)}
+html .hr-app-chrome .toolbar{justify-content:flex-end;gap:var(--hr-space-md);flex:0 1 auto;min-width:0;margin:0}
+html .hr-app-chrome .toolbar :is(.app-units,.app-autosave){gap:var(--hr-space-xs)}
+html .hr-app-chrome .toolbar :is(.app-units,.app-autosave)>label{font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);color:var(--hr-format-secondary)}
+html .hr-app-chrome #record-strip-row{background:transparent;border:0}
+html .hr-app-chrome #record-strip-row .hr-record-tabstrip{
+ background:transparent;border:0;gap:var(--hr-space-xs);padding:var(--hr-space-xs) var(--hr-format-gutter) var(--hr-space-md)
+}
+html .hr-app-chrome .hr-record-tab-item{
+ min-height:2rem;border:1px solid transparent;border-radius:var(--hr-surface-radius);
+ background:color-mix(in srgb,var(--hr-format-raised) 82%,var(--paper));color:var(--hr-format-secondary)
+}
+html .hr-app-chrome .hr-record-tab-item[data-selected=true]{
+ border-color:var(--hr-format-border);background:var(--paper);color:var(--hr-format-text);
+ box-shadow:0 1px 3px color-mix(in srgb,var(--hr-format-text) 9%,transparent)
+}
+html .hr-app-chrome .hr-record-tab-item:not([data-selected=true]):hover{background:var(--hr-format-command-hover);color:var(--hr-format-text)}
+html .hr-app-chrome .hr-record-tab-item .hr-record-tab{font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);padding-inline:var(--hr-space-md)}
+html .hr-app-chrome .hr-record-tab-item[data-selected=true] .hr-record-tab{font-weight:var(--hr-format-weight-title)}
+html .hr-app-chrome .hr-record-tab-new{border:1px solid var(--hr-format-divider);border-radius:var(--hr-surface-radius);background:var(--hr-format-raised);margin-inline-start:var(--hr-space-xs)}
+html .hr-app-chrome .hr-record-tab-new[aria-expanded=true]{background:var(--hr-format-command-hover);border-color:var(--accent)}
+@media(max-width:900px){
+ html .hr-app-chrome .app-bar{display:flex;flex-wrap:wrap;gap:var(--hr-space-sm);padding:var(--hr-space-sm) var(--hr-space-md)}
+ html .hr-app-chrome .hr-app-left-group{max-width:100%}
+ html .hr-app-chrome .toolbar{flex:0 1 auto;flex-wrap:wrap;max-width:100%}
+}
+
+/* Inspector composition follows one section shell and one value lane.
+   Each domain retains its necessary module layout, choice semantics and
+   actual measurement labels. The very first section now starts consistently. */
+html #editor{
+ --hr-inspector-label-lane:clamp(5.2rem,22vw,7.2rem);--hr-inspector-value-lane:var(--hr-format-value-lane);--hr-inspector-row-gap:var(--hr-space-xs);
+ padding:var(--hr-space-md) var(--hr-space-md) var(--hr-space-lg);
+}
+html #editor .editor-inspector-panel{display:grid;gap:var(--hr-space-lg)}
+html #editor .editor-inspector-panel[hidden]{display:none!important}
+html #editor .editor-inspector-panel> :is(fieldset,.editor-geometry){
+ margin:0;padding:var(--hr-space-md) var(--hr-space-lg) var(--hr-space-lg);
+ min-width:0;max-width:100%;border:1px solid var(--hr-format-divider);border-radius:var(--hr-surface-radius);
+ background:color-mix(in srgb,var(--paper) 94%,var(--hr-format-raised))
+}
+html #editor .editor-inspector-panel>fieldset>legend,
+html #editor .editor-inspector-panel>.editor-geometry>summary{
+ color:var(--hr-format-text);font-family:inherit;font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);
+ line-height:var(--hr-format-leading-tight);padding:0 var(--hr-space-xs);margin-inline-start:0
+}
+html #editor .editor-inspector-panel :is(.editor-label,.editor-direct-heading,.hr-driver-grid tbody th,.editor-maximum-option,.editor-signal-panel label){
+ font-family:inherit;font-size:var(--hr-format-size-label);line-height:var(--hr-format-leading-tight);font-weight:var(--hr-format-weight-label)
+}
+html #editor .editor-inspector-panel :is(.editor-direct-heading,.editor-grid-caption,.hr-driver-grid caption){
+ font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);color:var(--hr-format-text)
+}
+html #editor .editor-inspector-panel .editor-muted{font-size:var(--hr-format-size-caption);line-height:var(--hr-body-leading)}
+html #editor .editor-inspector-panel .editor-enclosure-configuration{display:grid;gap:var(--hr-inspector-row-gap)}
+html #editor .editor-enclosure-configuration .editor-enclosure-topology-row{gap:var(--hr-space-md)}
+html #editor .editor-enclosure-configuration .editor-enclosure-topology-row .editor-field>.editor-label{font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label)}
+html #editor .editor-enclosure-configuration .hr-topology-trigger{min-height:var(--hr-control-height);height:auto;padding:var(--hr-control-pad-block) var(--hr-control-pad-inline);font-size:var(--hr-format-size-body)}
+html #editor .editor-enclosure-configuration .editor-enclosure-space{min-width:0}
+html #editor .editor-enclosure-configuration .editor-advanced-enclosure{display:flex;align-items:center;flex-wrap:wrap;gap:var(--hr-space-md);border-top:1px solid var(--hr-format-divider);padding-top:var(--hr-space-sm);margin-top:var(--hr-space-2xs)}
+html #editor .editor-advanced-enclosure :is(label,small){display:inline-flex;align-items:center;gap:var(--hr-space-xs);min-height:var(--hr-control-height);margin:0;font-size:var(--hr-format-size-label);line-height:var(--hr-format-leading-tight)}
+html #editor .editor-advanced-enclosure small[hidden]{display:none!important}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"]{--hr-enclosure-label:var(--hr-inspector-label-lane);--hr-enclosure-value:var(--hr-inspector-value-lane)}
+html #editor .editor-driver .hr-driver-grid{width:100%;max-inline-size:none}
+html #editor .editor-driver .hr-driver-grid col:nth-child(1){width:var(--hr-inspector-label-lane)!important}
+html #editor .editor-driver .hr-driver-grid .hr-driver-entry{inline-size:max-content;min-width:0;max-width:100%}
+html #editor .editor-driver .hr-driver-grid .hr-driver-entry>input.editor-number{flex:0 1 var(--hr-aligned-number-width);min-width:0;inline-size:var(--hr-aligned-number-width)}
+html #editor .editor-driver .hr-driver-field-line{display:flex;align-items:center;gap:var(--hr-space-sm);min-width:0}
+html #editor .editor-driver .hr-driver-grid :is(th,td){padding-block:var(--hr-space-2xs);font-size:var(--hr-format-size-label)}
+html #editor .editor-inspector-panel .editor-signal-panel .hr-unit-entry,
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field>.editor-numeric-row>.hr-parameter-entry{
+ min-width:0;max-width:100%
+}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field{
+ display:grid;grid-template-columns:var(--hr-inspector-label-lane) minmax(0,1fr);gap:var(--hr-space-sm);align-items:center
+}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field .hr-parameter-entry{inline-size:max-content}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field .hr-parameter-entry>input{flex:0 1 var(--hr-aligned-number-width)!important;width:var(--hr-aligned-number-width)!important;min-width:0!important}
+@media(max-width:480px){html #editor{--hr-inspector-label-lane:4.5rem;--hr-inspector-value-lane:var(--hr-format-value-lane)}}
+
+/* Consistent semantic topology badges in chooser, wizard, and libraries.
+   Existing family colors encode direct radiators vs horns; no rainbow mapping. */
+html .hr-topology-code,
+html .hr-local-record-library .hr-library-row-badge.hr-topology-code{
+ width:auto;min-width:2.75rem;max-width:none;justify-content:center;
+ font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-title);letter-spacing:0;
+ color:var(--badge-ink,var(--hr-format-text));background:var(--badge-bg,var(--hr-format-raised));
+ border-color:var(--badge-border,var(--hr-format-divider));border-radius:var(--hr-control-radius)
+}
+html .hr-topology-trigger .hr-topology-code{margin-inline-end:var(--hr-space-xs)}
+html .hr-record-room-badge{--badge-bg:color-mix(in srgb,var(--hr-format-text) 8%,var(--paper));--badge-border:var(--hr-format-border);--badge-ink:var(--hr-format-text);font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-label);border-radius:var(--hr-control-radius)}
+html .hr-record-room-badge[data-enabled=false]{--badge-bg:var(--hr-format-raised);--badge-border:var(--hr-format-divider);--badge-ink:var(--hr-format-secondary);background:var(--badge-bg);color:var(--badge-ink);border-color:var(--badge-border);font-weight:var(--hr-format-weight-label)}
+/* Library actions are attached to their real objects: list selection above
+   the rows, selected-item actions beside the detail actions. */
+html .hr-library-select-multiple{font-size:var(--hr-format-size-caption);margin-inline-start:auto;white-space:nowrap}
+html .hr-room-library-management .hr-library-entry-actions{margin-inline-start:auto;min-height:0}
+html .hr-library-layout-row .hr-library-bulk-actions,
+html .hr-driver-view-row .hr-library-bulk-actions{flex:1 0 100%;justify-content:flex-end;border-top:1px solid var(--hr-format-divider);padding-top:var(--hr-space-xs)}
+html .hr-library-select-multiple[hidden]{display:none!important}
+html .hr-room-library .hr-library-entry-menu-trigger{min-width:1.75rem;min-height:1.75rem}
+
+/* New Record composition: the same data and choice order, presented as
+   a continuous configuration workspace with a clearly framed preview. */
+html #wizard.editor-wizard-combined{
+ border-radius:var(--hr-surface-radius);padding:var(--hr-space-lg);
+}
+html #wizard.editor-wizard-combined .editor-angular-set{
+ border:1px solid var(--hr-format-divider);border-radius:var(--hr-surface-radius);padding:var(--hr-space-md) var(--hr-space-lg);max-width:none;margin:0 0 var(--hr-space-md);
+ background:color-mix(in srgb,var(--paper) 92%,var(--hr-format-raised))
+}
+html #wizard.editor-wizard-combined .editor-angular-set>legend{
+ font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);padding:0 var(--hr-space-xs)
+}
+html #wizard.editor-wizard-combined .editor-angular-caption{
+ font-size:var(--hr-format-size-label);line-height:var(--hr-format-leading-tight)
+}
+html #wizard.editor-wizard-combined .editor-angular-caption small{font-size:var(--hr-format-size-caption);line-height:var(--hr-body-leading)}
+html #wizard .editor-wizard-family-grid{gap:var(--hr-space-md)}
+html #wizard .editor-wizard-family{
+ border:1px solid var(--hr-format-divider);border-radius:var(--hr-surface-radius);
+ background:color-mix(in srgb,var(--paper) 94%,var(--hr-format-raised));min-width:0
+}
+html #wizard .editor-wizard-family-heading{
+ font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);background:transparent;padding:var(--hr-space-md) var(--hr-space-lg);
+ border-bottom:1px solid var(--hr-format-divider)
+}
+html #wizard .editor-wizard-family-options{padding:var(--hr-space-sm) var(--hr-space-md)}
+html #wizard .editor-wizard-family-subgroup{font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-title);color:var(--hr-format-secondary);margin:var(--hr-space-sm) 0}
+html #wizard .editor-wizard-topology-choice{
+ min-height:var(--hr-format-row-height);font-size:var(--hr-format-size-label);
+ padding:var(--hr-space-xs) var(--hr-space-sm);gap:var(--hr-space-sm);border-radius:var(--hr-control-radius)
+}
+html #wizard .editor-wizard-topology-choice .hr-topology-code{width:auto;min-width:2.75rem;font-size:var(--hr-format-size-caption)}
+html #wizard .editor-wizard-combined-details>.editor-preview-section{
+ border:1px solid var(--hr-format-divider);border-radius:var(--hr-surface-radius);background:var(--paper)
+}
+html #wizard .editor-preview-header{padding:var(--hr-space-md);background:transparent;border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0}
+html #wizard .editor-preview-header .editor-topology-diagram-title{font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title)}
+html #wizard .editor-wizard-combined-details .editor-topology-diagram-pane{
+ border:0;border-top:1px solid var(--hr-format-divider);border-radius:0 0 var(--hr-surface-radius) var(--hr-surface-radius)
+}
+
+/* Uniform first-card baseline, even when a section has a help icon. */
+html #editor .editor-inspector-panel> :is(fieldset,.editor-geometry){
+ width:100%;margin:0!important;box-sizing:border-box;padding:var(--hr-space-md) var(--hr-space-lg) var(--hr-space-lg);
+ border:1px solid var(--hr-format-divider);border-radius:var(--hr-surface-radius)
+}
+html #editor .editor-inspector-panel>fieldset>legend,
+html #editor .editor-inspector-panel>.editor-geometry>summary{
+ display:flex;align-items:center;gap:var(--hr-space-xs);min-height:var(--hr-control-height);
+ font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);padding-inline:var(--hr-space-xs)
+}
+html #editor .editor-signal-panel>fieldset{margin:0!important;min-width:0;width:100%;box-sizing:border-box}
+html #editor .editor-inspector-panel :is(fieldset,.editor-geometry){border-color:var(--hr-format-divider)}
+html #editor .editor-inspector-panel :is(.editor-drive,.editor-direct-controls,.editor-model-settings,.editor-enclosure-groups,.editor-geometry-fields,.editor-direct-group){row-gap:var(--hr-inspector-row-gap)}
+html #editor .editor-signal-panel .editor-signal-drive-row{
+ display:grid;grid-template-columns:var(--hr-inspector-label-lane) minmax(0,max-content);
+ gap:var(--hr-space-sm);justify-content:start;align-items:center;padding:var(--hr-space-xs);
+}
+html #editor .editor-signal-panel .editor-signal-drive-row>.hr-unit-entry{
+ width:max-content;max-width:100%;min-width:0
+}
+html #editor .editor-signal-panel .editor-signal-drive-row>.hr-unit-entry>input{flex:0 1 var(--hr-aligned-number-width);min-width:0;width:var(--hr-aligned-number-width)}
+html #editor .editor-signal-panel .hr-signal-delay{
+ display:grid;grid-template-columns:var(--hr-inspector-label-lane) minmax(0,max-content);
+ gap:var(--hr-space-sm);align-items:center;justify-content:start
+}
+html #editor .editor-signal-panel .hr-signal-delay .hr-unit-entry{
+ width:max-content;max-width:100%;
+}
+html #editor .editor-signal-panel .hr-signal-delay .hr-unit-entry>input{flex:0 1 var(--hr-aligned-number-width);width:var(--hr-aligned-number-width);min-width:0}
+html #editor .editor-driver .hr-driver-grid colgroup col:first-child{width:var(--hr-inspector-label-lane)!important}
+html #editor .editor-driver .hr-driver-grid :is(.hr-driver-entry,.hr-format-unit){width:max-content!important;max-width:100%;min-width:0}
+html #editor .editor-driver .hr-driver-grid .hr-driver-entry>input.editor-number{flex:0 1 var(--hr-aligned-number-width)!important;width:var(--hr-aligned-number-width)!important;min-width:0!important}
+html .hr-app-chrome .hr-record-tab-item:not([data-selected=true]){
+ border-color:color-mix(in srgb,var(--hr-format-divider) 60%,transparent);
+ background:color-mix(in srgb,var(--hr-format-raised) 80%,var(--hr-format-command))
+}
+@media(max-width:480px){
+ html #editor .editor-signal-panel .editor-signal-drive-row{grid-template-columns:minmax(0,1fr);gap:var(--hr-space-xs)}
+ html #editor .editor-driver .hr-driver-grid colgroup col:first-child{width:var(--hr-inspector-label-lane)!important}
+}
+
+/* Secondary app bar: workspace identity/switching and direct Settings. */
+html .hr-app-chrome .hr-app-secondary{display:flex;align-items:center;min-width:0;max-width:100%;gap:var(--hr-space-xs);padding:var(--hr-space-2xs);border:1px solid var(--hr-format-divider);border-radius:var(--hr-surface-radius);background:var(--hr-format-raised)}
+html .hr-app-chrome .hr-app-secondary>button{display:inline-flex;align-items:center;justify-content:center;gap:var(--hr-space-xs);min-height:var(--hr-control-height);border:1px solid transparent;border-radius:var(--hr-control-radius);background:transparent;color:var(--hr-format-text);font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);margin:0;padding-inline:var(--hr-space-sm);box-shadow:none}
+html .hr-app-chrome .hr-app-secondary>button:hover{background:var(--hr-format-command-hover);border-color:var(--hr-format-divider)}
+html .hr-app-chrome .hr-app-secondary svg{width:1rem;height:1rem;flex:none}
+html .hr-app-chrome .hr-app-secondary .hr-workspace-chevron{width:.75rem;height:.75rem;color:var(--hr-format-secondary)}
+html .hr-app-chrome #current-workspace-name{max-width:min(15rem,35vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html .hr-app-chrome #open-app-settings{width:var(--hr-control-height);padding:0}
+html #calculation-indicator:not([data-active=true]){display:none}
+html #calculation-indicator[data-active=true]{position:static;visibility:visible}
+/* Settings use the same section hierarchy, field dimensions and two-lane
+   scanning rhythm as the inspectors, including dependent control labels. */
+html #app-settings .hr-settings-heading h2{
+ font-size:var(--hr-format-size-title);font-weight:var(--hr-format-weight-title)
+}
+html #app-settings .hr-settings-group{
+ border-radius:var(--hr-surface-radius);padding:var(--hr-space-md) var(--hr-space-lg);
+}
+html #app-settings .hr-settings-group>legend{
+ font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);
+ padding-inline:var(--hr-space-xs);margin-inline-start:0;
+}
+html #app-settings .hr-settings-row{
+ grid-template-columns:minmax(0,1fr) minmax(0,16rem);
+ gap:var(--hr-space-sm) var(--hr-space-md);padding-block:var(--hr-space-sm);
+ align-items:center;
+}
+html #app-settings .hr-settings-row>:is(span,label){
+ font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);line-height:var(--hr-format-leading-tight)
+}
+html #app-settings .hr-settings-row small{
+ display:block;font-size:var(--hr-format-size-caption);line-height:var(--hr-body-leading);
+ font-weight:var(--hr-format-weight-normal);margin-top:var(--hr-space-2xs)
+}
+html #app-settings .hr-settings-row :is(select,button,input[type=text]){
+ font-size:var(--hr-format-size-body);min-height:var(--hr-control-height)
+}
+html #app-settings .hr-settings-check-row{
+ grid-template-columns:auto minmax(0,1fr);align-items:start;gap:var(--hr-space-sm)
+}
+html #app-settings .hr-settings-dependent-labels{
+ font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-label);line-height:var(--hr-format-leading-tight)
+}
+html #app-settings .hr-settings-joined>select{
+ min-height:0;font-size:var(--hr-format-size-label);
+}
+@media(max-width:560px){
+ html #app-settings .hr-settings-row:not(.hr-settings-check-row){grid-template-columns:minmax(0,1fr);gap:var(--hr-space-xs)}
+}
+
+/* Match the actual inspector labels that did not participate in the shared
+   lane before: arrangement titles, maximum-output checks and room profile. */
+html #editor .editor-inspector-panel :is(.editor-driver-arrangement label,.editor-signal-panel .editor-maximum-option,.editor-signal-panel .editor-strouhal-label,.hr-room-current-name){
+ font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);line-height:var(--hr-format-leading-tight)
+}
+html #editor .editor-inspector-panel :is(.editor-driver-arrangement,.editor-drive,.editor-inline-signal,.editor-maximum-output,.hr-room-response)>legend{
+ min-height:var(--hr-control-height);line-height:var(--hr-format-leading-tight)
+}
+
+/* Clear/Undo uses the secondary command role; the shared destructive class
+   above supplies clear's danger color and Undo remains neutral. */
+html button.hr-local-clear-action{
+ border:1px solid var(--hr-format-divider);background:var(--hr-format-command);border-radius:var(--hr-control-radius);
+ font-family:inherit;font-size:var(--hr-format-size-body);min-height:var(--hr-control-height);
+ font-weight:var(--hr-format-weight-label);padding:var(--hr-control-pad-block) var(--hr-control-pad-inline)
+}
+html button.hr-local-clear-action:not(.hr-destructive-action){color:var(--hr-format-text)}
+html button.hr-local-clear-action:hover:not(:disabled):not(.hr-destructive-action){background:var(--hr-format-command-hover)}
+html [data-advanced-only=true]{position:relative}
+html [data-advanced-only=true]::before{content:"";position:absolute;inset-block:3px;inset-inline-start:-6px;width:3px;border-radius:2px;background:var(--hr-format-secondary);pointer-events:none}
+
+/* The composed numeric primitive reserves its unit's intrinsic width, not a
+   fixed character count. Value cells stay wide enough for ordinary precision;
+   on small containers move the label above the field rather than cutting text. */
+html :is(.hr-format-unit,.hr-unit-entry,.hr-driver-entry):has(>input[type=number])>select.hr-unit-select{
+ inline-size:max-content!important;min-inline-size:min-content!important;
+ max-inline-size:100%!important;flex:none;margin-inline-start:0;
+}
+html :is(.hr-format-unit,.hr-unit-entry,.hr-driver-entry):has(>input[type=number])>span.hr-input-unit:not([hidden]){
+ flex:none;min-inline-size:max-content;max-inline-size:none;
+}
+html :is(.hr-format-unit,.hr-driver-entry):has(>select.hr-unit-select)>input[type=number]{
+ min-inline-size:min(48%,var(--hr-format-number-min));
+}
+html .hr-format-aligned-values :is(.hr-format-unit,.hr-driver-entry):has(>select.hr-unit-select)>input[type=number]{min-inline-size:0}
+html #editor .editor-driver .hr-driver-grid .hr-driver-entry,
+html #editor .editor-inspector-panel .hr-parameter-entry{
+ max-width:100%;min-inline-size:0
+}
+@container hr-controls (max-width:25rem){
+ html #editor{--hr-inspector-label-lane:5rem}
+}
+@container hr-controls (max-width:18rem){
+ html #editor{--hr-inspector-label-lane:3.6rem}
+ html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-field:has(>select:not(.hr-unit-select)):not(.editor-enclosure-topology-row *):not(.editor-geometry-grid *):not(.editor-arrangement-table *){
+  grid-template-columns:minmax(0,1fr)
+ }
+ html #editor .editor-signal-panel .editor-drive>.editor-numeric-field,
+ html #editor .editor-signal-panel .editor-signal-drive-row,
+ html #editor .editor-signal-panel .hr-signal-delay{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Reorder: shared handle and drag state; domain-specific drop targets remain local. */
+html button.hr-format-reorder-handle{display:inline-flex;align-items:center;justify-content:center;gap:var(--hr-space-2xs);min-inline-size:var(--hr-control-height);min-height:var(--hr-control-height);padding:0 var(--hr-space-2xs);border:1px solid transparent;border-radius:var(--hr-control-radius);background:transparent;color:var(--hr-format-secondary);cursor:grab;touch-action:none;user-select:none}
+html button.hr-format-reorder-handle[hidden]{display:none}
+html button.hr-format-reorder-handle:not(:disabled):is(:hover,:focus-visible){border-color:var(--line-strong);background:var(--hr-format-command-hover);color:var(--hr-format-text)}
+html button.hr-format-reorder-handle:not(:disabled):active{cursor:grabbing}
+html button.hr-format-reorder-handle:disabled{cursor:not-allowed;opacity:var(--hr-format-disabled-opacity)}
+.hr-format-reorder-grip{display:block;flex:none;width:9px;height:15px;background:radial-gradient(circle,currentColor 1.2px,transparent 1.5px) 0 0/4.5px 5px}
+.hr-format-reorder-index{font-size:var(--hr-format-size-caption);font-variant-numeric:tabular-nums;line-height:1}
+html :is(.hr-filter-dragging,.hr-graph-dragging,.catalog-dragging){opacity:.48;background:var(--hr-theme-input,var(--panel));outline:1px dashed var(--line-strong);outline-offset:-1px}
+
+.hr-graph-range-list{display:grid;gap:var(--hr-space-xs)}
+.hr-graph-range-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--hr-space-xs);align-items:center;padding:var(--hr-space-xs);border:1px solid var(--hr-format-divider);border-radius:var(--hr-control-radius)}
+.hr-graph-range-row>div{display:grid;gap:var(--hr-space-2xs)}
+.hr-graph-range-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--hr-space-sm)}
+.hr-graph-range-form[hidden]{display:none}
+.hr-graph-range-field{display:grid;gap:var(--hr-space-xs)}
+.hr-graph-range-form :is(.hr-signal-error,.hr-format-action-row){grid-column:1/-1}
+
+#format-audit-report:not([hidden]){position:fixed;inset-block-start:4rem;inset-inline-end:1rem;z-index:100;max-width:min(36rem,90vw);max-height:65vh;overflow:auto;overflow-wrap:anywhere;background:var(--paper);border:1px solid var(--line);padding:var(--hr-space-md);font-size:var(--hr-format-size-caption)}
+
+/* Semi-inductance is another T/S parameter table, not a padded grid of
+   bespoke inputs. Keep the enable switch with the section, but use the same
+   table lane, row borders, value field, height and fixed-unit suffix. */
+html #editor .editor-driver .hr-driver-semi{margin:0;padding:0;border:0;max-inline-size:none;min-width:0;width:100%}
+html #editor .editor-driver .hr-driver-semi>legend{padding-inline:.18rem}
+html #editor .editor-driver .hr-driver-semi-switch{display:flex;align-items:center;gap:var(--hr-space-xs);margin:0;min-height:var(--hr-control-height);font-size:var(--hr-format-size-label);line-height:var(--hr-format-leading-tight)}
+html .hr-driver-grid.hr-driver-semi-grid[hidden]{display:none!important}
+/* Persistent panel options are anchored at the top inline-end. */
+.hr-format-panel-options{margin-inline-start:auto;flex:none;align-self:flex-start}
+html .hr-room-library .hr-room-library-selected:has(>.hr-library-panel-menu){position:relative}
+html .hr-room-library .hr-library-panel-menu{position:absolute;inset-block-start:var(--hr-space-sm);inset-inline-end:var(--hr-space-sm);z-index:2}
+html .hr-room-library .hr-room-library-selected:has(>.hr-library-panel-menu) :is(.hr-room-profile-name,.hr-driver-hierarchy-field,.hr-driver-variant-field){padding-inline-end:calc(var(--hr-control-height) + var(--hr-space-xs))}
+html .hr-room-library .hr-room-library-selected:has(>.hr-library-panel-menu) .hr-driver-hierarchy-field .hr-driver-variant-field{padding-inline-end:0}
+
+.hr-room-profile-actions{display:inline-flex;align-items:center;gap:var(--hr-space-xs);flex:none}
+html button.hr-room-update-cue{width:var(--hr-control-height);height:var(--hr-control-height);min-height:0;padding:0;display:inline-grid;place-items:center;color:#78a6d9;background:color-mix(in srgb,currentColor 12%,var(--hr-format-command));border:1px solid color-mix(in srgb,currentColor 50%,var(--hr-format-divider));border-radius:var(--hr-control-radius)}
+html button.hr-room-update-cue[hidden]{display:none}
+html button.hr-room-update-cue::before{content:"";width:14px;height:14px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 2a8 8 0 1 1-7 4.2M2.6 2.8v4.5h4.5M10 6v5l3 2' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+html[data-theme=light] button.hr-room-update-cue{color:#2b669d}
+html button.hr-format-import-help{flex:none;cursor:pointer;display:inline-grid;place-items:center;width:var(--hr-control-height);height:var(--hr-control-height);min-height:0;padding:0;border-radius:var(--hr-control-radius);border:1px solid var(--hr-format-divider);color:var(--hr-format-secondary);background:var(--hr-format-command)}
+html .hr-menu-surface.hr-format-import-help-body{width:min(22rem,calc(100vw - 2rem));min-width:0;padding:var(--hr-space-md);font-size:var(--hr-format-size-label);line-height:var(--hr-body-leading);overflow:auto;overscroll-behavior:contain;gap:0}
+.hr-format-import-help-body p{margin:var(--hr-space-2xs) 0 var(--hr-space-sm);color:var(--hr-format-secondary)}
+.hr-format-import-help-body p:last-child{margin-bottom:0}
+
+html #app-settings #settings-tab-experimental[aria-selected=true]{border-color:var(--hr-format-amber);color:var(--hr-format-amber-text);box-shadow:inset 0 -2px var(--hr-format-amber)}
+
+/* Libraries: stable browse lane, selected identity, glanceable metrics, and action strip. */
+html .hr-room-library .hr-room-library-header{padding:0 0 var(--hr-space-md);border-bottom:1px solid var(--hr-format-divider);align-items:center}
+html .hr-room-library .hr-room-library-header h2{font-size:var(--hr-format-size-title)}
+html .hr-room-library .hr-room-library-body{gap:var(--hr-space-xl);margin:var(--hr-space-md) 0;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr)}
+html .hr-room-library .hr-room-library-browse{gap:var(--hr-space-sm);min-width:0}
+html .hr-room-library .hr-room-library-browse .hr-room-library-list{background:var(--hr-format-field);border-radius:var(--hr-surface-radius);border-color:var(--hr-format-divider);padding:var(--hr-space-2xs)}
+html .hr-room-library .hr-room-library-browse .hr-driver-picker-option{border:1px solid transparent;border-radius:var(--hr-control-radius);padding:var(--hr-space-sm) var(--hr-space-md);min-height:var(--hr-format-row-height)}
+html .hr-room-library .hr-room-library-browse .hr-driver-picker-option[aria-selected=true]{background:color-mix(in srgb,var(--accent) 12%,var(--paper));border-color:var(--accent);box-shadow:inset 2px 0 var(--accent)}
+html .hr-room-library .hr-room-library-selected{padding:var(--hr-space-md);gap:var(--hr-space-md);background:color-mix(in srgb,var(--paper) 94%,var(--hr-format-raised));border-color:var(--hr-format-divider)}
+html .hr-room-library .hr-library-detail-heading{display:grid;gap:var(--hr-space-xs);padding-bottom:var(--hr-space-md);border-bottom:1px solid var(--hr-format-divider);margin-bottom:var(--hr-space-md);min-width:0}
+html .hr-room-library .hr-library-detail-heading .hr-room-profile-name{font-size:var(--hr-format-size-title);line-height:var(--hr-format-leading-tight);margin:0}
+html .hr-room-library .hr-library-detail-heading .hr-room-profile-badges{margin:0}
+html .hr-room-library .hr-library-detail-heading .hr-room-profile-name{padding-inline-end:calc(var(--hr-control-height) + var(--hr-space-md))}
+html .hr-room-library .hr-library-detail-subheading{margin:var(--hr-space-xs) 0}
+html .hr-room-library .hr-room-profile-specs.hr-library-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--hr-space-xs);margin:var(--hr-space-xs) 0 var(--hr-space-md)}
+html .hr-room-library .hr-library-metric{min-width:0;display:grid;gap:var(--hr-space-2xs);align-content:start;padding:var(--hr-space-sm);border:1px solid var(--hr-format-divider);border-radius:var(--hr-control-radius);background:var(--hr-format-raised)}
+html .hr-room-library .hr-library-metric dt{font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary);font-weight:var(--hr-format-weight-label)}
+html .hr-room-library .hr-library-metric dd{margin:0;line-height:var(--hr-format-leading-tight);font-size:var(--hr-format-size-body);color:var(--hr-format-text);overflow-wrap:anywhere;min-width:0}
+html .hr-room-library .hr-driver-primary-specs.hr-library-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,6.4rem),1fr))}
+html .hr-room-library .hr-driver-primary-specs .hr-library-metric dd{font-variant-numeric:tabular-nums;font-size:var(--hr-format-size-section)}
+html .hr-room-library .hr-driver-primary-specs .hr-library-metric small{display:block;font-size:var(--hr-format-size-caption)}
+html .hr-room-library .hr-room-library-management{padding-top:var(--hr-space-sm);border-top:1px solid var(--hr-format-divider);gap:var(--hr-space-sm)}
+html .hr-room-library .hr-room-library-management:empty{display:none}
+html .hr-room-library .hr-room-library-footer{padding:var(--hr-space-md) 0 0;gap:var(--hr-space-md)}
+@media(max-width:640px){html .hr-room-library .hr-room-library-body{grid-template-columns:minmax(0,1fr);gap:var(--hr-space-md)}}

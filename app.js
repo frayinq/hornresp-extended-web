@@ -1,5 +1,25 @@
+const {fitFingerprint,cancelFitRecommendation}=await import(new URL("./fit-recommendation-client.js"+new URL(import.meta.url).search,import.meta.url));
+const {time:perfTime}=await import(new URL("./perf-debug.js"+new URL(import.meta.url).search,import.meta.url));
 const rev = new URL(import.meta.url).searchParams.get("v") || "";
 const moduleUrl = (path) => './' + path + '?v=' + encodeURIComponent(rev);
+const {LIBRARY_THUMBNAILS_KEY,LIBRARY_THUMBNAILS_CHANGE}=await import(moduleUrl('library-thumbnails.js'));
+const {createConfirmationPopover}=await import(moduleUrl('confirmation-popover.js'));
+const {hasUnsavedRecords,saveRecordThenClose,discardRecordThenClose,createWorkspaceLeaveGuard}=await import(moduleUrl('record-close-policy.js'));
+const {openRoomLibrary,saveImportedRoomProfile,saveRoomProfile,ROOM_LIBRARY_KEY}=await import(moduleUrl('room-library.js'));
+const {GRAPH_CATALOG}=await import(moduleUrl('graph-catalog.js'));
+const {auditInspectorFormat}=await import(moduleUrl("format-audit.js"));
+const {RANGE_RULES_KEY,normalizeGraphRangeRules}=await import(moduleUrl('graph-range-rules.js'));
+const {GRAPH_STANDARD,normalizePrecision,graphQuantity,clampGraphAxis,anchoredAxisBounds}=await import(moduleUrl('graph-standard.js'));
+const {setNumericFieldPrecision,normalizeInputPrecision}=await import(moduleUrl('numeric-field-format.js'));
+const {stockExportVariant}=await import(moduleUrl('stock-export-variant.js'));
+const {createProjectFile,createSavedRecordFile,readProjectFile,legacyExportWarnings}=await import(moduleUrl('project-file.js'));
+const {shouldCompactInspector}=await import(moduleUrl('inspector-density.js'));
+const {normalizePortRouting,restorePortRouting}=await import(moduleUrl('port-routing-preferences.js'));
+const {allowSteppedSegments}=await import(moduleUrl('horn-area-links.js'));
+const {normalizePortControlStyle,cleanPortDesignModes}=await import(moduleUrl('modern-port-design.js'));
+const {cleanChamberDepthModes,chamberModeKeys,previewLockedChambers}=await import(moduleUrl('chamber-depth-mode.js'));
+const {WORKSPACE_VIEW_IDLE_MS,resolveWorkspaceView}=await import(moduleUrl('workspace-view-state.js'));
+const {openWorkspace,WORKSPACE_LABEL_KEY,workspaceTitle}=await import(moduleUrl('workspace-storage.js'));
 // Start the Python worker while the independent interface modules load. The
 // worker begins fetching the solver and runtime on warmup, not on first solve.
 let worker,workerFailure=null,sequence=0;
@@ -34,18 +54,18 @@ const editorModules=Promise.all([
 // Observe an early failure until initialize installs its normal error handler.
 editorModules.catch(()=>{});
 const [
-  {normalizeUnitSettings,applyUnitPreset,changeUnitSetting,changeUnitScope,presetName,unitPreview},
+  {normalizeUnitSettings,applyUnitPreset,changeUnitSetting,changeUnitScope,presetName,unitPreview,unitOptions,resolveUnit,setUnitOverride},
   {cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},
   {cleanHornrespDriverData,driverXmax,driverXmech},{createWebContextMenu},
   {parseLocalDriver,SUPPORTED_DRIVER_EXTENSIONS},{duplicateRecordSnapshot},
-  {createWorkshopRecords,WORKSHOP_STARTER_NAMES},{rewCurves,sendRewGraph},
-  {showRewRoomGain},{validateRoomProfile:validateProfile,roomResponseView},
+  {createWorkshopRecords,WORKSHOP_STARTER_NAMES,isUntouchedSeriesStarter},{rewCurves,sendRewGraph},
+  {showRewRoomGain,pickDirectLocalRoomFile,readLocalRoomFiles,prepareDirectLocalRoomProfile},{validateRoomProfile:validateProfile,roomResponseView,roomProfileSummary},
   {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles},
   {cleanDriveLimit,limitingDrive,showXmaxDrive},{cleanDriveInput},{updatePowerComparison},
   {updateGroupDelay},{updateMaximumSpl},{maximumOutputView,DEFAULT_VOLTAGE_LIMIT},
-  {createSpecSummaryDialog},{beginDraftSession,listDraftSnapshots,saveDraftSnapshot,saveClosedRecordDraft,consumeRecoveredDrafts},
-  {AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,runAutosaveCycle,autosaveStatusMessage},
-  {enableDesktopWheel},{cleanSignal,showSignal},{showGraphAxes,DEFAULT_FREQUENCY_BAND},{createShortcutSettings}
+  {createSpecSummaryDialog,illustratedChamberEnvelope},{beginDraftSession,listDraftSnapshots,saveDraftSnapshot,saveClosedRecordDraft,consumeRecoveredDrafts,draftRecoveryGroups},
+  {withRecordLibraryWrite,AUTOSAVE_KEY,normalizeAutosavePreference,autosaveDropdownValue,autosavePreferenceFromDropdown,normalizeLibraryLink,recordLibraryLink,createLocalRecordCopy,updateLinkedLocalRecord,replacementBlockReason,replaceLocalRecordCopy,editLinkedRecordMetadata,libraryRecordAlreadyOpen,runAutosaveCycle,autosaveStatusMessage},
+  {enableDesktopWheel},{cleanSignal,showSignal,setPrimarySystemHighpass,activeHighpasses},{showGraphAxes,DEFAULT_FREQUENCY_BAND,mainGraphFrequencyLimits,normalizeMainGraphBand},{createShortcutSettings}
 ]=await Promise.all([
   import(moduleUrl('unit-preferences.js')),import(moduleUrl('driver-arrangement.js')),
   import(moduleUrl('web-theme.js')),import(moduleUrl('web-menu.js')),import(moduleUrl('desktop-file-actions.js')),
@@ -64,10 +84,16 @@ const $ = (id) => document.getElementById(id);
 const unitsKey = 'hornresp.preview.units.v1';
 const unitSettingsKey='hornresp.preview.units.v2';
 const graphVisibilityKey="hornresp.preview.visible-graphs.v1";
+const graphOrderKey="hornresp.preview.graph-order.v1";
 const rememberGraphVisibilityKey="hornresp.preview.remember-graphs.v1";
 const modelViewKey = 'hornresp.preview.system-view.v1';
-const modelAutoFitKey = 'hornresp.preview.experimental-auto-fit.v1';
-const layoutPriorityKey = 'hornresp.preview.layout-priority.v1';
+const advancedEnclosureKey = 'hornresp.preview.advanced-enclosure.v1';
+const portControlStyleKey = 'hornresp.preview.port-control-style.v1';
+const chamberRatioKey = 'hornresp.preview.chamber-ratio.v1';
+const compactCabinetKey = 'hornresp.preview.compact-cabinet.v1';
+const preferLabyrinthPortsKey = 'hornresp.preview.prefer-labyrinth-ports.v1';
+const portRoutingKey = 'hornresp.preview.port-routing.v2';
+const legacyPortRoutingKey = 'hornresp.preview.port-routing.v1';
 let editor, plots, renderSchematic, getTopologyDiagram, getClassicTopologyDiagram, renderTopologyDiagram, displayedTopology, catalog, current, timer;
 let requested, calculating = false, stateRevision = 0, initializing=true;
 let roomGain=null, fileActions, webMenu, loadingRecord=false, newPending=false, recordTabUI;
@@ -80,16 +106,28 @@ const sessionKey='hornresp.preview.open-records.v1';
 const maxTabs=20;
 const maxImportBytes=10_000_000;
 const starterName=WORKSHOP_STARTER_NAMES[0];
-let refreshVersion='', polling=false, pickerAction='';
+let refreshVersion='', polling=false, pickerAction='', pickerDriverReturn=null;
 const themeKey='hornresp.preview.theme.v1';
 const axesKey='hornresp.preview.axes.v1';
 const draftKey='hornresp.preview.resume-after-update.v3';
+const safeBrowserStorage=key=>{try{return window[key];}catch{return null;}};
+const workspaceSession=await openWorkspace({storage:safeBrowserStorage('localStorage'),session:safeBrowserStorage('sessionStorage'),locks:navigator.locks});
+let lastWorkspacePersistOk=false,workspaceWarningShown=false;
 let draftSession;
 try{draftSession=beginDraftSession(sessionStorage);}catch{draftSession=beginDraftSession(null);}
 let supersededDraftId=null,lastDraftPersistOk=true,draftWarningShown=false;
 const saveLocal = (name, value) => { try { localStorage.setItem(name,value); } catch {} };
 const getLocal = (name) => { try { return localStorage.getItem(name); } catch { return null; } };
-let autosavePreference=normalizeAutosavePreference(),autosaveTimer=null,saveAsTabId=null;
+function refreshWorkspaceName(){let label;try{label=JSON.parse(getLocal(WORKSPACE_LABEL_KEY)||"{}").labels?.[workspaceSession.id];}catch{}$("current-workspace-name").textContent=workspaceTitle(label);}
+refreshWorkspaceName();
+$("open-workspace-switcher").addEventListener("click",openWorkspaceSwitcher);
+window.addEventListener("storage",event=>{if(event.key===WORKSPACE_LABEL_KEY)refreshWorkspaceName();});
+
+let autosavePreference=normalizeAutosavePreference(),autosaveTimer=null,closePrompt=null;
+const workspaceLeaveGuard=createWorkspaceLeaveGuard(window,{
+  hasUnsaved:()=>hasUnsavedRecords(tabs),
+  persist:()=>{flushRecordWorkspace();persistRecords();return lastWorkspacePersistOk||lastDraftPersistOk;}
+});
 try{autosavePreference=normalizeAutosavePreference(JSON.parse(getLocal(AUTOSAVE_KEY)||"null"));}catch{}
 function refreshAutosaveControls({persist=true}={}){
   $("autosave-interval").value=autosaveDropdownValue(autosavePreference);
@@ -106,35 +144,66 @@ function saveLinkedTab(tab){
 function finishLibrarySave(){
   renderRecordTabs();persistRecords();
 }
-function runAutosave(){
-  if(!fileActions||document.querySelector("dialog[open]"))return;
-  const result=runAutosaveCycle(tabs,autosavePreference,saveLinkedTab,visibleTabName);
-  if(result.saved.length)finishLibrarySave();
-  else if(result.failures.length)persistRecords();
-  const message=autosaveStatusMessage(result);
-  if(message)status(message.text,message.error);
+let autosavePending=false;
+async function runAutosave(){
+  if(!workspaceSession.exclusive||autosavePending||!fileActions||closePrompt?.isOpen||document.querySelector("dialog[open]"))return;
+  autosavePending=true;
+  try{
+    await withRecordLibraryWrite(()=>{
+      if(!autosavePreference.enabled||closePrompt?.isOpen||document.querySelector("dialog[open]"))return;
+      const result=runAutosaveCycle(tabs,autosavePreference,saveLinkedTab,visibleTabName);
+      if(result.saved.length)finishLibrarySave();
+      else if(result.failures.length)persistRecords();
+      const message=autosaveStatusMessage(result);
+      if(message)status(message.text,message.error);
+    });
+  }catch(error){status(error.message||"Autosave could not access the record library.",true);}
+  finally{autosavePending=false;}
 }
-function manualSave(){
+async function manualSave(){
   ensureCurrent();
   const tab=activeTab();
   if(!tab.libraryLink){openSaveAs({initialSave:true});return;}
-  checkpointTab();
-  const saved=saveLinkedTab(tab);
-  finishLibrarySave();status("Saved "+saved.name+" to the local record library.");
+  await withRecordLibraryWrite(()=>{
+    if(activeTab()!==tab)throw new Error("The active record changed. Save again from its tab.");
+    flushRecordWorkspace();
+    const saved=saveLinkedTab(tab);
+    finishLibrarySave();status("Saved "+saved.name+" to the local record library.");
+  });
 }
-function openSaveAs({destination="library",initialSave=false}={}){
-  ensureCurrent();
-  const tab=activeTab();saveAsTabId=tab.id;
-  const dlg=$("web-save-as"),name=$("save-as-name");
-  $("save-as-title").textContent=initialSave?"Save record":"Save As";
-  $("save-as-description").textContent=initialSave?"Create the first saved copy of this record in your browser's local record library.":"Create a separate copy of this record. The original is not overwritten.";
-  name.value=(!initialSave&&tab.libraryLink?visibleTabName(tab).slice(0,113)+" copy":visibleTabName(tab)).slice(0,120);
-  $("save-as-notes").value=tab.comments||"";
-  $("save-as-destination").hidden=initialSave;
-  document.querySelector('#web-save-as input[name="save-destination"][value="'+(initialSave?"library":destination)+'"]').checked=true;
-  $("save-as-submit").textContent=initialSave?"Save record":"Save copy";
-  $("save-as-error").textContent="";
-  dlg.showModal();name.focus();name.select();
+function openSaveAs({destination="library",initialSave=false,sourceTab=null,afterSave=null}={}){
+  if(!sourceTab)ensureCurrent();
+  const tab=sourceTab||activeTab();
+  const stillValid=()=>tabs.includes(tab)&&tab.kind!=="comparison"&&!!tab.record&&(!!sourceTab||activeTab()===tab&&!!current);
+  const ensureSource=()=>{if(!stillValid())throw new Error("The source record changed. Reopen Save As.");if(activeTab()===tab)checkpointTab();};
+  const finish=(saved,comments,replaced=false)=>{
+    tab.name=saved.name;tab.comments=comments;tab.libraryLink=recordLibraryLink(saved);tab.dirty=false;delete tab.autosaveBlocked;
+    finishLibrarySave();
+    status(replaced?"Replaced "+saved.name+". Previous contents are available in File → Recover Drafts.":"Saved "+saved.name+" as a new local-library record.");
+  };
+  fileActions.openRecordSave({
+    initialSave,destination,stillValid,afterSave,
+    name:(!initialSave&&tab.libraryLink?visibleTabName(tab).slice(0,113)+" copy":visibleTabName(tab)).slice(0,120),
+    comments:tab.comments||"",
+    replacementReason:entry=>replacementBlockReason(recordLibraryLink(entry),tabs,tab.id),
+    saveNew:({name,comments})=>{
+      ensureSource();
+      finish(createLocalRecordCopy(localStorage,{state:tab.record,name,meta:{name,comments,roomGain:tab.roomGain}}),comments);
+    },
+    replace:(entry,{comments})=>{
+      ensureSource();
+      const saved=replaceLocalRecordCopy(localStorage,recordLibraryLink(entry),{state:tab.record,meta:{name:entry.name,comments,roomGain:tab.roomGain}},{
+        tabs,sourceId:tab.id,archive:previous=>saveClosedRecordDraft(localStorage,{
+          id:"overwritten-library-record",name:previous.name,comments:previous.meta?.comments||"",record:previous.state,roomGain:previous.meta?.roomGain,dirty:true
+        })
+      });
+      finish(saved,comments,true);
+    },
+    download:initialSave?null:({name,comments})=>{
+      ensureSource();const filename=download(projectPayload({name,comments}));
+      status("Downloaded "+filename+". The local library record is unchanged.");
+    }
+  });
 }
 $("autosave-interval").addEventListener("change",()=>{
   autosavePreference=autosavePreferenceFromDropdown($("autosave-interval").value,autosavePreference);
@@ -144,30 +213,11 @@ window.addEventListener("storage",event=>{
   if(event.key!==AUTOSAVE_KEY)return;
   try{autosavePreference=normalizeAutosavePreference(JSON.parse(event.newValue||"null"));refreshAutosaveControls({persist:false});}catch{}
 });
-$("save-as-cancel").addEventListener("click",()=>$("web-save-as").close());
-$("save-as-form").addEventListener("submit",event=>{
-  event.preventDefault();
-  const tab=activeTab(),dlg=$("web-save-as");
-  if(!tab||tab.id!==saveAsTabId||!current){$("save-as-error").textContent="The active record changed. Reopen Save As.";return;}
-  const name=$("save-as-name").value.trim(),comments=$("save-as-notes").value;
-  if(!name){$("save-as-error").textContent="Enter a record name.";$("save-as-name").focus();return;}
-  const destination=document.querySelector('#web-save-as input[name="save-destination"]:checked')?.value;
-  try{
-    if(destination==="computer"){
-      const filename=download(projectPayload({name,comments}));
-      dlg.close();status("Downloaded "+filename+". The local library record is unchanged.");return;
-    }
-    checkpointTab();
-    const saved=createLocalRecordCopy(localStorage,{state:tab.record,name,meta:{name,comments,roomGain:tab.roomGain}});
-    tab.name=saved.name;tab.comments=comments;tab.libraryLink=recordLibraryLink(saved);tab.dirty=false;delete tab.autosaveBlocked;
-    finishLibrarySave();dlg.close();status("Saved "+saved.name+" as a new local-library record.");
-  }catch(error){$("save-as-error").textContent=error.message;}
-});
 refreshAutosaveControls({persist:false});
 let unitSettings=normalizeUnitSettings(getLocal(unitsKey)==="imperial"?"imperial":"metric");
 try{const saved=getLocal(unitSettingsKey);if(saved)unitSettings=normalizeUnitSettings(JSON.parse(saved));}catch{}
 function updateUnitPresetLabels(){
-  const select=$("units"),custom=select.querySelector('option[value="custom"]');
+  const select=$("settings-unit-preset"),custom=select.querySelector('option[value="custom"]');
   select.querySelector('option[value="metric"]').textContent="Metric · "+unitPreview("metric");
   select.querySelector('option[value="imperial"]').textContent="Imperial · "+unitPreview("imperial");
   if(custom){
@@ -175,13 +225,9 @@ function updateUnitPresetLabels(){
     custom.disabled=!profile;
     custom.textContent=profile?"Custom · "+unitPreview(profile):"Custom";
   }
-  select.value=presetName(unitSettings.active);
-  const panel=$("settings-unit-preset");
-  if(panel){
-    for(const opt of select.options){const target=panel.querySelector('option[value="'+opt.value+'"]');if(target){target.textContent=opt.textContent;target.disabled=opt.disabled;}}
-    panel.value=select.value;
-    $("settings-unit-scope").value=unitSettings.scope;
-  }
+  for(const control of [select]){if(!control)continue;for(const opt of [...control.options])if(opt.value.startsWith('named:'))opt.remove();for(const name of Object.keys(displayPresets)){const opt=document.createElement('option');opt.value='named:'+name;opt.textContent=name;control.append(opt);}}
+  select.value=selectedDisplayPreset?'named:'+selectedDisplayPreset:presetName(unitSettings.active);
+  $("settings-unit-scope").value=unitSettings.scope;
 }
 function applyUnitsToUI(){
   updateUnitPresetLabels();
@@ -190,45 +236,139 @@ function applyUnitsToUI(){
   updateSchematic();
 }
 function changeDisplayUnit(nativeUnit,key,label){
-  unitSettings=changeUnitSetting(unitSettings,nativeUnit,key,label);
+  unitSettings=changeUnitSetting(unitSettings,nativeUnit,key,label);detachDisplayPreset();
   applyUnitsToUI();
 }
+const sub10Key='hornresp.preview.allow-sub10.v1';
+let sub10Enabled=getLocal(sub10Key)==='true';
+const syncTraceKey='hornresp.preview.sync-trace.v1';let syncTraceEnabled=getLocal(syncTraceKey)!=='false';
+const valueFormatKey='hornresp.preview.graph-value-format.v1';let graphValueFormat=getLocal(valueFormatKey)==='decimal'?'decimal':'engineering';
+const precisionKey='hornresp.preview.graph-precision.v1',displayPresetsKey='hornresp.preview.display-presets.v1';
+let graphPrecisionSettings=normalizePrecision({}),displayPresets={},selectedDisplayPreset=null;
+try{graphPrecisionSettings=normalizePrecision(JSON.parse(getLocal(precisionKey)||'{}'));}catch{}
+setNumericFieldPrecision(graphPrecisionSettings.inputDecimals);
+try{const data=JSON.parse(getLocal(displayPresetsKey)||'{}');for(const [name,val] of Object.entries(data.presets??{}))if(name.length<=60&&val&&typeof val==='object')displayPresets[name]={units:normalizeUnitSettings(val.units),format:val.format==='decimal'?'decimal':'engineering',precision:normalizePrecision(val.precision)};if(Object.hasOwn(displayPresets,data.selected))selectedDisplayPreset=data.selected;}catch{}
+function persistDisplay(){saveLocal(precisionKey,JSON.stringify(graphPrecisionSettings));saveLocal(valueFormatKey,graphValueFormat);saveLocal(displayPresetsKey,JSON.stringify({presets:displayPresets,selected:selectedDisplayPreset}));}
+function detachDisplayPreset(){selectedDisplayPreset=null;persistDisplay();}
+function chooseDisplayPreset(value){
+ const previousInputPrecision=normalizeInputPrecision(graphPrecisionSettings.inputDecimals),previousUnits=JSON.stringify(unitSettings.active);
+ if(value.startsWith('named:')){const name=value.slice(6),p=displayPresets[name];if(!p)return;selectedDisplayPreset=name;unitSettings=normalizeUnitSettings(p.units);graphValueFormat=p.format;graphPrecisionSettings=normalizePrecision(p.precision);}
+ else{selectedDisplayPreset=null;unitSettings=applyUnitPreset(unitSettings,value);}
+ setNumericFieldPrecision(graphPrecisionSettings.inputDecimals);persistDisplay();applyUnitsToUI();if(previousInputPrecision!==normalizeInputPrecision(graphPrecisionSettings.inputDecimals)&&previousUnits===JSON.stringify(unitSettings.active))editor?.refreshEnclosurePresentation();refreshDisplayControls();plots?.refreshReadouts();
+}
+const unitFamilies=[['cm','Length'],['cm²','Area'],['L','Volume'],['mm','Excursion'],['g','Mass'],['m/N','Compliance'],['Pa·s/m²','Flow resistivity']];
+const precisionGraphs=[...GRAPH_CATALOG,{id:'rew-overlay',label:'Measurement overlay',axes:[{unit:'dB'}]},{id:'rew-transfer',label:'Room transfer function',axes:[{unit:'dB'}]}];
+function setOptions(select,entries,value){select.replaceChildren(...entries.map(([v,label])=>{const o=document.createElement('option');o.value=v;o.textContent=label;return o;}));if(entries.some(([v])=>String(v)===String(value)))select.value=value;}
+function refreshDisplayControls(){
+ const fam=$('settings-unit-family'),q=$('settings-precision-quantity'),g=$('settings-precision-graph'),ax=$('settings-precision-axis');
+ setOptions(fam,unitFamilies,fam.value);setOptions($('settings-unit-family-value'),unitOptions(fam.value).map(o=>[o.label,o.label]),resolveUnit(fam.value,unitSettings.active)[1]);
+ setOptions(q,Object.keys(GRAPH_STANDARD.quantities).map(u=>[u,u==='relative-dB'?'Relative gain (dB)':u==='dB'?'SPL (dB)':u]),q.value);
+ const digitLabel=n=>n+" decimal "+(n===1?"place":"places");
+ const digits=[['','Default'],...Array.from({length:7},(_,i)=>[String(i),digitLabel(i)])];
+ setOptions($('settings-precision-global'),digits,graphPrecisionSettings.global[q.value]??'');
+ $('settings-precision-global').options[0].textContent='Default · '+GRAPH_STANDARD.quantities[q.value].decimals;
+ setOptions(g,precisionGraphs.map(x=>[x.id,x.label]),g.value);
+ setOptions(ax,precisionGraphs.find(x=>x.id===g.value).axes.map(a=>[graphQuantity(g.value,a.unit),a.label??a.unit]),ax.value);
+ setOptions($('settings-precision-local'),digits,graphPrecisionSettings.graphs[g.value]?.[ax.value]??'');
+ $('settings-precision-local').options[0].textContent='Global · '+(graphPrecisionSettings.global[ax.value]??GRAPH_STANDARD.quantities[ax.value].decimals);
+ $('settings-graph-value-format').value=graphValueFormat;
+ $('settings-input-precision').value=String(normalizeInputPrecision(graphPrecisionSettings.inputDecimals));
+ $('settings-preset-delete').disabled=!selectedDisplayPreset;
+ if(selectedDisplayPreset)$('settings-preset-name').value=selectedDisplayPreset;
+}
+function changePrecision(scope,value){const q=$('settings-precision-quantity').value,g=$('settings-precision-graph').value,ax=$('settings-precision-axis').value,slot=scope==='global'?graphPrecisionSettings.global:(graphPrecisionSettings.graphs[g]??={}),key=scope==='global'?q:ax;if(value==='')delete slot[key];else slot[key]=Number(value);graphPrecisionSettings=normalizePrecision(graphPrecisionSettings);detachDisplayPreset();updateUnitPresetLabels();refreshDisplayControls();plots?.refreshReadouts();}
+
 function normalizeAxes(a) {
-  const out={frequency:{...DEFAULT_FREQUENCY_BAND},vertical:{}};
-  const f=a?.frequency;
-  if(Number.isFinite(f?.min)&&Number.isFinite(f?.max)&&f.min>=1&&f.max<=40000&&f.min<f.max)
-    out.frequency={min:f.min,max:f.max};
-  const allowed={power:['dB'],excursion:['mm'],impedance:['Ω'],velocity:['m/s'],'driver-power':['W','%'],'apparent-driver-power':['W'],phase:['°','deg'],'group-delay':['ms'],'maximum-spl':['dB'],'acoustic-impedance':['Pa·s/m³']};
-  for(const [panel,units] of Object.entries(allowed))for(const unit of units){
+  const out={frequency:normalizeMainGraphBand(a?.frequency,sub10Enabled),vertical:{}};
+
+  for(const {id:panel,axes} of GRAPH_CATALOG)for(const {unit,signed} of axes){
     const r=a?.vertical?.[panel]?.[unit] ?? (panel==="driver-power"&&unit==="W" ? a?.vertical?.power?.W : null);
-    if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&r.min<r.max&&(['dB','°','deg','ms','Pa·s/m³'].includes(unit)||r.min>=0))
-      (out.vertical[panel] ||= {})[unit]={min:r.min,max:r.max};
+    const safe=(r?.manual===true?clampGraphAxis:anchoredAxisBounds)(panel,unit,r?.min,r?.max);if(safe&&(signed||safe.min>=0))
+      (out.vertical[panel] ||= {})[unit]={...safe,...(r?.manual===true?{manual:true}:{})};
   }
   return out;
 }
 let modelView = getLocal(modelViewKey)==='geometry'?'geometry':'topology';
-let modelAutoFit = getLocal(modelAutoFitKey)!=='false';
-let layoutPriority = getLocal(layoutPriorityKey)==='graphs'?'graphs':'controls';
-
-function applyLayoutPriority(value){
-  layoutPriority=value==='graphs'?'graphs':'controls';
-  $('workspace').dataset.layoutPriority=layoutPriority;
-  saveLocal(layoutPriorityKey,layoutPriority);
+let advancedEnclosure = getLocal(advancedEnclosureKey)==='true';
+let portControlStyle=normalizePortControlStyle(getLocal(portControlStyleKey));
+const chamberRatio=getLocal(chamberRatioKey)==='true';
+let experimentalView=getLocal('hornresp.preview.experimental-view.v1')==='acoustic'?'acoustic':'compact';
+let compactCabinet=getLocal(compactCabinetKey)==='true';
+let preferLabyrinthPorts=getLocal(preferLabyrinthPortsKey)!=='false';
+let portRouting=normalizePortRouting();try{portRouting=restorePortRouting(JSON.parse(getLocal(portRoutingKey)||'null'),JSON.parse(getLocal(legacyPortRoutingKey)||'null'));saveLocal(portRoutingKey,JSON.stringify(portRouting));}catch{}
+function updateExperimentalPreferences(){
+  const enabled=modelView==="geometry";
+  const tab=$("settings-tab-experimental");if(tab)tab.hidden=false;
+  const toggle=$("settings-model-view");
+  if(toggle){toggle.value=modelView;toggle.setAttribute("aria-pressed",String(enabled));toggle.textContent=enabled?"On":"Off";}
+  for(const node of document.querySelectorAll("[data-experimental-preference]"))node.hidden=!enabled;
+  for(const node of document.querySelectorAll("[data-compact-preference]"))node.hidden=!enabled||experimentalView==="acoustic";
+  $("settings-library-thumbnails").checked=getLocal(LIBRARY_THUMBNAILS_KEY)==="true";
+  $("settings-advanced-enclosure").checked=advancedEnclosure;
+  $("settings-port-control-style").value=portControlStyle;
+  $("settings-compact-cabinet").checked=compactCabinet;
+  $("model-prefer-labyrinth-ports").setAttribute("aria-checked",String(preferLabyrinthPorts));
+  $("settings-port-mouth-clearance").value=String(portRouting.mouthClearance);
+  $("settings-port-bend-run").value=String(portRouting.bendRun);
 }
-applyLayoutPriority(layoutPriority);
-let rememberGraphVisibility=getLocal(rememberGraphVisibilityKey)==="true";
+function applyModelPresentation(view){
+  const next=view==="geometry"?"geometry":"topology";
+  const changedView=modelView!==next;
+  modelView=next;saveLocal(modelViewKey,next);
+  $("settings-model-view").value=next;
+  updateExperimentalPreferences();
+  if(changedView)editor?.refreshEnclosurePresentation();
+  updateSchematic();
+}
+function applyCompactCabinet(value){
+  compactCabinet=!!value;saveLocal(compactCabinetKey,String(compactCabinet));
+  $("settings-compact-cabinet").checked=compactCabinet;updateSchematic();
+}
+function applyPortRouting(key,value){
+  portRouting=normalizePortRouting({...portRouting,[key]:value});saveLocal(portRoutingKey,JSON.stringify(portRouting));
+  updateExperimentalPreferences();
+  if(current?.autoDepth===true&&modelView==="geometry")editor?.refreshAutoDepthPolicy();else updateSchematic();
+}
+function applyAdvancedEnclosure(value){
+  advancedEnclosure=!!value;
+  saveLocal(advancedEnclosureKey,String(advancedEnclosure));
+  $("settings-advanced-enclosure").checked=advancedEnclosure;
+  editor?.setAdvancedEnclosure(advancedEnclosure);
+}
+// The unified parameter and graph panels are independently scrollable.
+// Use one stable responsive workspace, rather than older priority modes.
+$('workspace').dataset.layoutPriority="controls";
+let rememberGraphVisibility=getLocal(rememberGraphVisibilityKey)!=="false";
 function readGraphVisibility(){
   if(!rememberGraphVisibility)return null;
   try{const saved=JSON.parse(getLocal(graphVisibilityKey));return Array.isArray(saved)?saved:null;}catch{return null;}
 }
+function readGraphOrder(){
+  try{return JSON.parse(getLocal(graphOrderKey)||'null');}catch{return null;}
+}
+function storeGraphOrder(ids){saveLocal(graphOrderKey,JSON.stringify(ids));}
 function storeGraphVisibility(ids){if(rememberGraphVisibility)saveLocal(graphVisibilityKey,JSON.stringify(ids));}
+function setRememberGraphs(value){
+  rememberGraphVisibility=!!value;saveLocal(rememberGraphVisibilityKey,String(rememberGraphVisibility));
+  $('settings-remember-graphs').checked=rememberGraphVisibility;
+  if(rememberGraphVisibility)storeGraphVisibility(plots?.visibleGraphs?.()??[]);
+  else saveLocal(graphVisibilityKey,"null");
+}
 
+let graphRangeRules=[];
+try{graphRangeRules=normalizeGraphRangeRules(JSON.parse(getLocal(RANGE_RULES_KEY)||"[]"));}catch{}
+function updateGraphRangeRules(next){graphRangeRules=normalizeGraphRangeRules(next);saveLocal(RANGE_RULES_KEY,JSON.stringify(graphRangeRules));plots?.setAxes(graphAxes);}
 let graphAxes = normalizeAxes();
-try { graphAxes=normalizeAxes(JSON.parse(getLocal(axesKey)||'null')); } catch {}
+try { graphAxes=normalizeAxes(workspaceSession.source?.graphAxes??(workspaceSession.restored?JSON.parse(getLocal(axesKey)||'null'):null)); } catch {}
+function applyManualGraphAxes(next){
+ const explicit=structuredClone(next);
+ for(const [panel,units] of Object.entries(explicit.vertical??{}))for(const [unit,r] of Object.entries(units)){const past=graphAxes.vertical?.[panel]?.[unit];if(Number.isFinite(r?.min)&&Number.isFinite(r?.max)&&(r.min!==past?.min||r.max!==past?.max||past?.manual))r.manual=true;}
+ applyGraphAxes(explicit);
+}
 function applyGraphAxes(next) {
   const previous=graphAxes.frequency;
   graphAxes=normalizeAxes(next);
-  saveLocal(axesKey,JSON.stringify(graphAxes));
+  if(!initializing)schedulePersist();
   plots?.setAxes(graphAxes);
   if(previous.min!==graphAxes.frequency.min||previous.max!==graphAxes.frequency.max) {
     if(activeTab()?.kind==='comparison')runComparison(activeTab());
@@ -303,21 +443,25 @@ function cleanState(state) {
   const signal=cleanSignal(state.signal,drivers?.rows.length??1);
   const hornrespDriver=cleanHornrespDriverData(state.hornrespDriver);
   const driveLimit=cleanDriveLimit(state.driveLimit,drivers?.rows.length??1);
-  return {id:template.id,values,sections,...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(driveInput?{driveInput}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
+  const chamberDepthModes=cleanChamberDepthModes(template,state.chamberDepthModes,chamberRatio);
+  const portDesignModes=cleanPortDesignModes(template,state.portDesignModes);
+  return {id:template.id,values,sections,...(chamberDepthModes?{chamberDepthModes}:{}),...(portDesignModes?{portDesignModes}:{}),...(allowSteppedSegments(template,{sections,allowSteppedSegments:state.allowSteppedSegments})?{allowSteppedSegments:true}:{}),...(template.id==="bp6s"&&state.autoDepth===true?{autoDepth:true}:{}),...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(driveInput?{driveInput}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
 }
 const openSpecSummary=createSpecSummaryDialog({
   snapshot:()=>({
     record:current,template:chooseTemplate(current),prefs:unitSettings.active,
     name:visibleTabName(activeTab()),notes:activeTab()?.comments,
-    modelNotes:modelView==='geometry'
-      ?[...$('schematic').querySelectorAll('.hr-schematic-model-note,.hr-schematic-fit-warning')].map(n=>n.textContent)
-      :[...$('schematic-topology').querySelectorAll('.hr-topology-description,.hr-topology-note')].map(n=>n.textContent),
-    estimatedDimensions:modelView==='geometry'?[...$('schematic').querySelectorAll('.hr-schematic-measure')].filter(n=>n.querySelector('dt')?.textContent.includes('(est.)')).map(n=>[n.querySelector('dt').textContent,n.querySelector('dd').textContent]):[]
+    // The current normal record is never represented by stale or comparison
+    // traces. Cache is cleared synchronously on parameter changes.
+    result:activeTab()?.cached?.key===bandKey()?activeTab().cached.result:null,
+    estimatedDimensions:modelView==='geometry'&&experimentalView!=='acoustic'?illustratedChamberEnvelope(document.querySelector('#schematic svg'),unitSettings.active):[],
+    modelWarning:modelView==='geometry'?[...document.querySelectorAll('#schematic .hr-schematic-fit-warning,#schematic .hr-schematic-model-note')].map(n=>n.dataset?.summary||n.textContent).find(s=>/No clear 2D fit|No feasible 2D fit|No verified physical assembly|no verified physical/i.test(s))||'':''
   }),
   diagramSource:()=>document.querySelector(modelView==='topology'?'#schematic-topology svg':'#schematic svg')
 });
 $('spec-summary-button').addEventListener('click',openSpecSummary);
-function updateSchematic() {
+function updateSchematic(){return perfTime("schematic",updateSchematicImpl);}
+function updateSchematicImpl() {
   if(!current || current.stockReadOnly || !renderSchematic) return;
   const template=chooseTemplate(current);
   const data=modelView==='topology'?getClassicTopologyDiagram(template,current):getTopologyDiagram(template,current);
@@ -325,19 +469,39 @@ function updateSchematic() {
   $('model-topology').disabled=!data;
   $('model-topology').setAttribute('aria-pressed',String(showTopology));
   $('model-geometry').setAttribute('aria-pressed',String(!showTopology));
-  $('model-auto-fit').hidden=showTopology||template.id!=='bp6s';
-  $('model-auto-fit').setAttribute('aria-pressed',String(modelAutoFit));
+  $('experimental-views').hidden=showTopology;
+  const modelWarning=$('model-reference-warning');
+  modelWarning.hidden=modelView!=='geometry';
+  if(modelWarning.hidden)modelWarning.open=false;
+  $('model-prefer-labyrinth-ports').hidden=showTopology||experimentalView==='acoustic';
+  $('model-prefer-labyrinth-ports').setAttribute('aria-checked',String(preferLabyrinthPorts));
+  $('model-compact').setAttribute('aria-pressed',String(experimentalView==='compact'));
+  $('model-acoustic').setAttribute('aria-pressed',String(experimentalView==='acoustic'));
   $('schematic').hidden=showTopology;
   const reference=$('schematic-topology');
   reference.hidden=!showTopology;
   if(showTopology){
+    cancelFitRecommendation($('schematic'));
     if(data!==displayedTopology){
       reference.replaceChildren(renderTopologyDiagram(data,{classic:true}));
       displayedTopology=data;
 
     }
   }else{
-    renderSchematic($('schematic'),current,template,unitSettings.active,{autoLayout:modelAutoFit});
+    const previewDepthLocks=previewLockedChambers(current,template,chamberRatio);
+    const canFitPreview=!current.autoDepth&&previewDepthLocks.length<Math.max(1,chamberModeKeys(template).length);
+    const fitOptions={nativeCabinet:true,acousticView:experimentalView==="acoustic"&&template.family!=="direct",freeLayout:experimentalView==="acoustic"&&template.family==="direct",compactFallback:experimentalView==="compact",optimizeSeriesRail:canFitPreview,preferDriverDistance:true,preferInternalPorts:canFitPreview,preferLabyrinthPorts,compactRouting:true,autoLayout:canFitPreview,previewDepthLocks,compactCabinet:modelView==="geometry"&&compactCabinet,routing:portRouting};
+    const fitMode=current.autoDepth?"auto":previewDepthLocks.length?"mixed":"manual";
+    const recordId=activeTab()?.id;
+    renderSchematic($('schematic'),current,template,unitSettings.active,{...fitOptions,showEndSections:false,autoDepth:!!current.autoDepth,layoutKey:recordId,acceptedAutoDepth:activeTab()?.autoDepthFit,autoDepthFailure:activeTab()?.autoDepthFailure,fitMode,
+      onApplyRecommendation:modelView==="geometry"&&experimentalView!=="acoustic"?(signature,recommendation)=>{
+        const nowLocks=previewLockedChambers(current,template,chamberRatio);
+        const nowOptions={autoLayout:false,previewDepthLocks:nowLocks,compactCabinet:modelView==="geometry"&&compactCabinet,routing:portRouting};
+        const nowMode=current.autoDepth?"auto":nowLocks.length?"mixed":"manual";
+        if(activeTab()?.id!==recordId||fitFingerprint(current,nowMode,nowOptions)!==signature){status("Fit recommendation expired; checking current geometry.",true);updateSchematic();return;}
+        if(!editor?.applyFitRecommendation(recommendation.values)){status("Fit recommendation no longer applies.",true);updateSchematic();return;}
+        status("Applied verified fit recommendation. Undo restores the previous settings.");
+      }:null});
 
   }
 }
@@ -354,76 +518,146 @@ const visibleTabName=t=>t?.name.trim()||t?.defaultName||"Untitled record";
 function renderRecordTabs(){
   recordTabUI?.render({tabs:tabs.map(({id,name,comments,dirty,defaultName,kind})=>({id,name,comments,dirty,defaultName,kind})),activeId:activeTabId,
     compareEnabled:inlineCompare.enabled,compareIds:inlineCompare.selectedIds});
+  workspaceLeaveGuard.update();
+  const badge=$("active-room-profile"),tab=activeTab();
+  if(badge){
+    const state=roomProfileSummary(tab?.roomGain);
+    badge.hidden=!tab||tab.kind==="comparison"||inlineCompare.enabled||!state.loaded;
+    badge.dataset.enabled=String(state.enabled);badge.textContent=state.text;badge.title=state.text;
+  }
 }
 function persistRecords({closing=false}={}) {
   if(persistTimer) clearTimeout(persistTimer);
   const records=tabs.map(({id,record,roomGain,name,comments,dirty,defaultName,scrollTop,kind,selectedIds,libraryLink,autosaveBlocked})=>
     kind==='comparison'?{id,kind,name,defaultName,selectedIds}:
       {id,record,roomGain,name,comments,dirty,defaultName,scrollTop,libraryLink,autosaveBlocked});
+  const payload={workspaceId:workspaceSession.id,workspaceStamp:Date.now(),workspaceLastActive:viewLastActive,records,activeId:activeTabId,tabComparison:{enabled:inlineCompare.enabled,initialized:inlineCompare.initialized,selectedIds:inlineCompare.selectedIds},graphAxes};
   let sessionSaved=false;
   try{
-    sessionStorage.setItem(sessionKey,JSON.stringify({records,activeId:activeTabId,tabComparison:{enabled:inlineCompare.enabled,initialized:inlineCompare.initialized,selectedIds:inlineCompare.selectedIds}}));
+    sessionStorage.setItem(sessionKey,JSON.stringify(payload));
     sessionSaved=true;
   }catch{}
+  lastWorkspacePersistOk=workspaceSession.save(payload);
+  if(lastWorkspacePersistOk)workspaceWarningShown=false;
+  else if(!workspaceWarningShown&&!closing){workspaceWarningShown=true;status("Could not save the full browser workspace. Current tab and draft recovery are retained where available.",true);}
   try{lastDraftPersistOk=saveDraftSnapshot(localStorage,draftSession.id,records,{closed:closing,previousId:supersededDraftId});}
   catch{lastDraftPersistOk=false;}
   if(lastDraftPersistOk){supersededDraftId=null;draftWarningShown=false;}
-  else if(records.some(r=>r.dirty)&&!draftWarningShown&&!closing){
+  else if(!lastWorkspacePersistOk&&records.some(r=>r.dirty)&&!draftWarningShown&&!closing){
     draftWarningShown=true;status("Browser draft recovery storage is unavailable or full. Use File → Save As to preserve your work.",true);
   }
-  return sessionSaved;
+  return sessionSaved||lastWorkspacePersistOk;
 }
+
+async function openWorkspaceSwitcher(){
+  const dialog=document.createElement('dialog');
+  dialog.className='hr-workspace-switcher';
+  dialog.setAttribute('aria-label','Workspaces');
+  const header=document.createElement('header');header.className='hr-room-library-header';
+  const heading=document.createElement('h2');heading.textContent='Workspaces';header.append(heading);
+  const list=document.createElement('div');list.className='hr-workspace-switch-list';
+  const message=document.createElement('p');message.setAttribute('role','status');message.className='editor-muted';
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Close';
+  cancel.addEventListener('click',()=>dialog.close());
+  const footer=document.createElement('footer');footer.className='hr-room-library-footer';const actions=document.createElement('div');actions.className='editor-actions hr-room-library-actions';actions.append(cancel);footer.append(message,actions);
+  dialog.append(header,list,footer);
+  const onWorkspaceLabelChange=event=>{if(event.key===WORKSPACE_LABEL_KEY&&dialog.open&&!list.querySelector('.hr-workspace-rename'))refresh();};
+  window.addEventListener('storage',onWorkspaceLabelChange);
+  dialog.addEventListener('close',()=>{window.removeEventListener('storage',onWorkspaceLabelChange);dialog.remove();},{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+  async function refresh(){
+    const saved=await workspaceSession.list();
+    if(!dialog.open)return;
+    list.replaceChildren();
+    if(!workspaceSession.exclusive){message.textContent='Workspace switching is unavailable in this browser. Your current records and draft recovery still work.';return;}
+    const rows=saved.some(row=>row.current)?[...saved.filter(row=>row.current),...saved.filter(row=>!row.current)]:[{id:workspaceSession.id,current:true,payload:{records:tabs,activeId:activeTabId}},...saved];
+    for(const row of rows){
+      const chosen=row.payload.records.find(record=>record.id===row.payload.activeId);
+      const activeName=chosen?.name?.trim()||chosen?.defaultName||'No active record';
+      const name=row.title||'Current workspace';
+      const button=document.createElement(row.current||row.active?'div':'button');if(button.tagName==='BUTTON')button.type='button';button.className='hr-workspace-switch-row';button.dataset.workspaceState=row.current?'current':row.active?'active':'available';
+      const title=document.createElement('span');title.textContent=name;
+      const count=row.payload.records.length;
+      const detail=document.createElement('small');detail.textContent=[count+' '+(count===1?'record':'records'),activeName].filter(Boolean).join(' · ');
+      const meta=document.createElement('span');meta.className='hr-workspace-switch-heading';meta.append(title);
+      if(row.current)button.setAttribute('aria-current','true');
+      else if(row.active){const badge=document.createElement('span');badge.className='hr-badge';badge.textContent='Active in another tab';meta.append(badge);}
+      button.append(meta,detail);
+      if(!row.current&&!row.active)button.addEventListener('click',async()=>{
+        button.disabled=true;flushRecordWorkspace();captureWorkspaceView();persistRecords();
+        if(!lastWorkspacePersistOk){message.textContent='Could not save this workspace. Save your records before switching.';button.disabled=false;return;}
+        if(!await workspaceSession.prepareSwitch(row.id)){message.textContent='That workspace is no longer available for switching.';refresh();return;}
+        location.reload();
+      });
+      const line=document.createElement('div');line.className='hr-workspace-switch-line';line.append(button);
+      const rename=document.createElement('button');rename.type='button';rename.textContent='Rename';rename.setAttribute('aria-label','Rename '+name);
+      rename.addEventListener('click',()=>{
+        const edit=document.createElement('div');edit.className='hr-workspace-rename';
+        const input=document.createElement('input');input.type='text';input.maxLength=80;input.setAttribute('aria-label','Workspace name');input.value=row.customName||'';input.placeholder=name;
+        const save=document.createElement('button');save.type='button';save.textContent='Save';
+        const abort=document.createElement('button');abort.type='button';abort.textContent='Cancel';
+        const finish=async()=>{if(save.disabled)return;save.disabled=abort.disabled=true;if(await workspaceSession.rename(row.id,input.value)){refreshWorkspaceName();await refresh();message.textContent='Workspace name saved.';}else{message.textContent='Could not rename this workspace.';save.disabled=abort.disabled=false;}};
+        save.addEventListener('click',finish);abort.addEventListener('click',()=>refresh());input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();finish();}});
+        edit.append(input,save,abort);line.replaceChildren(edit);input.focus();input.select();
+      });line.append(rename);list.append(line);
+    }
+  }
+  // Save the current list/view first, so the row reflects the visible workspace.
+  flushRecordWorkspace();captureWorkspaceView();persistRecords();
+  await refresh();
+}
+
 function openDraftRecovery(){
-  const dlg=$("web-recover-drafts"),select=$("recover-draft-session"),list=$("recover-draft-records"),recover=$("recover-draft-submit"),error=$("recover-draft-error");
-  let snapshots=[];
-  error.textContent="";
+  const dlg=$("web-recover-drafts"),list=$("recover-draft-records"),recover=$("recover-draft-submit"),error=$("recover-draft-error"),count=$("recover-draft-count");
+  let snapshots=[];error.textContent="";
   try{snapshots=listDraftSnapshots(localStorage,{currentId:draftSession.id});}
   catch(cause){error.textContent=cause.message;}
-  select.replaceChildren(...snapshots.map(snapshot=>{
-    const option=document.createElement("option");option.value=snapshot.id;
-    const date=new Date(snapshot.updated).toLocaleString();
-    option.textContent=snapshot.kind==="closed-record"
-      ?date+" · Closed record · "+snapshot.records[0].name
-      :date+" · "+(snapshot.closed?"Closed browser session":"Recent snapshot")+" · "+snapshot.records.length+" unsaved "+(snapshot.records.length===1?"record":"records");
-    return option;
-  }));
-  if(snapshots.length)select.selectedIndex=0;
-  const stateFor=id=>snapshots.find(snapshot=>snapshot.id===id);
-  function paint(){
-    const snapshot=stateFor(select.value);list.replaceChildren();
-    if(!snapshot){const p=document.createElement("p");p.textContent="No recent closed records or recoverable browser-session drafts.";list.append(p);recover.disabled=true;return;}
-    for(const item of snapshot.records){
-      const label=document.createElement("label");label.className="hr-recover-record";
-      const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=item.id;checkbox.checked=true;
-      const text=document.createElement("span");text.textContent=item.name+" · "+item.record.id;
-      label.append(checkbox,text);list.append(label);
-      checkbox.addEventListener("change",()=>{recover.disabled=!list.querySelector("input:checked");});
-    }
-    recover.disabled=false;
+  const groups=draftRecoveryGroups(snapshots),rows=groups.flatMap(g=>g.rows),selected=new Set();
+  const make=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text)n.textContent=text;return n;};
+  function update(){
+    count.textContent=selected.size+" selected";
+    recover.disabled=!selected.size;
+    recover.textContent=selected.size?"Recover "+selected.size+" "+(selected.size===1?"draft":"drafts"):"Recover selected drafts";
   }
-  select.onchange=paint;
+  list.replaceChildren();
+  if(!rows.length)list.append(make("p","hr-recover-empty","No recent closed records or recoverable browser-session drafts."));
+  for(const group of groups){
+    const section=make("section","hr-recover-group"),header=make("h3","hr-recover-group-title",group.label);
+    section.append(header);
+    for(const {snapshot,item,key} of group.rows){
+      const label=make("label","hr-recover-record"),checkbox=make("input");checkbox.type="checkbox";checkbox.value=key;
+      const text=make("span","hr-recover-row-text"),title=make("span","hr-recover-record-name",item.name||item.record.id);
+      const date=new Date(snapshot.updated),source=snapshot.kind==="closed-record"?"Closed record":snapshot.closed?"Closed session":"Browser snapshot";
+      const detail=make("span","hr-recover-record-detail",[item.record.id.toUpperCase(),source,date.toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})].join(" · "));
+      text.append(title,detail);label.append(checkbox,text);section.append(label);
+      checkbox.addEventListener("change",()=>{if(checkbox.checked)selected.add(key);else selected.delete(key);update();});
+    }
+    list.append(section);
+  }
   recover.onclick=()=>{
-    const snapshot=stateFor(select.value),selected=new Set([...list.querySelectorAll("input:checked")].map(input=>input.value));
-    if(!snapshot||!selected.size)return;
-    const chosen=snapshot.records.filter(item=>selected.has(item.id));
+    const chosen=rows.filter(row=>selected.has(row.key));
+    if(!chosen.length)return;
     error.textContent="";
     try{
       if(tabs.length+chosen.length>maxTabs)throw new Error("Close some current records or select fewer drafts; the editor supports "+maxTabs+" open tabs.");
-      // Validate all chosen designs before opening any, so a bad old record
-      // cannot cause a partial restore or replace an existing open design.
-      const cleaned=chosen.map(item=>({item,record:cleanState(item.record),gain:validateProfile(item.roomGain)}));
+      const cleaned=chosen.map(({snapshot,item})=>({snapshot,item,record:cleanState(item.record),gain:validateProfile(item.roomGain)}));
       for(const {item,record,gain} of cleaned){
         const root=(item.name||record.id).slice(0,105)+" (recovered)";
-        let name=root;
-        for(let n=2;tabs.some(t=>visibleTabName(t)===name);n++)name=root+" "+n;
+        let name=root;for(let n=2;tabs.some(t=>visibleTabName(t)===name);n++)name=root+" "+n;
         addRecordTab(record,{name,defaultName:name,comments:item.comments||"",roomGain:gain,dirty:true,libraryLink:null});
       }
-      const kept=persistRecords()&&lastDraftPersistOk;
-      if(kept&&snapshot.closed)consumeRecoveredDrafts(localStorage,snapshot,selected);
+      // Consume only the chosen records from closed snapshots, after verified
+      // persistence of all recovered copies. Other sessions/drafts stay intact.
+      const kept=persistRecords()&&(lastWorkspacePersistOk||lastDraftPersistOk);
+      if(kept)for(const snapshot of snapshots.filter(s=>s.closed)){
+        const ids=new Set(chosen.filter(r=>r.snapshot.id===snapshot.id).map(r=>r.item.id));
+        if(ids.size)consumeRecoveredDrafts(localStorage,snapshot,ids);
+      }
       dlg.close();status("Opened "+chosen.length+" recovered "+(chosen.length===1?"draft":"drafts")+". Existing records and the library were not changed.");
     }catch(cause){error.textContent=cause.message;}
   };
-  paint();dlg.showModal();
+  update();dlg.showModal();
 }
 function schedulePersist(){
   if(persistTimer) clearTimeout(persistTimer);
@@ -432,6 +666,11 @@ function schedulePersist(){
 function editorScroller(){
   const target=$('editor');
   return getComputedStyle(target).overflowY==='auto'?target:target.closest('.editor-pane');
+}
+function flushRecordWorkspace(){
+  const input=document.activeElement;
+  if(input&&input.matches?.('#editor input,#editor select,.hr-record-tab-rename'))input.blur();
+  checkpointTab();
 }
 function checkpointTab(){
   const t=activeTab();
@@ -480,7 +719,7 @@ function scheduleInlineComparison(delay=0){
   if(!inlineGraphs())return;
   // Invalidate running graph work immediately, not when the replacement timer fires.
   ++compareVersion;
-  if(delay)inlineCompareTimer=setTimeout(()=>runComparison(inlineCompare),delay);
+  if(delay){showCalculating(true);inlineCompareTimer=setTimeout(()=>runComparison(inlineCompare),delay);}
   else runComparison(inlineCompare);
 }
 function setInlineCompare(enabled){
@@ -613,7 +852,7 @@ async function runComparison(tab){
 function showComparison(tab,out,count,failures=[],singleLabel=null){
   const inline=tab===inlineCompare;
   if(inline)inlineCompare.hasPlot=true;
-  plots.render(out);
+  plots.render(out);restorePendingGraphView(true);
   if(!inline)updateComparePanel(tab,failures.length?failures.join(' '):'Comparing '+count+' records.',!!failures.length);
   $('warnings').textContent=[...(out.warnings||[]),...(inline?failures:[])].join(' ');
   $('warnings').hidden=!$('warnings').textContent;
@@ -640,24 +879,38 @@ function selectRecordTab(id){
   if(!inlineGraphs()&&(!tab.cached||tab.cached.key!==bandKey())) plots.render(null,'Calculating this record…');
   $('schematic').replaceChildren();
   activate(tab.record,{restore:tab.history});
-  $('clear-room-gain').hidden=!roomGain;
+  $('clear-room-gain').hidden=true;
   const pane=editorScroller();
   if(pane) pane.scrollTop=tab.scrollTop||0;
   renderRecordTabs();schedulePersist();scheduleInlineComparison();
 }
-function closeRecordTab(id){
-  const i=tabs.findIndex(t=>t.id===id);
-  if(i<0) return;
-  const tab=tabs[i];
-  let archived=false;
-  if(tab.dirty&&tab.kind!=="comparison"){
-    if(tab.id===activeTabId)checkpointTab();
-    try{archived=saveClosedRecordDraft(localStorage,tab);}catch{}
-    if(!archived){
-      status('Could not retain "'+visibleTabName(tab)+'" as a draft. The tab is still open; use File → Save As to preserve it.',true);
-      return;
-    }
-  }
+function closeRecordTab(id,anchor){
+  const tab=tabs.find(t=>t.id===id);if(!tab)return;
+  if(tab.id===activeTabId)flushRecordWorkspace();
+  if(!hasUnsavedRecords([tab]))return finishCloseRecordTab(tab);
+  const trigger=anchor||recordTabUI?.closeAnchor(id);
+  if(!trigger||!closePrompt){status("Could not open the record close confirmation.",true);return;}
+  const stillValid=()=>tabs.includes(tab)&&tab.kind!=="comparison";
+  const checkpoint=record=>{if(activeTab()===record)checkpointTab();};
+  const closeClean=record=>{if(tabs.includes(record)&&!record.dirty)finishCloseRecordTab(record);};
+  closePrompt.open(trigger,{
+    text:"Save changes to "+visibleTabName(tab)+" before closing?",
+    confirmLabel:"Save",destructiveConfirm:false,stillValid,
+    confirm:()=>withRecordLibraryWrite(()=>{if(!stillValid())return;return saveRecordThenClose(tab,{
+      checkpoint,saveLinked:record=>{const saved=saveLinkedTab(record);finishLibrarySave();status("Saved "+saved.name+" to the local record library.");},
+      openFirstSave:(record,afterSave)=>openSaveAs({initialSave:true,sourceTab:record,afterSave}),
+      closeClean
+    });}),
+    discard:()=>discardRecordThenClose(tab,{
+      checkpoint,archive:record=>saveClosedRecordDraft(localStorage,record),
+      closeClean,closeArchived:record=>finishCloseRecordTab(record,true)
+    })
+  });
+}
+function finishCloseRecordTab(tab,archived=false){
+  const id=tab.id,i=tabs.findIndex(t=>t===tab);
+  if(i<0)return;
+  if(hasUnsavedRecords([tab])&&!archived)throw new Error("Unsaved work must be saved or discarded before closing.");
   tabs.splice(i,1);
   inlineCompare.selectedIds=selectionFor(inlineCompare.selectedIds);
   for(const t of tabs) if(t.kind==='comparison')t.selectedIds=selectionFor(t.selectedIds);
@@ -685,6 +938,34 @@ function editRecordInfo(id,patch){
   Object.assign(tab,meta,{dirty:true});renderRecordTabs();schedulePersist();
   if(renamed&&inlineCompare.selectedIds.includes(id))scheduleInlineComparison(120);
 }
+function editRecordLibraryDetails(id){
+  const tab=tabs.find(t=>t.id===id);
+  if(!tab||tab.kind==="comparison")return;
+  const link=normalizeLibraryLink(tab.libraryLink);
+  if(!link){
+    if(activeTab()!==tab)selectRecordTab(tab.id);
+    openSaveAs({initialSave:true});return;
+  }
+  // Other open copies with the same library link must remain independent.
+  // Block rather than silently overwrite their metadata or invalidate autosave.
+  const otherTabs=()=>tabs.filter(t=>t!==tab);
+  const blocked=()=>replacementBlockReason(link,otherTabs(),tab.id);
+  if(blocked())throw new Error("Close the other open copy of this record before editing its saved details.");
+  const stillValid=()=>tabs.includes(tab)&&JSON.stringify(normalizeLibraryLink(tab.libraryLink))===JSON.stringify(link)&&!blocked();
+  fileActions.openRecordEdit({
+    link,stillValid,
+    save:({name,comments})=>{
+      if(!stillValid())throw new Error("The linked record or open tabs changed. Reopen Edit.");
+      const saved=editLinkedRecordMetadata(localStorage,link,{name,comments});
+      tab.name=saved.name;tab.comments=saved.meta.comments;tab.libraryLink=recordLibraryLink(saved);
+      delete tab.autosaveBlocked;
+      // Preserve dirty geometry and history. Only explicit metadata changed.
+      finishLibrarySave();
+      if(inlineCompare.selectedIds.includes(id))scheduleInlineComparison(120);
+      status("Updated "+saved.name+" in the record library."+(tab.dirty?" Other unsaved changes were not saved.":""));
+    }
+  });
+}
 const bandKey=()=>JSON.stringify(graphAxes.frequency);
 function stopWaiting(){
   stateRevision++;
@@ -698,7 +979,7 @@ function showResult(result){
   if(!current?.stockReadOnly)editor?.setImpedanceMinimum(minimum);
   if(inlineGraphs())return;
   const shown=roomResponseView(maximumOutputView(result,maximumOutputOptions,current),roomGain);
-  plots.render(shown);
+  plots.render(shown);restorePendingGraphView(true);
   $('welcome').hidden=true;
   const warnings=[...(shown.warnings||[])];
   if(current?.stockReadOnly) warnings.unshift('Stock Hornresp record is open for calculation only; this layout is not editable in the wizard.');
@@ -717,10 +998,17 @@ function changeMaximumOutput(options){
   if(tab.cached?.key===bandKey())showResult(tab.cached.result);
   else queueSimulation();
 }
-function changed(state,{estimateOnly=false}={}) {
+function changed(state,options){return perfTime("record edit",()=>changedImpl(state,options));}
+function changedImpl(state,{estimateOnly=false,autoDepthFit=null,autoDepthFailure=null,topologyChange=false,fitRecommendation=false,presentationOnly=false}={}) {
   const next=structuredClone(state);
   const template=chooseTemplate(next);
   if(!template) return;
+  if(presentationOnly){
+    current=next;const tab=activeTab();
+    if(tab){tab.record=current;tab.dirty=true;}
+    fileActions?.noteState(current);syncMenu();updateSchematic();renderRecordTabs();schedulePersist();
+    return;
+  }
   if(estimateOnly){
     current=next;
     const tab=activeTab();
@@ -752,11 +1040,11 @@ function changed(state,{estimateOnly=false}={}) {
   current=next;
   const tab=activeTab();
   if(tab){
-    tab.record=current;
+    tab.record=current;tab.autoDepthFit=autoDepthFit;tab.autoDepthFailure=autoDepthFailure;
     if(!loadingRecord){tab.dirty=true;tab.cached=null;tab.generation=(tab.generation||0)+1;}
   }
   if(created)fileActions?.restoreHistory(null);
-  else if(!loadingRecord)fileActions?.noteState(current);
+  else if(!loadingRecord)fileActions?.noteState(current,{allowTopologyChange:topologyChange,forceBoundary:fitRecommendation});
   syncMenu();
   $('workspace').hidden=false;
   plots?.setModelVisible(!current.stockReadOnly);
@@ -817,7 +1105,7 @@ async function runLatest() {
     $('welcome').dataset.error='true';
     $('warnings').hidden=true;
     plots.render(null);
-    status('Check enclosure settings.',true);
+    status(String(error.message || error).replace(/^ValueError:\s*/,''),true);
   } finally {
     calculating=false;
     if(requested) runLatest();
@@ -858,7 +1146,7 @@ function setProfile(profile,id=activeTabId) {
   tab.roomGain=validateProfile(profile);tab.dirty=true;tab.generation=(tab.generation||0)+1;
   if(id===activeTabId){
     roomGain=tab.roomGain;
-    $('clear-room-gain').hidden=!roomGain;
+    $('clear-room-gain').hidden=true;
     editor?.setRoomResponseControls();
     if(inlineGraphs())scheduleInlineComparison(0);
     else if(tab.cached?.key===bandKey())showResult(tab.cached.result);
@@ -873,7 +1161,7 @@ function changeRoomResponse(enabled){
 function startNewRecord(){
   ensureTabSpace();
   newPending=true;
-  editor.newRecord();
+  try{editor.newRecord();}catch(error){newPending=false;throw error;}
   return {};
 }
 function showEditorInputs() {
@@ -894,19 +1182,14 @@ function ensureCurrent() {
 function projectPayload(copyInfo=null) {
   ensureCurrent();
   const tab=activeTab(),info=recordMeta(copyInfo||tab);
-  const hasHP=current.signal?.system?.highpass||Object.values(current.signal?.mounts||{}).some(c=>c.highpass);
-  const hasPortOptions=chooseTemplate(current)?.params?.some(p=>p.portControl&&current.values[p.key]!==p.nativeValue);
-  const version=hasPortOptions?6:current.driveLimit||hasHP?5:current.signal?4:current.drivers?.sharedChambers||current.drivers?.rows.some(r=>r.coilWiring)?3:current.drivers?2:1;
-  return {text:JSON.stringify({format:'hornresp-gui',version,record:current,
-    ...(info.name||info.comments?{info}:{}),...(roomGain?{roomGain}:{})},null,2)+'\n',
-    suggestedName:(copyInfo?copyInfo.name:visibleTabName(tab)).replace(/\.hrgui\.json$/i,'')+'.hrgui.json'};
+  return createProjectFile({record:current,template:chooseTemplate(current),info,roomGain,
+    name:copyInfo?copyInfo.name:visibleTabName(tab)});
 }
 async function handleSharedAction(action,payload={}) {
   if(action==='set-theme')return setTheme(payload.theme);
   if(action==='new-record')return startNewRecord();
   if(action==='open-project'){
-    const data=JSON.parse(String(payload.text||'').replace(/^\uFEFF/,''));
-    if(data.format!=='hornresp-gui'||![1,2,3,4,5,6].includes(data.version))throw new Error('Choose a Hornresp Extended .hrgui.json project.');
+    const data=readProjectFile(payload.text);
     const defaultName=String(payload.name||'').replace(/\.hrgui\.json$/i,'').slice(0,120)||undefined;
     addRecordTab(data.record,{...recordMeta(data.info),defaultName,roomGain:validateProfile(data.roomGain)});
     return {};
@@ -927,18 +1210,26 @@ async function handleSharedAction(action,payload={}) {
     const result=await exchange('import-room-gain',{text:payload.text,filename:payload.name});
     if(!validateProfile(result.profile))throw new Error('The room-gain profile contains no usable data.');
     if(!tabs.some(t=>t.id===payload.tabId))throw new Error('The destination record was closed before this profile finished loading.');
-    setProfile(result.profile,payload.tabId);
+    const saved=saveImportedRoomProfile(result.profile,localStorage,{source:"Local file"});
+    setProfile(saved,payload.tabId);
     return {warnings:result.warnings||[]};
   }
   if(action==='clear-room-gain'){setProfile(null);return {};}
   if(action==='export-hr-record'||action==='export-akabak'){
     ensureCurrent();
-    if(current.signal)throw new Error('This export does not preserve Signal settings. Use File → Save As, or clear Signal first.');
+    if(current.signal)throw new Error('This export does not preserve Signal settings. Export the current record in Extended format, or clear Signal first.');
     if(current.drivers && action==='export-akabak')
-      throw new Error('AkAbak export does not support this driver arrangement. Use File → Save As to keep the full project.');
+      throw new Error('AkAbak export does not support this driver arrangement. Export the current record in Extended format to keep the full project.');
     if(current.driverInputs?.missing?.length||current.driverInputs?.errors?.length)
       throw new Error('Complete the driver parameters before exporting.');
-    return await exchange(action==='export-hr-record'?'export-stock':'export-akabak',{state:current,filename:visibleTabName(activeTab())});
+    const tab=activeTab(),record=current,name=visibleTabName(tab),isStock=action==='export-hr-record';
+    const warnings=legacyExportWarnings({record,roomGain,comments:tab?.comments,format:isStock?'stock':'akabak'});
+    // AkAbak 2.1 text is ASCII; keep the original download filename, but
+    // normalize a non-ASCII comment/header rather than corrupting its format.
+    const nativeName=isStock?name:name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7e]/g,'?');
+    if(!isStock&&nativeName!==name)warnings.push('The AkAbak script header uses an ASCII version of the record name.');
+    const result=await exchange(isStock?'export-stock':'export-akabak',{state:isStock?stockExportVariant(record):record,filename:name,name:nativeName});
+    return {...result,warnings:[...(result.warnings||[]),...warnings]};
   }
   const result=await fileActions?.handle(action,payload);
   if(result!=null){syncMenu();return result;}
@@ -947,10 +1238,10 @@ async function handleSharedAction(action,payload={}) {
   }
   throw new Error('This menu action is unavailable.');
 }
-const importActions=new Set(['open-project','import-hr-record','import-room-gain','import-hr-driver']);
-function pickFile(action) {
+const importActions=new Set(['open-project','import-hr-record','import-hr-driver']);
+function pickFile(action,onReturn=null) {
   const input=$('web-file-input');
-  pickerAction=action;pickerTabId=activeTabId;
+  pickerAction=action;pickerTabId=activeTabId;pickerDriverReturn=onReturn;
   input.accept={'open-project':'.hrgui.json,.json,application/json',
     'import-hr-record':'.txt,.hr,text/plain','import-hr-driver':SUPPORTED_DRIVER_EXTENSIONS.join(','), 'import-room-gain':'.txt,.csv,.frd,.dat,text/plain'}[action];
   input.value='';
@@ -960,9 +1251,9 @@ const rememberedImportPickers={
   'import-hr-record':{id:'hornresp-records',description:'Hornresp records',extensions:['.txt','.hr']},
   'import-hr-driver':{id:'hornresp-drivers',description:'Driver parameter files',extensions:SUPPORTED_DRIVER_EXTENSIONS},
 };
-async function openImportPicker(action) {
+async function openImportPicker(action,onReturn=null) {
   const spec=rememberedImportPickers[action];
-  if(!spec||typeof window.showOpenFilePicker!=='function')return pickFile(action);
+  if(!spec||typeof window.showOpenFilePicker!=='function')return pickFile(action,onReturn);
   const tabId=activeTabId;
   pickerAction=action;
   let handle, fallback=false;
@@ -971,31 +1262,31 @@ async function openImportPicker(action) {
       {description:spec.description,accept:{'text/plain':spec.extensions}}
     ]});
   }catch(error){
-    if(error?.name==='AbortError')return;
+    if(error?.name==='AbortError'){onReturn?.();return;}
     if(error?.name==='SecurityError')fallback=true;
     else throw error;
   }finally{
     pickerAction='';
   }
-  if(fallback)return pickFile(action);
-  if(handle)await loadSelectedFile(await handle.getFile(),action,tabId);
+  if(fallback)return pickFile(action,onReturn);
+  if(handle)await loadSelectedFile(await handle.getFile(),action,tabId,onReturn);else onReturn?.();
 }
-async function loadSelectedFile(file,action,tabId) {
-  if(!file||!importActions.has(action)) return;
+async function loadSelectedFile(file,action,tabId,onReturn=null) {
+  if(!file||!importActions.has(action)){onReturn?.();return;}
   if(file.size>maxImportBytes)throw new Error('This file exceeds the 10 MB import limit.');
   const bytes=await file.arrayBuffer();
   let text;
   const head=new Uint8Array(bytes,0,Math.min(bytes.byteLength,2));
   try {
-    const encoding=action==='import-hr-driver' && head[0]===0xff && head[1]===0xfe ? 'utf-16le'
-      : action==='import-hr-driver' && head[0]===0xfe && head[1]===0xff ? 'utf-16be' : 'utf-8';
+    const encoding=head[0]===0xff && head[1]===0xfe ? 'utf-16le'
+      : head[0]===0xfe && head[1]===0xff ? 'utf-16be' : 'utf-8';
     text=new TextDecoder(encoding,{fatal:true}).decode(bytes);
   }
   catch { text=new TextDecoder('windows-1252').decode(bytes); }
-  if(text.includes('\0'))throw new Error('Choose a supported text file, not a binary database.');
+  if(text.includes('\0'))throw new Error('Choose a supported text file, not a binary file.');
   if(action==='import-hr-driver'){
     const driver=parseLocalDriver(text,file.name);
-    await handleSharedAction(action,{driver,sourceFormat:driver.sourceFormat,warnings:driver.warnings});
+    await handleSharedAction(action,{driver,sourceFormat:driver.sourceFormat,warnings:driver.warnings,onReturn});
     return;
   }
   const result=await handleSharedAction(action,{text,name:file.name,tabId});
@@ -1033,7 +1324,7 @@ function openXmaxDrive() {
       if(!valid())throw new Error("The active record changed; reopen the drive tool.");
       if(record.driverInputs?.missing?.length||record.driverInputs?.errors?.length)throw new Error("Check the driver parameters first.");
       const raw=structuredClone(record.signal??{system:{delayMs:0,filters:[]},independent:false,mounts:{}});
-      if(highpass)raw.system.highpass=highpass;else delete raw.system.highpass;
+      setPrimarySystemHighpass(raw.system,highpass);
       const signal=cleanSignal(raw,count);
       const input={...record,values:{...record.values,Eg:1},signal};
       const inBand=await workerCall("solve",{...input,displayBand:{min:settings.min,max:settings.max}});
@@ -1073,16 +1364,17 @@ async function browserRun(action,payload={}) {
   if(action==='signal'){
     ensureCurrent();
     if(current.stockReadOnly)throw new Error('Signal settings require an editable record.');
-    const id=activeTabId;
-    showSignal($('web-signal'),{record:current,apply:signal=>{
-      if(id!==activeTabId)throw new Error('The active record changed. Reopen Signal to edit it.');
+    const id=activeTabId,signalRecord=editor.getRecordIdentity();
+    const isCurrent=()=>id===activeTabId&&signalRecord===editor.getRecordIdentity();
+    showSignal($('web-signal'),{record:current,undoOwner:signalRecord,isCurrent,getCurrentSignal:()=>current.signal,apply:signal=>{
+      if(!isCurrent())throw new Error('The active record changed. Reopen Signal to edit it.');
       editor.setSignal(signal);
     }});
     return;
   }
   if(action==='compare-records'){setInlineCompare(true);return;}
   if(action==='graph-axes'){
-    showGraphAxes({getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status});return;
+    showGraphAxes({getAxes:()=>graphAxes,applyAxes:applyManualGraphAxes,setStatus:status,frequencyLimits:mainGraphFrequencyLimits(sub10Enabled)});return;
   }
   if(action==='theme'){themeSettings.open();return;}
 
@@ -1094,22 +1386,74 @@ async function browserRun(action,payload={}) {
   if(action==='new-record') return startNewRecord();
   if(action==='duplicate-record') return duplicateRecordTab(payload.recordId??activeTabId);
   if(action==='recover-drafts')return openDraftRecovery();
-  if(action==='import-rew-room-gain'){
-    ensureCurrent();
-    const id=activeTabId;
-    showRewRoomGain($('web-rew-room-gain'),{apply:profile=>{
-      if(!tabs.some(t=>t.id===id))throw new Error('The destination record was closed before the import.');
-      if(!validateProfile(profile))throw new Error('REW returned no usable room gain.');
-      setProfile(profile,id);status('Imported '+profile.name+'.');
-    }});return;
+  if(action==='switch-workspace')return openWorkspaceSwitcher();
+  if(action==='room-library'){
+    const id=activeTab()?.kind==="comparison"?null:activeTab()?.id??null;
+    const open=(selectedId=null,editDetailsDraft=null,notice="",returnState=null)=>{
+      const t=tabs.find(t=>t.id===id);if(id&&!t)throw new Error('The destination record was closed.');
+      openRoomLibrary({profile:t?.roomGain??null,storage:localStorage,selectedId,editDetailsDraft,notice,returnState,onLibraryChange:()=>editor?.setRoomResponseControls(),
+        apply:t?profile=>{if(!tabs.some(t=>t.id===id))throw new Error('The destination record was closed.');setProfile(profile,id);}:null,
+        detach:t?()=>setProfile(null,id):null,
+        importLocal:async(localMode,priorSelection,browseState)=>{
+          if(localMode==='one'){
+            let importedId=null,notice="";
+            try{
+              const file=await pickDirectLocalRoomFile();
+              if(file){
+                const result=prepareDirectLocalRoomProfile(await readLocalRoomFiles(file));
+                const saved=saveRoomProfile(result.profile,localStorage,{source:"Local file",category:"other"});importedId=saved.id;editor?.setRoomResponseControls();
+                notice=result.warnings.join(" ");
+                status("Imported "+saved.name+" into the room profile library.");
+              }
+            }catch(error){notice=error.message;}
+            if(!id||tabs.some(t=>t.id===id))open(importedId??priorSelection,null,notice,{...browseState,reveal:!!importedId});
+            return;
+          }
+          const dlg=$('web-rew-room-gain');let importedId=null;
+          dlg.addEventListener('close',()=>{if(!id||tabs.some(t=>t.id===id))open(importedId??priorSelection,null,"",{...browseState,reveal:!!importedId});},{once:true});
+          showRewRoomGain(dlg,{localImport:true,localMode,getSyncTrace:()=>syncTraceEnabled,getValueFormat:()=>graphValueFormat,getGraphPrecision:()=>graphPrecisionSettings,getAllowSub10:()=>sub10Enabled,apply:profile=>{
+            if(!validateProfile(profile))throw new Error('The local files contain no usable room response.');
+            const saved=saveRoomProfile(profile,localStorage,{source:"Local file",category:"other"});importedId=saved.id;editor?.setRoomResponseControls();
+            status('Imported '+saved.name+' into the room profile library.');
+          }});
+        },
+        editRew:(entry,draft=null,browseState)=>{
+          const details=draft??{name:entry.name,category:entry.category,notes:entry.notes};
+          const dlg=$('web-rew-room-gain');let savedId=null;
+          dlg.addEventListener('close',()=>{if(!id||tabs.some(t=>t.id===id))open(savedId??entry.id,savedId?null:draft,"",{...browseState,reveal:!!savedId});},{once:true});
+          showRewRoomGain(dlg,{editSession:entry.rewEdit,getSyncTrace:()=>syncTraceEnabled,getValueFormat:()=>graphValueFormat,getGraphPrecision:()=>graphPrecisionSettings,getAllowSub10:()=>sub10Enabled,apply:profile=>{
+            if(!validateProfile(profile))throw new Error('The edited transfer function is invalid.');
+            const notes=details.notes===entry.notes&&entry.notes===entry.rewEdit.processingNotes?(profile.notes??''):details.notes;
+            const updated=saveRoomProfile(profile,localStorage,{id:entry.id,name:details.name,category:details.category,notes,source:entry.source});savedId=updated.id;editor?.setRoomResponseControls();
+          }});
+        },
+        importRew:(priorSelection,browseState)=>{
+          const dlg=$('web-rew-room-gain');let importedId=null;
+          dlg.addEventListener('close',()=>{if(!id||tabs.some(t=>t.id===id))open(importedId??priorSelection,null,"",{...browseState,reveal:!!importedId});},{once:true});
+          showRewRoomGain(dlg,{getSyncTrace:()=>syncTraceEnabled,getValueFormat:()=>graphValueFormat,getGraphPrecision:()=>graphPrecisionSettings,getAllowSub10:()=>sub10Enabled,apply:profile=>{
+            if(!validateProfile(profile))throw new Error('REW returned no usable room gain.');
+            const saved=saveRoomProfile(profile,localStorage,{source:"REW",category:"other"});importedId=saved.id;editor?.setRoomResponseControls();
+            status('Imported '+saved.name+' into the room profile library.');
+          }});
+        }
+      });
+    };
+    open();return;
   }
   if(importActions.has(action))return openImportPicker(action);
   if(action==='save-project')return manualSave();
   if(action==='collect-project')return openSaveAs();
+  if(action==='export-current-record'){
+    ensureCurrent();
+    flushRecordWorkspace();
+    const tab=activeTab();
+    const name=download(projectPayload({name:visibleTabName(tab),comments:tab.comments}));
+    status('Downloaded '+name+'. The local library is unchanged.');return;
+  }
   if(action==='export-hr-record'||action==='export-akabak'){
     const data=await handleSharedAction(action);
     const name=download(data);
-    status('Downloaded '+name+'.'+(data.warnings?.length?' '+data.warnings.join(' '):''));return;
+    status('Downloaded '+name+'.'+(data.warnings?.length?' '+data.warnings.join(' '):''),false,{persistent:!!data.warnings?.length});return;
   }
   if(action==='copy-driver'){
     const data=await handleSharedAction(action);
@@ -1148,13 +1492,13 @@ function hidePreviewUpdate(){
   refreshVersion='';
 }
 const previewBanner=()=>[...document.querySelectorAll('[role="note"]')].find(e=>
-  /^Branch preview: [a-z0-9-]+ · [a-f0-9]{7}$/.test(e.textContent.trim()) ||
+  e.dataset.previewBranch || /^Branch preview: [a-z0-9-]+ · [a-f0-9]{7}$/.test(e.textContent.trim()) ||
   e.classList.contains('hr-preview-banner'));
 function showPreviewUpdate(next) {
   const match=previewBanner();
   if(!match)return;
   if(match.querySelector('.hr-preview-notice'))return;
-  const branch=match.textContent.match(/^Branch preview: ([a-z0-9-]+)/)?.[1]||'branch';
+  const branch=match.dataset.previewBranch||match.textContent.match(/^Branch preview: ([a-z0-9-]+)/)?.[1]||'branch';
   match.classList.add('hr-preview-banner');
   const notice=document.createElement('span');
   notice.className='hr-preview-notice';
@@ -1208,53 +1552,123 @@ async function checkForUpdate() {
 }
 // The response area scrolls independently on desktop; compact layouts
 // scroll the document instead. Only offer the shortcut when it can help.
-const responseScrollPane=$('response-controls').closest('.chart-workspace');
+const responseScrollPane=$('response-scroll-pane');
 const jumpToTop=$('jump-system-model');
+const responseNavigation=$('response-navigation');
+const responseHeader=$('response-controls');
+const independentResponseScroll=()=>matchMedia('(min-width:1001px) and (min-height:650px)').matches;
+// A tab's working view is deliberately not a preference or record edit.
+const viewSessionKey='hornresp.preview.workspace-view.v1';
+let priorView=workspaceSession.view;try{if(!priorView&&!workspaceSession.switched)priorView=JSON.parse(sessionStorage.getItem(viewSessionKey)||'null');}catch{}
+let viewLastActive=Date.now(),viewTimer=null,hiddenSince=null,pendingGraphView=null;
+function captureWorkspaceView(){
+  if(initializing||!activeTabId)return;
+  const inspector=current&&!current.stockReadOnly?editor?.getInspectorView?.():null;
+  const value={
+    activeId:activeTabId,lastActive:viewLastActive,inspector,
+    graphs:pendingGraphView?.id===activeTabId?pendingGraphView.graphs:responseScrollPane.scrollTop,
+    page:pendingGraphView?.id===activeTabId?pendingGraphView.page:window.scrollY
+  };
+  try{sessionStorage.setItem(viewSessionKey,JSON.stringify(value));}catch{}
+  workspaceSession.saveView(value);
+}
+function scheduleWorkspaceView(event){
+  if(initializing||document.hidden)return;
+  if(event?.isTrusted&&event.type!=='scroll')pendingGraphView=null;
+  viewLastActive=Date.now();
+  clearTimeout(viewTimer);viewTimer=setTimeout(captureWorkspaceView,150);
+}
+function restorePendingGraphView(final=false){
+  if(!pendingGraphView)return;
+  requestAnimationFrame(()=>{
+    const state=pendingGraphView;if(!state||state.id!==activeTabId){pendingGraphView=null;return;}
+    responseScrollPane.scrollTop=state.graphs;
+    if(state.page)window.scrollTo({top:state.page,behavior:'instant'});
+    if(final||(responseScrollPane.scrollTop>=state.graphs-1&&window.scrollY>=state.page-1)){pendingGraphView=null;captureWorkspaceView();}
+  });
+}
+function restoreWorkspaceView(state){
+  if(current&&!current.stockReadOnly)editor?.restoreInspectorView?.(state.inspector);
+  pendingGraphView={id:activeTabId,graphs:state.graphs,page:state.page};
+  if(!state.page)window.scrollTo({top:0,behavior:'instant'});
+  restorePendingGraphView(false);
+}
+function restoreInitialWorkspaceView(){
+  const navigation=performance.getEntriesByType('navigation')[0];
+  const versionRefresh=new URL(location.href).searchParams.has('preview');
+  const state=resolveWorkspaceView(priorView,{activeId:activeTabId,reload:navigation?.type==='reload'||versionRefresh||workspaceSession.switched,discarded:document.wasDiscarded});
+  restoreWorkspaceView(state);priorView=null;
+}
+for(const event of ['pointerdown','keydown','wheel','input'])document.addEventListener(event,scheduleWorkspaceView,{passive:true,capture:true});
+document.addEventListener('scroll',scheduleWorkspaceView,{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenSince=Date.now();captureWorkspaceView();return;}
+  const stale=hiddenSince!==null&&Date.now()-hiddenSince>WORKSPACE_VIEW_IDLE_MS;
+  hiddenSince=null;viewLastActive=Date.now();
+  // Never interrupt a dialog or an active edit on a tab brought forward.
+  if(stale&&!initializing&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select,[contenteditable]'))
+    restoreWorkspaceView(resolveWorkspaceView(null,{activeId:activeTabId}));
+  scheduleWorkspaceView();
+});
+window.addEventListener('pagehide',captureWorkspaceView);
+
 function updateJumpToTop(){
-  jumpToTop.hidden=!(responseScrollPane.scrollTop>8 || window.scrollY>8);
+  const rect=responseScrollPane.getBoundingClientRect();
+  const pageScrolled=!independentResponseScroll()&&rect.top<0&&rect.bottom>0;
+  responseNavigation.hidden=!(responseScrollPane.scrollTop>8||pageScrolled);
 }
 responseScrollPane.addEventListener('scroll',updateJumpToTop,{passive:true});
 window.addEventListener('scroll',updateJumpToTop,{passive:true});
 window.addEventListener('resize',updateJumpToTop,{passive:true});
 jumpToTop.addEventListener('click',()=>{
-  responseScrollPane.scrollTo({top:0,behavior:'auto'});
-  if(window.scrollY>8)window.scrollTo({top:0,behavior:'auto'});
+  if(independentResponseScroll())responseScrollPane.scrollTo({top:0,behavior:'auto'});
+  else responseHeader.scrollIntoView({block:'start',behavior:'auto'});
+  responseScrollPane.focus({preventScroll:true});
   updateJumpToTop();
 });
 updateJumpToTop();
-$('model-auto-fit').addEventListener('click',()=>{modelAutoFit=!modelAutoFit;saveLocal(modelAutoFitKey,String(modelAutoFit));updateSchematic();});
+$('model-prefer-labyrinth-ports').addEventListener('click',e=>{
+  // A real button receives focus directly: no label/checkbox handoff
+  // can close the focus-dismissed System Model menu before activation.
+  preferLabyrinthPorts=!preferLabyrinthPorts;
+  e.currentTarget.setAttribute('aria-checked',String(preferLabyrinthPorts));
+  saveLocal(preferLabyrinthPortsKey,String(preferLabyrinthPorts));updateSchematic();
+});
+for(const [id,view] of [['model-compact','compact'],['model-acoustic','acoustic']]){
+  $(id).addEventListener('click',()=>{
+    if(experimentalView===view)return;
+    experimentalView=view;saveLocal('hornresp.preview.experimental-view.v1',view);
+    updateExperimentalPreferences();updateSchematic();
+  });
+}
 for(const view of ['geometry','topology']){
   $('model-'+view).addEventListener('click',()=>{
     if(modelView===view)return;
-    modelView=view;
-    $('settings-model-view').value=view;
-    saveLocal(modelViewKey,view);
-    updateSchematic();
+    applyModelPresentation(view);
   });
 }
 updateUnitPresetLabels();
-$('units').addEventListener('change',()=>{
-  unitSettings=applyUnitPreset(unitSettings,$('units').value);
-  applyUnitsToUI();
-});
 $('web-file-input').addEventListener('change',event=>{
-  const file=event.currentTarget.files[0], action=pickerAction, id=pickerTabId;
-  pickerAction='';pickerTabId=null;
-  loadSelectedFile(file,action,id).catch(error=>status(error?.message||String(error),true));
+  const file=event.currentTarget.files[0], action=pickerAction, id=pickerTabId,onReturn=pickerDriverReturn;
+  pickerAction='';pickerTabId=null;pickerDriverReturn=null;
+  loadSelectedFile(file,action,id,onReturn).catch(error=>{if(onReturn)onReturn(null,error?.message||String(error));else status(error?.message||String(error),true);});
 });
-$('web-file-input').addEventListener('cancel',()=>{pickerAction='';pickerTabId=null;});
+$('web-file-input').addEventListener('cancel',()=>{const onReturn=pickerDriverReturn;pickerAction='';pickerTabId=null;pickerDriverReturn=null;onReturn?.();});
 $('clear-room-gain')?.addEventListener('click',()=>setProfile(null));
 $('wizard').addEventListener('close',()=>{newPending=false;});
 document.addEventListener('visibilitychange',checkForUpdate);
 addEventListener('pagehide',()=>{if(recordTabUI){
-  const input=document.activeElement;
-  if(input&&input.matches?.('#editor input,#editor select,#record-info input,#record-info textarea'))input.blur();
-  checkpointTab();persistRecords({closing:true});
-}});
+  flushRecordWorkspace();persistRecords({closing:true});
+}workspaceSession.close();});
+// A cached document released its ownership on pagehide. Re-enter through
+// startup before permitting edits, rather than writing through a stale claim.
+addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 setInterval(checkForUpdate,20000);
 noteLoadedPreview();
 checkForUpdate();
 enableDesktopWheel();
+const {enableNumericCommit}=await import(moduleUrl("numeric-commit.js"));
+enableNumericCommit();
 // Compress just a nearly fitting inspector, never clip a genuinely long form.
 const editorViewport=$('editor');
 let compactFrame=0;
@@ -1263,9 +1677,10 @@ function scheduleInspectorFit(){
   compactFrame=requestAnimationFrame(()=>{
     compactFrame=0;
     editorViewport.removeAttribute('data-near-fit');
-    if(!matchMedia('(min-width:1001px) and (min-height:650px)').matches||!editorViewport.clientHeight)return;
-    const extra=editorViewport.scrollHeight-editorViewport.clientHeight;
-    if(extra>0&&extra<=Math.min(96,editorViewport.clientHeight*.13))editorViewport.dataset.nearFit='true';
+    const enclosure=!!editorViewport.querySelector('.editor-inspector-panel[id$="-inspector-enclosure"]:not([hidden])');
+    if(shouldCompactInspector({desktop:matchMedia('(min-width:1001px) and (min-height:650px)').matches,
+      experimental:modelView==='geometry',enclosure,clientHeight:editorViewport.clientHeight,
+      scrollHeight:editorViewport.scrollHeight}))editorViewport.dataset.nearFit='true';
   });
 }
 new MutationObserver(scheduleInspectorFit).observe(editorViewport,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
@@ -1274,13 +1689,14 @@ addEventListener('resize',scheduleInspectorFit);
 const shortcutSettings=createShortcutSettings(document);
 let sendingRew=false;
 createWebContextMenu({
+  selectRecordTab:id=>recordTabUI?.selectTab(id),renameRecordTab:id=>recordTabUI?.renameTab(id),editRecordTab:editRecordLibraryDetails,
   run:browserRun,setStatus:status,
   workspaceState:()=>({ready:!!recordTabUI,hasRecord:!!current,...fileActions?.availability?.()}),
   describeGraph:panel=>plots?.contextFor(panel.dataset.panel),
   canSendToRew:(_panel,graph)=>rewCurves(graph).length>0,
   canExportCurve:graph=>{try{return curveFiles(graph).length>0;}catch{return false;}},
   exportCurve:graph=>{
-    requireResponseReady();const name=responseExportName(),files=curveFiles(graph,{name});
+    if(!graph.rewGraph)requireResponseReady();const name=graph.rewGraph?'Room profile':responseExportName(),files=curveFiles(graph,{name});
     if(!files.length)throw new Error('No compatible response curves available.');
     status('Downloaded '+download(files.length===1?files[0]:zipResponseFiles(files,name+' - '+graph.id))+'.');
   },
@@ -1290,20 +1706,21 @@ createWebContextMenu({
     const tab=only.length===1 ? tabs.find(t=>t.id===only[0]) : activeTab();
     sendingRew=true;
     status('Sending the calculated response to REW…',false,{persistent:true});
-    try {await sendRewGraph(graph,{recordName:tab?visibleTabName(tab):'Hornresp simulation',status});}
+    try {await sendRewGraph(graph,{recordName:graph.rewGraph?'Room profile':tab?visibleTabName(tab):'Hornresp simulation',status});}
     finally {sendingRew=false;}
   },
   downloadGraphCsv:(graph,csv)=>{
-    requireResponseReady();
-    status('Downloaded '+download({suggestedName:responseExportName()+' - '+graph.label+'.csv',text:csv})+'.');
+    if(!graph.rewGraph)requireResponseReady();
+    status('Downloaded '+download({suggestedName:(graph.rewGraph?'Room profile':responseExportName())+' - '+graph.label+'.csv',text:csv})+'.');
   },
-  editGraphAxes:(_panel,graph,returnFocus)=>{if(graph?.canEditAxes)showGraphAxes({
-    getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel:graph.id,unit:graph.unit,returnFocus
+  editGraphAxes:(_panel,graph,returnFocus,axis)=>{if(graph?.canEditAxes)showGraphAxes({
+    getAxes:()=>graphAxes,applyAxes:applyManualGraphAxes,setStatus:status,panel:graph.id,unit:graph.unit,returnFocus,axisOnly:axis==='x'?'x':"vertical",frequencyLimits:mainGraphFrequencyLimits(sub10Enabled)
   });},
+  resetSharedFrequency:()=>{const next=normalizeAxes(graphAxes);next.frequency={...DEFAULT_FREQUENCY_BAND};applyGraphAxes(next);status('Shared frequency range reset.');},
   resetGraphAxis:(_panel,graph)=>{
-    if(!graph?.hasManualAxis)return;
+    if(!graph?.canEditAxes)return;
     const next=normalizeAxes(graphAxes);
-    delete next.vertical[graph.id]?.[graph.unit];
+    delete next.vertical[graph.id];
     applyGraphAxes(next);status('Vertical axis reset.');
   },
   hideGraph:panel=>{
@@ -1315,32 +1732,69 @@ setTheme(getLocal(themeKey));
 requestAnimationFrame(()=>themeSettings.resume());
 // Settings use the same apply paths as the existing header and graph controls.
 const settingsDialog=$("app-settings");
+let settingsCategory='appearance';
+function selectSettingsTab(which,focus=false){
+ const tab=$('settings-tab-'+which);if(!tab||tab.hidden)which='appearance';
+ settingsCategory=which;
+ for(const button of settingsDialog.querySelectorAll('[role="tab"]')){const selected=button.id==='settings-tab-'+which;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;const panel=$(button.getAttribute('aria-controls'));panel.hidden=!selected;}
+ settingsDialog.querySelector('.hr-settings-panels').scrollTop=0;
+ if(focus)$('settings-tab-'+which).focus();
+}
+const settingsTabList=settingsDialog.querySelector('.hr-settings-tabs');
+for(const button of settingsTabList.querySelectorAll('[role="tab"]'))button.addEventListener('click',()=>selectSettingsTab(button.id.replace('settings-tab-',''),true));
+settingsTabList.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const visible=[...settingsTabList.querySelectorAll('[role="tab"]:not([hidden])')];const i=visible.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?visible.length-1:(i+(e.key==='ArrowRight'?1:-1)+visible.length)%visible.length;selectSettingsTab(visible[n].id.replace('settings-tab-',''),true);});
 function openAppSettings(){
   if(settingsDialog.open)return;
   updateUnitPresetLabels();
   $("settings-appearance").value=document.documentElement.dataset.theme;
   $("settings-model-view").value=modelView;
-  $("settings-layout-priority").value=layoutPriority;
+  updateExperimentalPreferences();
   $("settings-remember-graphs").checked=rememberGraphVisibility;
-  settingsDialog.showModal();
+  $("settings-sub10").checked=sub10Enabled;
+  refreshDisplayControls();
+  selectSettingsTab(settingsCategory);settingsDialog.showModal();
 }
 $("open-app-settings").addEventListener("click",openAppSettings);
 $("settings-unit-preset").addEventListener("change",e=>{
-  unitSettings=applyUnitPreset(unitSettings,e.target.value);applyUnitsToUI();
+  chooseDisplayPreset(e.target.value);
 });
 $("settings-unit-scope").addEventListener("change",e=>{
-  unitSettings=changeUnitScope(unitSettings,e.target.value);applyUnitsToUI();
+  unitSettings=changeUnitScope(unitSettings,e.target.value);detachDisplayPreset();applyUnitsToUI();
 });
 $("settings-appearance").addEventListener("change",e=>setTheme(e.target.value));
-$("settings-layout-priority").addEventListener("change",e=>applyLayoutPriority(e.target.value));
-$("settings-model-view").addEventListener("change",e=>{
-  modelView=e.target.value==="topology"?"topology":"geometry";saveLocal(modelViewKey,modelView);updateSchematic();
+$("settings-model-view").addEventListener("click",()=>applyModelPresentation(modelView==="geometry"?"topology":"geometry"));
+$("settings-library-thumbnails").addEventListener("change",e=>{
+  saveLocal(LIBRARY_THUMBNAILS_KEY,String(e.target.checked));
+  e.target.checked=getLocal(LIBRARY_THUMBNAILS_KEY)==="true";
+  window.dispatchEvent(new Event(LIBRARY_THUMBNAILS_CHANGE));
 });
-$("settings-remember-graphs").addEventListener("change",e=>{
-  rememberGraphVisibility=e.target.checked;saveLocal(rememberGraphVisibilityKey,String(rememberGraphVisibility));
-  if(rememberGraphVisibility)storeGraphVisibility(plots?.visibleGraphs?.()??[]);
-  else saveLocal(graphVisibilityKey,"null");
+window.addEventListener("storage",e=>{
+  if(e.key===ROOM_LIBRARY_KEY||e.key===null)editor?.setRoomResponseControls();
+  if(e.key===LIBRARY_THUMBNAILS_KEY||e.key===null)$("settings-library-thumbnails").checked=getLocal(LIBRARY_THUMBNAILS_KEY)==="true";
 });
+$("settings-compact-cabinet").addEventListener("change",e=>applyCompactCabinet(e.target.checked));
+$("settings-port-mouth-clearance").addEventListener("change",e=>applyPortRouting("mouthClearance",e.target.value));
+$("settings-port-bend-run").addEventListener("change",e=>applyPortRouting("bendRun",e.target.value));
+$("settings-advanced-enclosure").addEventListener("change",e=>applyAdvancedEnclosure(e.target.checked));
+$("settings-port-control-style").addEventListener("change",e=>{
+  portControlStyle=normalizePortControlStyle(e.target.value);
+  saveLocal(portControlStyleKey,portControlStyle);
+  editor?.refreshEnclosurePresentation();
+});
+$("settings-remember-graphs").addEventListener("change",e=>setRememberGraphs(e.target.checked));
+$("settings-graph-value-format").addEventListener("change",e=>{graphValueFormat=e.target.value==='decimal'?'decimal':'engineering';detachDisplayPreset();updateUnitPresetLabels();plots?.refreshReadouts();});
+for(const id of ['settings-unit-family','settings-precision-quantity','settings-precision-graph','settings-precision-axis'])$(id).addEventListener('change',refreshDisplayControls);
+$('settings-unit-family-value').addEventListener('change',e=>{unitSettings=normalizeUnitSettings({...unitSettings,active:setUnitOverride($('settings-unit-family').value,unitSettings.active,null,e.target.value,'linked')});detachDisplayPreset();applyUnitsToUI();refreshDisplayControls();});
+$('settings-input-precision').addEventListener('change',e=>{
+ graphPrecisionSettings.inputDecimals=e.target.value==='auto'?'auto':Number(e.target.value);
+ graphPrecisionSettings=normalizePrecision(graphPrecisionSettings);setNumericFieldPrecision(graphPrecisionSettings.inputDecimals);
+ detachDisplayPreset();updateUnitPresetLabels();editor?.refreshEnclosurePresentation();refreshDisplayControls();
+});
+$('settings-precision-global').addEventListener('change',e=>changePrecision('global',e.target.value));
+$('settings-precision-local').addEventListener('change',e=>changePrecision('local',e.target.value));
+$('settings-preset-save').addEventListener('click',()=>{const name=$('settings-preset-name').value.trim();if(!name)return;if(['__proto__','constructor','prototype'].includes(name))return;displayPresets[name]={units:structuredClone(unitSettings),format:graphValueFormat,precision:structuredClone(graphPrecisionSettings)};selectedDisplayPreset=name;persistDisplay();updateUnitPresetLabels();refreshDisplayControls();});
+$('settings-preset-delete').addEventListener('click',()=>{if(!selectedDisplayPreset)return;delete displayPresets[selectedDisplayPreset];selectedDisplayPreset=null;persistDisplay();updateUnitPresetLabels();refreshDisplayControls();});
+$("settings-sub10").addEventListener("change",e=>{sub10Enabled=!!e.target.checked;saveLocal(sub10Key,String(sub10Enabled));applyGraphAxes(graphAxes);status(sub10Enabled?'Sub-10 Hz graph ranges enabled.':'Graph frequency minimum is 10 Hz.');});
 for(const b of settingsDialog.querySelectorAll("[data-settings-action]"))b.addEventListener("click",async()=>{
   // Advanced editors are non-nested dialogs; return to Settings after closing.
   settingsDialog.close();
@@ -1360,34 +1814,44 @@ async function initialize() {
     renderTopologyDiagram=topologyRenderer.renderTopologyDiagram;
     buildComparisonResult=compareCurves.buildComparisonResult;
     plots=visuals.createPlots($('plots'),{
-      modelTile:$('system-model-pane'),controlsHost:$('graph-visibility-controls'),
-      initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,onAxesChange:applyGraphAxes,onMaximumOutputChange:changeMaximumOutput,
-      editAxes:(panel,unit,returnFocus)=>showGraphAxes({
-        getAxes:()=>graphAxes,applyAxes:applyGraphAxes,setStatus:status,panel,unit,returnFocus
+      modelTile:$('system-model-pane'),settingsTrigger:$('open-graph-settings'),
+      getRemember:()=>rememberGraphVisibility,setRemember:setRememberGraphs,getSyncTrace:()=>syncTraceEnabled,setSyncTrace:on=>{syncTraceEnabled=!!on;saveLocal(syncTraceKey,String(syncTraceEnabled));plots?.setAxes(graphAxes);},resetAxes:()=>applyGraphAxes({}),getRangeRules:()=>graphRangeRules,setRangeRules:updateGraphRangeRules,getFrequencyLimits:()=>mainGraphFrequencyLimits(sub10Enabled),getValueFormat:()=>graphValueFormat,getGraphPrecision:()=>graphPrecisionSettings,
+      initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,initialOrder:readGraphOrder(),onOrderChange:storeGraphOrder,onAxesChange:applyGraphAxes,onMaximumOutputChange:changeMaximumOutput,
+      editAxes:(panel,unit,returnFocus,axisOnly=null)=>showGraphAxes({
+        getAxes:()=>graphAxes,applyAxes:applyManualGraphAxes,setStatus:status,panel,unit,returnFocus,axisOnly,frequencyLimits:mainGraphFrequencyLimits(sub10Enabled)
       })
     });
     plots.setAxes(graphAxes);
     renderSchematic=visuals.renderSchematic;
     catalog=await catalogPromise;
     if(!Array.isArray(catalog?.templates)||!catalog.templates.length) throw new Error(catalog?.error||'No enclosure templates are available.');
-    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),inspectorTabs:$('inspector-tabs'),topologyCaption:$('inspector-topology-caption'),panelTitle:$('inspector-panel-title'),catalog,changed,setStatus:status,onUnitChange:changeDisplayUnit,getMaximumOutputOptions:()=>maximumOutputOptions,onMaximumOutputChange:changeMaximumOutput,getRoomProfile:()=>roomGain,onRoomResponseChange:changeRoomResponse,onRoomImport:action=>browserRun(action).catch(error=>status(error.message,true)),openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
+    editor=ui.createEditor({container:$('editor'),wizard:$('wizard'),inspectorTabs:$('inspector-tabs'),topologyCaption:$('inspector-topology-caption'),panelTitle:$('inspector-panel-title'),catalog,changed,setStatus:status,getInitialWizardDriver:()=>fileActions?.newRecordDriver(),onUnitChange:changeDisplayUnit,advancedEnclosureInitial:advancedEnclosure,onAdvancedEnclosureChange:applyAdvancedEnclosure,chamberRatioInitial:chamberRatio,getModelPreview:()=>({experimental:modelView==="geometry",modernPorts:portControlStyle==="modern",acousticView:experimentalView==="acoustic",autoLayout:true,compactRouting:true,preferLabyrinthPorts,compactCabinet:modelView==="geometry"&&compactCabinet,routing:portRouting}),getRoomProfile:()=>roomGain,onRoomResponseChange:changeRoomResponse,onRoomImport:action=>browserRun(action).catch(error=>status(error.message,true)),getMaximumOutputOptions:()=>maximumOutputOptions,onMaximumOutputChange:changeMaximumOutput,openDriveLimit:()=>{try{openXmaxDrive();}catch(e){status(e.message,true);}}});
     editor.setUnits(unitSettings.active);
     compareUI=compareView.createRecordCompare({host:$('record-compare'),onSelection:changeComparison});
     recordTabUI=tabViews.createRecordTabs({
-      tabsHost:$('record-tabs'),infoHost:$('record-info'),compareHost:$('record-compare'),
+      tabsHost:$('record-tabs'),recordHost:$('workspace'),compareHost:$('record-compare'),
       onSelect:selectRecordTab,onClose:closeRecordTab,onMeta:editRecordInfo,
       onCompareMode:setInlineCompare,onCompareRecord:selectInlineRecord,
-      onNew:()=>{try{startNewRecord();}catch(e){status(e.message,true);}}
+      onNew:()=>{try{startNewRecord();}catch(e){status(e.message,true);}},
+      onOpenSaved:()=>browserRun("record-editor").catch(error=>status(error.message,true))
     });
     $('record-tabs').hidden=false;
+    closePrompt=createConfirmationPopover($('record-tabs'),{report:message=>status(message,true)});
     fileActions=createDesktopFileActions({
       getState:()=>current,
       getRecordMeta:()=>({...recordMeta(activeTab()),roomGain}),
       loadState:(state,meta)=>{
         if(meta?.kind==='open-library'){
-          addRecordTab(state,{...recordMeta(meta.meta),name:meta.meta?.name||meta.name,defaultName:String(meta.name||'').slice(0,120)||undefined,
-            roomGain:validateProfile(meta.meta?.roomGain),libraryLink:meta.libraryLink});
-          return;
+          const options={...recordMeta(meta.meta),name:meta.meta?.name||meta.name,defaultName:String(meta.name||'').slice(0,120)||undefined,
+            roomGain:validateProfile(meta.meta?.roomGain),libraryLink:meta.libraryLink};
+          if(libraryRecordAlreadyOpen(tabs,meta.libraryLink)){
+            // Reopen the actual saved snapshot, never copy a dirty open tab.
+            const copy=duplicateRecordSnapshot({record:state,...options},tabs.map(visibleTabName));
+            const opened=addRecordTab(copy.record,copy.options);
+            return {independentCopy:true,name:visibleTabName(opened)};
+          }
+          const opened=addRecordTab(state,options);
+          return {name:visibleTabName(opened)};
         }
         const t=activeTab();if(t)t.cached=null;
         const pane=editorScroller(), top=pane?.scrollTop;
@@ -1398,6 +1862,10 @@ async function initialize() {
       },
       showEditor:showEditorInputs,saveCurrentCopy:openSaveAs,
       downloadDriver:data=>status('Downloaded '+download(data)+'.'),
+      downloadRecord:entry=>download(createSavedRecordFile(entry,chooseTemplate(entry.state))),
+      readClipboard:async()=>{if(!navigator.clipboard)throw new Error('This browser does not expose the clipboard here.');return navigator.clipboard.readText();},
+      writeClipboard:async text=>{if(!navigator.clipboard)throw new Error('This browser does not expose the clipboard here.');await navigator.clipboard.writeText(text);},
+      openImportDriver:onReturn=>openImportPicker("import-hr-driver",onReturn),getUnits:()=>unitSettings.active,
       setStatus:status,onAvailability:()=>syncMenu()
     });
     webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status,shortcuts:shortcutSettings});
@@ -1405,6 +1873,7 @@ async function initialize() {
       || catalog.templates.find(t=>t.taps) || catalog.templates[0];
     const starters=createWorkshopRecords(catalog,ui.newEditorRecord,unitSettings.active).map(cleanState);
     const starter=starters[0];
+    const oldSeriesStarter=cleanState({...starter,values:{...starter.values,Vc2:50,Lc2:18}});
     const legacyStarters=["metric","imperial"].map(system=>cleanState(ui.newEditorRecord(initial,system)));
     // Only replace the untouched automatically-created placeholder from a
     // previous build. Never overwrite a saved or edited user design.
@@ -1421,7 +1890,7 @@ async function initialize() {
           :record.values[key]===value));
     let restored=false;
     try{
-      const saved=JSON.parse(sessionStorage.getItem(sessionKey)||'null');
+      const saved=workspaceSession.source??JSON.parse(sessionStorage.getItem(sessionKey)||'null');
       if(Array.isArray(saved?.records)){
         for(const r of saved.records.slice(0,maxTabs)){
           if(!r||typeof r.id!=='string'||tabs.some(t=>t.id===r.id))continue;
@@ -1433,7 +1902,7 @@ async function initialize() {
             continue;
           }
           try{
-            const candidate=cleanState(r.record),useNewStarter=isOriginalStarter(r,candidate);
+            const candidate=cleanState(r.record),useNewStarter=isOriginalStarter(r,candidate)||isUntouchedSeriesStarter(r,candidate,oldSeriesStarter);
             const record=useNewStarter?starter:candidate;
             const t=nextTab(record,{...recordMeta(r),roomGain:validateProfile(r.roomGain),dirty:r.dirty===true,
               defaultName:typeof r.defaultName==='string'?r.defaultName.slice(0,150):undefined,libraryLink:useNewStarter?null:r.libraryLink});
@@ -1457,7 +1926,7 @@ async function initialize() {
         if(tabs.length) selectRecordTab(tabs.find(t=>t.id===saved.activeId)?.id||tabs[0].id);
       }
     }catch{}
-    if(!restored) {
+    if(!restored&&!workspaceSession.discardCopiedSession) {
       try{
         const old=JSON.parse(sessionStorage.getItem(draftKey)||'null');
         sessionStorage.removeItem(draftKey);
@@ -1468,14 +1937,19 @@ async function initialize() {
         }
       }catch{}
     }
-    if(restored)supersededDraftId=draftSession.previous;
+    if(restored&&!workspaceSession.switched)supersededDraftId=draftSession.previous;
     if(!restored){
-      const first=addRecordTab(starter,{name:starterName,defaultName:starterName});
-      addRecordTab(starters[1],{name:WORKSHOP_STARTER_NAMES[1],defaultName:WORKSHOP_STARTER_NAMES[1]});
+      // Create the two starter tabs without activating either prematurely.
+      // Only the selected starter needs a schematic/solver request at launch.
+      const first=nextTab(cleanState(starter),{name:starterName,defaultName:starterName});
+      tabs.push(first);
+      tabs.push(nextTab(cleanState(starters[1]),{name:WORKSHOP_STARTER_NAMES[1],defaultName:WORKSHOP_STARTER_NAMES[1]}));
       selectRecordTab(first.id);
     }
     if(!current && !activeTab())status('No record open. Use + to create one, or File → Open.');
-    renderRecordTabs();syncMenu();
+    renderRecordTabs();syncMenu();restoreInitialWorkspaceView();
+    if(workspaceSession.switchBlocked)status('That workspace is active elsewhere. Your current workspace was kept.',true);
+    schedulePersist();
     const here=new URL(location.href);
     if(/^[0-9a-f]{16}$/.test(here.searchParams.get('preview')||'')){
       here.searchParams.delete('preview');
@@ -1491,3 +1965,10 @@ async function initialize() {
   }finally{initializing=false;}
 }
 initialize();
+
+if(new URLSearchParams(location.search).has("format-audit")){
+ const auditButton=document.createElement("button");auditButton.type="button";auditButton.textContent="Check format";auditButton.id="format-audit-button";
+ const report=document.createElement("output");report.id="format-audit-report";report.hidden=true;
+ auditButton.addEventListener("click",()=>{const result=auditInspectorFormat($("editor"));report.hidden=false;report.textContent=JSON.stringify(result);});
+ document.querySelector(".hr-app-chrome .toolbar")?.append(auditButton,report);
+}

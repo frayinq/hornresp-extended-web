@@ -23,8 +23,7 @@ html[data-hr-theme] .app-bar{background:var(--hr-theme-top-bar)}
 html[data-hr-theme] .section-bar{background:var(--hr-theme-section-bar)}
 html[data-hr-theme] #status{background:var(--hr-theme-status-bar)}
 html[data-hr-theme] .pane{background:var(--hr-theme-pane)}
-html[data-hr-theme] dialog:not(.hr-theme-dialog){color:var(--hr-theme-ink);background:var(--hr-theme-dialog);border-color:var(--hr-theme-border-strong);box-shadow:0 12px 50px var(--hr-theme-shadow)}
-html[data-hr-theme] dialog:not(.hr-theme-dialog)::backdrop{background:var(--hr-theme-overlay)}
+html[data-hr-theme] dialog:not(.hr-theme-dialog){color:var(--hr-theme-ink);background:var(--hr-theme-dialog);border-color:var(--hr-theme-border-strong)}
 html[data-hr-theme] :is(button,input,select,textarea):focus-visible,
 html[data-hr-theme] :is(.hr-chart-svg,.editor-geometry-scroll):focus-visible{outline-color:var(--hr-theme-focus)}
 html[data-hr-theme] :is(select,input[type=number],input[type=text],input[type=search],textarea){background-color:var(--hr-theme-input);color:var(--hr-theme-input-text);border-color:var(--hr-theme-border-strong)}
@@ -148,12 +147,10 @@ html[data-hr-theme] .hr-theme-dialog{
 }
 html[data-hr-theme=dark] .hr-theme-dialog{color-scheme:dark}
 .hr-theme-dialog[open]{display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto;gap:.55rem}
-.hr-theme-dialog::backdrop{background:#12243a80}
-html[data-hr-theme=dark] .hr-theme-dialog::backdrop{background:#0c0a09a0}
-.hr-theme-header h2{font-size:1.14rem;margin:0 0 .25rem}
-.hr-theme-header p,.hr-theme-note{margin:0;line-height:1.46;color:var(--studio-muted);font-size:.89rem}
+.hr-theme-header h2{font-size:var(--hr-format-size-title);margin:0 0 .25rem}
+.hr-theme-header p,.hr-theme-note{margin:0;line-height:1.46;color:var(--studio-muted);font-size:var(--hr-format-size-caption)}
 .hr-theme-selectors{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;min-width:0}
-.hr-theme-select-label{display:flex;align-items:center;gap:.5rem;font-size:.875rem;font-weight:550}
+.hr-theme-select-label{display:flex;align-items:center;gap:.5rem;font-size:var(--hr-format-size-body);font-weight:var(--hr-format-weight-label)}
 html[data-hr-theme] .hr-theme-dialog :is(button,select,input,option){
   color:var(--studio-ink);border-color:var(--studio-line);background-color:var(--studio-paper)
 }
@@ -167,7 +164,7 @@ html[data-hr-theme] .hr-theme-dialog select{--hr-arrow:var(--studio-muted)}
   border:1px solid var(--hr-sample-border);border-radius:.2rem;overflow:hidden;
 }
 .hr-theme-sample-label{
-  display:flex;align-items:center;gap:.55rem;min-width:0;padding:.3rem .6rem;font-size:.83rem;
+  display:flex;align-items:center;gap:.55rem;min-width:0;padding:.3rem .6rem;font-size:var(--hr-format-size-label);
   color:var(--hr-sample-ink);background:var(--hr-sample-pane)
 }
 .hr-theme-sample-accent{
@@ -183,18 +180,18 @@ html[data-hr-theme] .hr-theme-dialog select{--hr-arrow:var(--studio-muted)}
 .hr-theme-sample-line{position:absolute;display:block;inset:auto 12% 40%;border-top:2px solid var(--hr-sample-trace-1);transform:rotate(-7deg)}
 .hr-theme-sample-line.second{inset:auto 12% 54%;border-top-color:var(--hr-sample-trace-2);border-top-style:dashed;transform:rotate(7deg)}
 .hr-theme-rows{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid var(--studio-line);border-radius:.2rem}
-.hr-theme-group-heading{padding:.45rem .5rem;background:var(--studio-raised);font-size:.9rem}
+.hr-theme-group-heading{padding:.45rem .5rem;background:var(--studio-raised);font-size:var(--hr-format-size-section)}
 .hr-theme-column-head,.hr-theme-color-row{
   display:grid;grid-template-columns:minmax(8rem,1fr) 2.6rem 7.25rem minmax(3.5rem,max-content);
   align-items:center;gap:.35rem .5rem;padding:.28rem .5rem
 }
-.hr-theme-column-head{font-size:.76rem;color:var(--studio-muted);font-weight:550}
+.hr-theme-column-head{font-size:var(--hr-format-size-caption);color:var(--studio-muted);font-weight:var(--hr-format-weight-label)}
 .hr-theme-color-row + .hr-theme-color-row{border-top:1px solid var(--studio-line)}
-.hr-theme-color-label{display:flex;align-items:center;justify-content:space-between;gap:.35rem;font-size:.88rem;min-width:0}
+.hr-theme-color-label{display:flex;align-items:center;justify-content:space-between;gap:.35rem;font-size:var(--hr-format-size-label);min-width:0}
 .hr-theme-color-label label{min-width:0;overflow-wrap:anywhere}
 html[data-hr-theme] .hr-theme-help{
   flex:0 0 auto;width:1.4rem;height:1.4rem;min-height:0;padding:0;border-radius:50%;
-  background:var(--studio-raised);font-size:.8rem;line-height:1;font-weight:650
+  background:var(--studio-raised);font-size:var(--hr-format-size-label);line-height:1;font-weight:var(--hr-format-weight-title)
 }
 html[data-hr-theme] .hr-theme-picker{
   width:2.45rem;height:1.8rem;padding:.1rem;border:1px solid var(--studio-line);border-radius:.2rem;cursor:pointer
@@ -204,28 +201,90 @@ html[data-hr-theme] .hr-theme-hex{
   font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums
 }
 html[data-hr-theme] .hr-theme-hex[aria-invalid=true]{border-color:var(--studio-warning)}
-.hr-theme-reset-one{font-size:.78rem!important;min-height:1.6rem!important;padding:.15rem .35rem!important}
+.hr-theme-reset-one{font-size:var(--hr-format-size-caption)!important;min-height:1.6rem!important;padding:.15rem .35rem!important}
 .hr-theme-footer{min-height:3.7rem}
-.hr-theme-form-status{min-height:1.3em;color:var(--studio-muted);font-size:.81rem;line-height:1.3;margin:.04rem 0 .3rem}
+.hr-theme-form-status{min-height:1.3em;color:var(--studio-muted);font-size:var(--hr-format-size-caption);line-height:1.3;margin:.04rem 0 .3rem}
 .hr-theme-form-status[data-issue=true]{color:var(--studio-warning)}
 .hr-theme-actions{display:flex;justify-content:flex-end;gap:.4rem;flex-wrap:wrap}
 .hr-theme-reset-all{margin-inline-end:auto}
-html[data-hr-theme] .hr-theme-apply{background:var(--studio-raised);font-weight:650}
+html[data-hr-theme] .hr-theme-apply{background:var(--studio-raised);font-weight:var(--hr-format-weight-title)}
 .hr-theme-tooltip{
   position:fixed;inset:auto;margin:0;padding:.38rem .5rem;max-width:min(21rem,calc(100dvw - 1rem));
   border:1px solid var(--studio-line);border-radius:.22rem;background:var(--studio-paper);color:var(--studio-ink);
-  box-shadow:0 3px 9px #00132655;font-size:.83rem;line-height:1.35;overflow-wrap:anywhere;pointer-events:none
+  box-shadow:0 3px 9px #00132655;font-size:var(--hr-format-size-label);line-height:1.35;overflow-wrap:anywhere;pointer-events:none
 }
 .hr-theme-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:30rem){
   .hr-theme-dialog{padding:.56rem;gap:.4rem}
   .hr-theme-column-head,.hr-theme-color-row{grid-template-columns:minmax(5rem,1fr) 2rem 5.7rem 3.3rem;gap:.28rem;padding:.2rem .3rem}
-  .hr-theme-color-label{font-size:.82rem}
+  .hr-theme-color-label{font-size:var(--hr-format-size-label)}
   html[data-hr-theme] .hr-theme-picker{width:1.85rem}
-  html[data-hr-theme] .hr-theme-hex{padding-inline:.15rem;font-size:.75rem}
+  html[data-hr-theme] .hr-theme-hex{padding-inline:.15rem;font-size:var(--hr-format-size-caption)}
 }
 @media(max-height:33rem){
-  .hr-theme-header p,.hr-theme-note{font-size:.8rem;line-height:1.3}
+  .hr-theme-header p,.hr-theme-note{font-size:var(--hr-format-size-caption);line-height:1.3}
   .hr-theme-dialog{gap:.32rem}
   .hr-theme-sample{min-height:1.75rem}
 }
+
+html[data-hr-theme] .hr-chart-svg circle.hr-chart-dot.hr-cursor-hollow[data-trace-color]{fill:var(--hr-theme-plot-surface,var(--hr-v-paper))!important;stroke:var(--hr-trace-picked)!important;stroke-width:1.7}
+
+/* Theme Studio uses the same grouped presentation and joined field treatment as Settings. */
+.hr-theme-dialog{padding:0;border-radius:var(--hr-surface-radius,.35rem);width:min(52rem,calc(100dvw - 1rem));height:min(43rem,calc(100dvh - 1rem))}
+html[data-hr-theme] .hr-theme-dialog{border-color:var(--hr-theme-border-strong)}
+.hr-theme-dialog[open]{grid-template-rows:auto auto auto auto minmax(0,1fr) auto;gap:.4rem}
+.hr-theme-header{padding:.6rem .85rem;background:var(--studio-raised);border-bottom:1px solid var(--studio-line)}
+.hr-theme-header h2{font-size:var(--hr-format-size-title);font-weight:var(--hr-format-weight-title);margin:0}
+.hr-theme-selectors{padding:.15rem .85rem .1rem;gap:.5rem 1rem}
+.hr-theme-select-label{gap:.4rem;font-size:var(--hr-format-size-body);min-width:0}
+.hr-theme-select-label select{min-width:6.75rem}
+html[data-hr-theme] .hr-theme-dialog :is(select,input,option){color:var(--hr-theme-input-text);background-color:var(--hr-theme-input);border-color:var(--hr-theme-border-strong)}
+html[data-hr-theme] .hr-theme-dialog button{color:var(--hr-theme-button-text);background-color:var(--hr-theme-button);border-color:var(--hr-theme-border-strong)}
+html[data-hr-theme] .hr-theme-dialog select{--hr-arrow:var(--hr-theme-select-arrow)}
+.hr-theme-sample{margin:0 .85rem;min-height:2.2rem;border-radius:var(--hr-control-radius,.25rem)}
+.hr-theme-groups{display:flex;flex-wrap:wrap;gap:.25rem;padding:.3rem .65rem;border-bottom:1px solid var(--studio-line)}
+html[data-hr-theme] .hr-theme-groups button[role=tab]{flex:1 1 auto;min-width:0;white-space:normal;font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);border:1px solid transparent;border-radius:var(--hr-control-radius,.25rem);color:var(--studio-muted);background:transparent;box-shadow:none}
+html[data-hr-theme] .hr-theme-groups button[aria-selected=true]{color:var(--hr-format-text);border-color:var(--line-strong);background:var(--hr-theme-plot-button-on,var(--paper))}
+html[data-hr-theme] .hr-theme-groups button:hover:not([aria-selected=true]){color:var(--hr-format-text);background:var(--hr-theme-button-hover)}
+.hr-theme-rows{border:0;border-radius:0;padding:.1rem .75rem .5rem}
+.hr-theme-palette{border:1px solid var(--studio-line);border-radius:var(--hr-control-radius,.25rem);margin:0;padding:.2rem .65rem .35rem;min-inline-size:0}
+.hr-theme-palette legend{padding-inline:.3rem;font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title)}
+.hr-theme-color-row{grid-template-columns:minmax(11rem,21rem) minmax(7.3rem,11rem) auto;justify-content:start;gap:.45rem .65rem;padding:.38rem 0}
+.hr-theme-color-label{justify-content:flex-start;gap:.4rem;font-size:var(--hr-format-size-label)}
+html[data-hr-theme] .hr-theme-color-label .hr-theme-help{background:transparent;color:var(--studio-muted);border-color:transparent;font-weight:var(--hr-format-weight-label)}
+.hr-theme-color-field{display:flex;align-items:stretch;min-width:0;height:var(--hr-control-height,1.9rem);box-sizing:border-box;border:1px solid var(--hr-theme-border-strong);border-radius:var(--hr-control-radius,.25rem);background:var(--hr-theme-input)}
+html[data-hr-theme] .hr-theme-color-field>.hr-theme-picker{flex:0 0 2.3rem;width:2.3rem;height:100%;min-height:0;padding:.2rem;border:0;border-inline-end:1px solid var(--studio-line);border-radius:0;background:transparent}
+html[data-hr-theme] .hr-theme-color-field>.hr-theme-hex{flex:1;min-width:0;width:0;height:100%;min-height:0;border:0;border-radius:0;background:transparent;font-size:var(--hr-format-size-label);padding:.1rem .35rem;box-shadow:none}
+.hr-theme-color-field:focus-within{border-color:var(--studio-focus);box-shadow:0 0 0 1px var(--studio-focus)}
+.hr-theme-color-field:has([aria-invalid=true]){border-color:var(--hr-theme-error-border,var(--studio-warning))}
+html[data-hr-theme] .hr-theme-color-field :is(input):focus-visible{outline-offset:-2px}
+.hr-theme-footer{border-top:1px solid var(--studio-line);padding:.4rem .85rem .65rem}
+.hr-theme-footer .hr-theme-note{font-size:var(--hr-format-size-caption)}
+.hr-theme-form-status{min-height:1.15em;line-height:1.2}
+html[data-hr-theme] .hr-theme-actions .hr-theme-apply{background:var(--hr-theme-plot-button-on);color:var(--hr-theme-plot-button-ink);border-color:var(--hr-theme-plot-button-line)}
+html[data-hr-theme] .hr-theme-actions .hr-theme-apply:hover:not(:disabled){background:var(--hr-theme-plot-button-hover)}
+html[data-hr-theme] .hr-theme-tooltip{border-color:var(--hr-theme-tooltip-border);background:var(--hr-theme-tooltip);color:var(--hr-theme-tooltip-ink);box-shadow:0 3px 9px var(--hr-theme-tooltip-shadow)}
+@media(max-width:560px){
+ .hr-theme-selectors{padding-inline:.55rem}.hr-theme-sample{margin-inline:.55rem}.hr-theme-groups{padding-inline:.4rem}
+ .hr-theme-rows{padding-inline:.45rem}.hr-theme-palette{padding-inline:.45rem}
+ .hr-theme-color-row{grid-template-columns:minmax(0,1fr) auto;gap:.2rem .4rem}
+ .hr-theme-color-label{grid-column:1/-1}.hr-theme-color-field{max-width:14rem}
+}
+@media(max-height:420px){.hr-theme-dialog[open]{display:flex;flex-direction:column;overflow:auto}.hr-theme-rows{min-height:10rem;flex:1 1 auto;overflow:visible}.hr-theme-footer{margin-top:auto}}
+
+/* REW shares graph surfaces, grids, axis text and markers. Its semantic
+   measurement colors remain stable (independent from simulator palette slots). */
+html[data-hr-theme] .hr-rew-plot.hr-plot{--hr-v-ink:var(--hr-theme-plot-ink);--hr-v-dim:var(--hr-theme-plot-muted);--hr-v-paper:var(--hr-theme-plot-surface);--hr-v-line:var(--hr-theme-axes)}
+html[data-hr-theme] .hr-rew-plot-bg{fill:var(--hr-theme-plot-surface)}
+html[data-hr-theme] .hr-rew-grid{stroke:var(--hr-theme-grid-major)}
+html[data-hr-theme] .hr-rew-grid-minor{stroke:var(--hr-theme-grid-minor)}
+html[data-hr-theme] .hr-rew-zero{stroke:var(--hr-theme-plot-ink)}
+html[data-hr-theme] .hr-rew-axis-label{fill:var(--hr-theme-plot-ink)}
+html[data-hr-theme] .hr-rew-plot-border{stroke:var(--hr-theme-axes)}
+html[data-hr-theme] .hr-rew-cursor-dot:not(.hr-cursor-hollow){stroke:var(--hr-theme-marker-ring)}
+html[data-hr-theme] .hr-rew-cursor-dot.hr-cursor-hollow{fill:var(--hr-theme-plot-surface)!important}
+
+/* Calculated T/S values use a dedicated semantic palette token. It is not
+   coupled to graph trace colors or the (often neutral) control accent. */
+html[data-hr-theme] .hr-driver-grid input[data-driver-provenance="calculated"]::placeholder,
+html[data-hr-theme] .hr-driver-grid .hr-driver-state[data-state="calculated"]{color:var(--hr-theme-calculated-text)}

@@ -1,28 +1,400 @@
 #web-signal{width:min(36rem,calc(100vw - 1.5rem))}
 .hr-signal-form{display:grid;gap:.55rem}
-.hr-signal-form p{font-size:.85rem;color:var(--muted)}
+.hr-signal-form p{font-size:var(--hr-format-size-body);color:var(--hr-format-secondary)}
 .hr-signal-editor{display:grid;justify-items:start;gap:.5rem}
 .hr-signal-table{width:100%;border-collapse:collapse;table-layout:auto}
-.hr-signal-table th,.hr-signal-table td{padding:.15rem .2rem;text-align:left;font-size:.85rem}
+.hr-signal-table th,.hr-signal-table td{padding:.15rem .2rem;text-align:left;font-size:var(--hr-format-size-label)}
 .hr-signal-table input[type=number]{width:100%;min-width:2.5rem;box-sizing:border-box}
 .hr-signal-delay input{width:6.5rem}
 .hr-signal-mode{display:flex;gap:.4rem;align-items:center}
-.hr-signal-form .hr-signal-error{color:var(--ink)}
+.hr-signal-form .hr-signal-error{color:var(--hr-format-text)}
 .hr-signal-error:empty{display:none}
 
 #web-xmax{width:min(42rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:auto}
 .hr-xmax-form{display:grid;gap:.6rem}
-.hr-xmax-form>p,.hr-xmax-result p,.hr-highpass p{font-size:.85rem;color:var(--muted);margin:.2rem 0}
+.hr-xmax-form>p,.hr-xmax-result p,.hr-highpass p{font-size:var(--hr-format-size-body);color:var(--hr-format-secondary);margin:.2rem 0}
 .hr-highpass{width:100%;min-width:0;box-sizing:border-box}
 .hr-highpass-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem .6rem;margin-top:.35rem}
 .hr-highpass-fields[hidden]{display:none}
 .hr-highpass-fields label{display:grid;gap:.15rem;min-width:0}
 .hr-highpass-fields input,.hr-highpass-fields select{min-width:0;width:100%;box-sizing:border-box}
-.hr-hp-label{font-size:.8rem}
+.hr-hp-label{font-size:var(--hr-format-size-label)}
 .hr-highpass-fields>p{grid-column:1/-1}
 .hr-xmax-result:not(:empty){padding:.6rem;border:1px solid var(--line);background:var(--panel)}
-.hr-xmax-result strong{font-size:1.05rem}
-.hr-xmax-result .hr-xmax-warning{color:var(--ink);font-weight:600}
+.hr-xmax-result strong{font-size:var(--hr-format-size-title)}
+.hr-xmax-result .hr-xmax-warning{color:var(--hr-format-text);font-weight:var(--hr-format-weight-label)}
 .editor-drive-limit-button{margin-top:.3rem}
 .hr-drive-limit-band{fill:var(--accent);fill-opacity:.10;stroke:none}
 @media(max-width:480px){.hr-highpass-fields{grid-template-columns:1fr}}
+.room-transfer{display:grid;gap:.45rem;min-width:0;overflow-wrap:anywhere}
+.room-transfer div{display:flex;gap:.35rem;flex-wrap:wrap}
+.room-transfer p{margin:0;color:var(--hr-format-secondary);font-size:var(--hr-format-size-label);line-height:1.4}
+.room-transfer pre{max-height:9rem;overflow:auto}
+.room-transfer summary{cursor:pointer}
+
+/* Signal & Power — one compact card per step of the signal path.
+   Keep every setting on the same form and retain the underlying state model. */
+html #editor .editor-signal-panel{
+  --signal-label-lane:minmax(0,2fr);
+  --signal-input-lane:minmax(0,3fr);
+  gap:var(--hr-space-md,.5rem);
+}
+html #editor .editor-signal-panel>fieldset{
+  display:grid;gap:.42rem;padding:.48rem .6rem;margin:0;
+  min-width:0;border-radius:var(--hr-control-radius,4px);
+}
+html #editor .editor-signal-panel>fieldset>legend{
+  font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);padding-inline:var(--hr-space-xs);
+}
+html #editor .editor-signal-panel :is(label,.editor-label){font-size:var(--hr-format-size-label)}
+html #editor .editor-signal-panel .editor-muted{
+  font-size:var(--hr-format-size-caption);line-height:1.35;margin:0;overflow-wrap:anywhere
+}
+html #editor .editor-signal-panel .editor-signal-drive{gap:.24rem}
+html #editor .editor-signal-panel .editor-signal-drive-row{
+  display:grid;grid-template-columns:var(--signal-label-lane) var(--signal-input-lane);
+  align-items:center;gap:.35rem;min-width:0;padding:.32rem .35rem;
+  border:1px solid transparent;border-radius:var(--hr-control-radius,4px)
+}
+html #editor .editor-signal-panel .editor-signal-drive-row[data-active=true]{
+  border-color:var(--line-strong);background:var(--hr-theme-plot-button-on,var(--surface))
+}
+html #editor .editor-signal-panel .editor-signal-drive-choice{
+  min-width:0;gap:.32rem;font-weight:var(--hr-format-weight-label);line-height:1.2
+}
+html #editor .editor-signal-panel .editor-signal-drive-row[data-active=false] .hr-unit-entry{opacity:var(--hr-format-disabled-opacity)}
+html #editor .editor-signal-panel .editor-signal-rating{
+  display:grid;grid-template-columns:minmax(0,1.15fr) max-content minmax(0,.85fr);gap:.22rem
+}
+html #editor .editor-signal-panel .editor-signal-rating>.hr-unit-entry{gap:.2rem;width:100%;min-width:0}
+html #editor .editor-signal-panel .editor-signal-rating>.hr-unit-entry>input{min-width:0;width:100%}
+html #editor .editor-signal-panel .editor-drive-hint{padding:.1rem .35rem}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field{
+  display:grid;grid-template-columns:var(--signal-label-lane) var(--signal-input-lane);gap:.35rem;align-items:center;
+  padding:.38rem .35rem;border-top:1px solid var(--line)
+}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field>.editor-numeric-row:not(.editor-row-with-slider){
+  grid-template-columns:minmax(0,6rem) minmax(0,1fr)
+}
+html #editor .editor-signal-panel .editor-signal-drive-actions{
+  display:flex;justify-content:flex-end;border-top:1px solid var(--line);padding-top:.25rem
+}
+html #editor .editor-signal-panel .editor-drive-limit-button{margin:0;font-size:var(--hr-format-size-body)}
+html #editor .editor-signal-panel .editor-maximum-output{
+  display:grid;gap:.12rem
+}
+html #editor .editor-signal-panel .editor-limit-row{
+  display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:.32rem;
+  min-width:0;padding:.27rem .15rem
+}
+html #editor .editor-signal-panel .editor-limit-row[data-limit=enabled]{
+  padding-bottom:.42rem;border-bottom:1px solid var(--line);margin-bottom:.12rem;font-weight:var(--hr-format-weight-label)
+}
+html #editor .editor-signal-panel .editor-limit-row[data-limit=voltageEnabled]{
+  border-top:1px solid var(--line);padding-top:.42rem;margin-top:.12rem
+}
+html #editor .editor-signal-panel .editor-limit-row>.editor-maximum-option{
+  display:flex;align-items:center;gap:.35rem;min-width:0;line-height:1.25
+}
+html #editor .editor-signal-panel .editor-limit-row .editor-maximum-option span{overflow-wrap:anywhere}
+html #editor .editor-signal-panel .editor-limit-value{
+  display:flex;justify-content:flex-end;align-items:center;gap:.22rem;white-space:nowrap;min-width:0
+}
+html #editor .editor-signal-panel .editor-limit-value input{
+  width:clamp(3.1rem,5rem,6.25rem);min-width:0;text-align:right
+}
+html #editor .editor-signal-panel .editor-limit-value .hr-input-unit{font-size:var(--hr-format-size-caption);max-width:4.2rem}
+html #editor .editor-signal-panel .editor-room-header{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.35rem
+}
+html #editor .editor-signal-panel .editor-room-header button{font-size:var(--hr-format-size-body)}
+html #editor .editor-signal-panel .editor-room-profile{
+  display:grid;gap:.12rem;min-width:0;
+  border:1px solid var(--line);border-radius:var(--hr-control-radius,4px);padding:.38rem .42rem
+}
+html #editor .editor-signal-panel .hr-room-current-name{font-weight:var(--hr-format-weight-label)}
+html #editor .editor-signal-panel .editor-room-profile .editor-muted:empty{display:none}
+
+/* Filters & delay: route -> delay / HPF -> EQ -> commit. Inputs keep native
+   labels and validation. No extra modal, no changes to filter construction. */
+html :is(#editor,#web-signal) .hr-signal-form{min-width:0;gap:.5rem}
+html :is(#editor,#web-signal) .hr-signal-routing{
+  display:grid;gap:.36rem;min-width:0;padding-bottom:.38rem;border-bottom:1px solid var(--line)
+}
+html :is(#editor,#web-signal) .hr-signal-target,
+html :is(#editor,#web-signal) .hr-signal-delay{
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+  align-items:center;gap:.35rem;min-width:0;font-size:var(--hr-format-size-label)
+}
+html :is(#editor,#web-signal) .hr-signal-target select{width:100%;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-routing .hr-signal-mode{gap:.35rem;font-size:var(--hr-format-size-label)}
+html :is(#editor,#web-signal) .hr-signal-routing-note{font-size:var(--hr-format-size-caption);margin:0;color:var(--hr-format-secondary)}
+html :is(#editor,#web-signal) .hr-signal-delay input{width:min(6rem,100%);min-width:0}
+html :is(#editor,#web-signal) .hr-signal-editor{display:grid;gap:.48rem;justify-items:stretch;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-form .hr-highpass-compact{
+  display:grid;gap:.36rem;margin:0;padding:.38rem .45rem;min-width:0
+}
+html :is(#editor,#web-signal) .hr-highpass-compact>legend{font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-label)}
+html :is(#editor,#web-signal) .hr-highpass-compact>.hr-signal-mode{font-size:var(--hr-format-size-label)}
+html :is(#editor,#web-signal) .hr-highpass-compact .hr-highpass-fields{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.28rem .45rem;margin:0
+}
+html :is(#editor,#web-signal) .hr-highpass-compact .hr-highpass-fields label{
+  display:grid;min-width:0;gap:.12rem
+}
+html :is(#editor,#web-signal) .hr-highpass-compact .hr-hp-label{font-size:var(--hr-format-size-label);color:var(--hr-format-secondary)}
+html :is(#editor,#web-signal) .hr-highpass-compact .hr-highpass-fields .hr-unit-entry{display:flex;min-width:0;gap:.22rem}
+html :is(#editor,#web-signal) .hr-highpass-compact .hr-highpass-note{font-size:var(--hr-format-size-caption);margin:0}
+html :is(#editor,#web-signal) .hr-signal-eq{display:grid;gap:.3rem;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-eq-head{
+  display:flex;align-items:center;justify-content:space-between;gap:.28rem;min-width:0;
+  border-top:1px solid var(--line);padding-top:.42rem
+}
+html :is(#editor,#web-signal) .hr-signal-eq-head h3{font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);margin:0}
+html :is(#editor,#web-signal) .hr-signal-eq-head button{font-size:var(--hr-format-size-body);white-space:nowrap}
+html :is(#editor,#web-signal) .hr-signal-eq-empty{font-size:var(--hr-format-size-caption);margin:0;color:var(--hr-format-secondary)}
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table{
+  display:table;width:100%;min-width:0;table-layout:fixed;border-collapse:collapse
+}
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table th,
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table td{
+  padding:.14rem .16rem;text-align:center;font-variant-numeric:tabular-nums
+}
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table th{font-size:var(--hr-format-size-label);color:var(--hr-format-secondary);font-weight:var(--hr-format-weight-label)}
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table :is(th,td):first-child{width:12%}
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table :is(th,td):nth-child(2){width:29%}
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table :is(th,td):nth-child(3){width:25%}
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table :is(th,td):nth-child(4){width:22%}
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table :is(th,td):last-child{width:12%}
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table input[type=number]{
+  min-width:0;width:100%;text-align:right
+}
+html :is(#editor,#web-signal) .hr-signal-eq .hr-signal-table input[type=checkbox]{width:auto;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-eq button.hr-signal-remove{
+  min-width:0;width:100%;max-width:2.1rem;padding-inline:.13rem;font-size:1rem;line-height:1
+}
+html :is(#editor,#web-signal) .hr-signal-actions{
+  display:flex;justify-content:space-between;align-items:center;gap:.35rem;flex-wrap:wrap;
+  padding-top:.45rem;border-top:1px solid var(--line)
+}
+html :is(#editor,#web-signal) .hr-signal-actions button{font-size:var(--hr-format-size-body)}
+html :is(#editor,#web-signal) .hr-signal-commit-actions{display:flex;align-items:center;gap:.3rem;margin-left:auto}
+html :is(#editor,#web-signal) .hr-signal-apply{
+  background:var(--hr-theme-plot-button-on,var(--panel));border-color:var(--accent);font-weight:var(--hr-format-weight-title)
+}
+@container hr-controls (min-width:29rem){
+  html #editor .hr-highpass-compact .hr-highpass-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container hr-controls (max-width:21rem){
+  html #editor .editor-signal-panel>fieldset{padding:.42rem .38rem}
+  html #editor .editor-signal-panel .editor-signal-drive-row{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);padding:.25rem .16rem}
+  html #editor .editor-signal-panel .editor-limit-value input{width:3.5rem}
+  html #editor .editor-signal-panel .editor-limit-value .hr-input-unit{font-size:var(--hr-format-size-caption)}
+}
+
+/* Repeatable typed filter rows, independent of channel routing. */
+html :is(#editor,#web-signal) .hr-signal-routing [hidden]{display:none}
+html :is(#editor,#web-signal) .hr-signal-chain{display:grid;gap:.36rem;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-chain-head{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:.4rem;gap:.35rem}
+html :is(#editor,#web-signal) .hr-signal-chain-head h3{font-size:var(--hr-format-size-section);margin:0}
+html :is(#editor,#web-signal) .hr-signal-chain-head button{font-size:var(--hr-format-size-body)}
+html :is(#editor,#web-signal) .hr-signal-filter{display:grid;gap:.35rem;border:1px solid var(--line);border-radius:var(--hr-control-radius,4px);padding:.38rem;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-filter-header{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:.4rem;align-items:center}
+html :is(#editor,#web-signal) .hr-signal-filter-header select{width:100%;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-filter-header button{min-width:1.6rem;padding-inline:.25rem;line-height:1}
+html :is(#editor,#web-signal) .hr-signal-filter-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-filter-field{display:grid;gap:.12rem;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-filter-field>span:first-child{font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+html :is(#editor,#web-signal) .hr-signal-filter-field :is(input,select){width:100%;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-filter-field .hr-unit-entry{display:flex;min-width:0;gap:.12rem}
+@container hr-controls (max-width:23rem){html #editor .hr-signal-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* One physical row per filter. Rare multi-stage Q options use a popover. */
+html :is(#editor,#web-signal) .hr-signal-chain{overflow-x:auto}
+html :is(#editor,#web-signal) .hr-signal-filter{
+  grid-template-columns:max-content minmax(76px,1.15fr) minmax(60px,.8fr) minmax(74px,1fr) minmax(50px,.7fr) max-content;
+  align-items:center;gap:.25rem;min-width:340px;padding:.3rem;
+}
+html :is(#editor,#web-signal) .hr-signal-filter.hr-filter-has-q{
+  grid-template-columns:max-content minmax(76px,1.15fr) minmax(60px,.8fr) minmax(74px,1fr) minmax(50px,.7fr) max-content max-content;
+  min-width:375px;
+}
+html :is(#editor,#web-signal) .hr-signal-filter-header,
+html :is(#editor,#web-signal) .hr-signal-filter-fields{display:contents}
+html :is(#editor,#web-signal) .hr-signal-filter-field{min-width:0;display:block}
+html :is(#editor,#web-signal) .hr-signal-filter :is(select,input[type=number]){font-size:var(--hr-format-size-body);padding-inline:.2rem;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-filter-field .hr-unit-entry{gap:.1rem;align-items:center}
+html :is(#editor,#web-signal) .hr-signal-filter-field .hr-input-unit{font-size:var(--hr-format-size-caption);white-space:nowrap}
+html :is(#editor,#web-signal) .hr-signal-filter button{font-size:var(--hr-format-size-body);min-width:1.4rem;padding-inline:.22rem;line-height:1.2}
+html :is(#editor,#web-signal) .hr-filter-no-gain{text-align:center;color:var(--hr-format-secondary)}
+html :is(#editor,#web-signal) .hr-signal-filter[data-enabled=false] .hr-signal-filter-field{opacity:var(--hr-format-disabled-opacity)}
+.hr-filter-stage-popover{position:fixed;margin:0;width:200px;max-width:calc(100vw - 16px);padding:.5rem;box-sizing:border-box;background:var(--panel);color:var(--hr-format-text);border:1px solid var(--line-strong);border-radius:4px}
+.hr-filter-stage-popover:popover-open{display:grid;gap:.3rem}
+.hr-filter-stage-popover>label{display:grid;grid-template-columns:1fr 1fr;gap:.3rem;align-items:center}
+.hr-filter-stage-popover input{min-width:0;width:100%}
+html :is(#editor,#web-signal) .hr-signal-delay{padding-top:.35rem;border-top:1px solid var(--line)}
+html :is(#editor,#web-signal) .hr-filter-add-row{display:flex;gap:.35rem;align-items:center;justify-content:space-between;padding:.15rem 0}
+html :is(#editor,#web-signal) .hr-signal-filter{grid-template-columns:max-content minmax(78px,1.15fr) minmax(66px,.8fr) minmax(80px,1fr) minmax(75px,.85fr) max-content;min-width:365px}
+html :is(#editor,#web-signal) .hr-signal-filter.hr-filter-has-q{grid-template-columns:max-content minmax(78px,1.1fr) minmax(65px,.8fr) minmax(78px,1fr) minmax(73px,.85fr) max-content max-content;min-width:390px}
+html #editor .editor-signal-panel .editor-limit-value.editor-strouhal-entry{display:grid;gap:.16rem;justify-items:end;white-space:normal}
+html #editor .editor-signal-panel .editor-strouhal-entry[hidden]{display:none}
+html #editor .editor-signal-panel .editor-strouhal-label{font-size:var(--hr-format-size-label);color:var(--hr-format-secondary);white-space:nowrap}
+html #editor .editor-signal-panel .editor-strouhal-value{display:flex;align-items:center;gap:.2rem}
+
+/* Compact intrinsic lanes: wider inspectors do not inflate filter inputs. */
+html :is(#editor,#web-signal) .hr-signal-filter{
+  grid-template-columns:max-content 5.8rem 4.5rem 4.1rem 4rem max-content;
+  justify-content:start;gap:.25rem;min-width:max-content
+}
+html :is(#editor,#web-signal) .hr-signal-filter[data-filter-family=pass]{
+  grid-template-columns:max-content 5.8rem 4.5rem 6.4rem 5rem max-content
+}
+html :is(#editor,#web-signal) .hr-signal-filter.hr-filter-has-q{
+  grid-template-columns:max-content 5.8rem 4.5rem 6.4rem 5rem max-content max-content
+}
+html :is(#editor,#web-signal) .hr-signal-filter-field .hr-unit-entry{gap:.15rem}
+html :is(#editor,#web-signal) .hr-signal-filter-field input[type=number]{width:100%;max-width:3.25rem}
+html :is(#editor,#web-signal) .hr-signal-filter-field select{width:100%;max-width:100%}
+html :is(#editor,#web-signal) .hr-signal-delay input{width:4.3rem}
+/* Bind each unit visually to its numeric field without adding another row. */
+html :is(#editor,#web-signal) .hr-signal-filter{gap:.35rem}
+html :is(#editor,#web-signal) .hr-signal-filter-field .hr-unit-entry{
+ display:flex;align-items:center;gap:.12rem;border:1px solid var(--line-strong);
+ border-radius:var(--hr-control-radius,4px);background:var(--hr-theme-input,var(--paper));
+ padding-inline-end:.22rem;min-width:0;box-sizing:border-box
+}
+html :is(#editor,#web-signal) .hr-signal-filter-field .hr-unit-entry>input{
+ border:0;background:transparent;box-shadow:none;outline:none;
+ flex:1 1 auto;width:100%;min-width:0;max-width:none;padding-inline:.22rem
+}
+html :is(#editor,#web-signal) .hr-signal-filter-field .hr-unit-entry:focus-within{
+ border-color:var(--hr-theme-focus,var(--accent));outline:1px solid var(--hr-theme-focus,var(--accent));outline-offset:-1px
+}
+html :is(#editor,#web-signal) .hr-signal-filter-field .hr-unit-entry>.hr-input-unit{
+ flex:none;color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption)}
+/* Narrow numeric entries still expose every digit: native spinner gutters are
+   unnecessary here, while keyboard and wheel adjustments remain available. */
+html :is(#editor,#web-signal) .hr-signal-filter-field input[type=number]{
+ appearance:textfield;-moz-appearance:textfield
+}
+html :is(#editor,#web-signal) .hr-signal-filter-field input[type=number]::-webkit-inner-spin-button,
+html :is(#editor,#web-signal) .hr-signal-filter-field input[type=number]::-webkit-outer-spin-button{
+ -webkit-appearance:none;margin:0
+}
+html :is(#editor,#web-signal) .hr-signal-filter[data-filter-family=pass]{
+ grid-template-columns:max-content 5.8rem 4.5rem 7rem 5.4rem max-content
+}
+html :is(#editor,#web-signal) .hr-signal-filter.hr-filter-has-q{
+ grid-template-columns:max-content 5.8rem 4.5rem 7rem 5.4rem max-content max-content
+}
+
+/* Inspector controls cluster at their labels. Extra pane width belongs to the
+   panel, not to stretched inputs or empty label columns. */
+html #editor .editor-signal-panel .editor-signal-drive-row{
+ display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;
+ gap:.45rem;width:fit-content;max-width:100%;padding:.3rem .35rem
+}
+html #editor .editor-signal-panel .editor-signal-drive-choice{flex:0 0 auto}
+html #editor .editor-signal-panel .editor-signal-rating{
+ display:flex;align-items:center;gap:.35rem;width:fit-content;max-width:100%;
+}
+html #editor .editor-signal-panel .editor-signal-rating>.hr-unit-entry{width:auto;flex:0 1 auto}
+html #editor .editor-signal-panel .editor-signal-drive .hr-unit-entry,
+html #editor .editor-signal-panel .editor-limit-value:not(.editor-strouhal-entry),
+html #editor .editor-signal-panel .editor-strouhal-value{
+ display:inline-flex;justify-content:flex-start;align-items:center;gap:.22rem;
+ border:1px solid var(--line-strong);border-radius:var(--hr-control-radius,4px);
+ background:var(--hr-theme-input,var(--paper));padding-inline-end:.3rem;min-width:0;width:fit-content;
+}
+html #editor .editor-signal-panel :is(.editor-signal-drive .hr-unit-entry,.editor-limit-value:not(.editor-strouhal-entry),.editor-strouhal-value):focus-within{
+ border-color:var(--hr-theme-focus,var(--accent));outline:1px solid var(--hr-theme-focus,var(--accent));outline-offset:-1px
+}
+html #editor .editor-signal-panel .editor-signal-drive .hr-unit-entry>input,
+html #editor .editor-signal-panel .editor-limit-value:not(.editor-strouhal-entry)>input,
+html #editor .editor-signal-panel .editor-strouhal-value>input{
+ flex:0 1 var(--hr-aligned-number-width,var(--hr-format-number-width));width:var(--hr-aligned-number-width,var(--hr-format-number-width));min-width:0;border:0;outline:0;background:transparent;padding-inline:.28rem;
+ appearance:textfield;-moz-appearance:textfield;box-shadow:none;text-align:start
+}
+html #editor .editor-signal-panel .hr-format-independent-values>.hr-unit-entry:first-child>input{--hr-aligned-number-width:5.8rem;width:var(--hr-aligned-number-width);flex-basis:var(--hr-aligned-number-width)}
+html #editor .editor-signal-panel .hr-format-independent-values>.hr-unit-entry:last-child>input{--hr-aligned-number-width:3.5rem;width:var(--hr-aligned-number-width);flex-basis:var(--hr-aligned-number-width)}
+html #editor .editor-signal-panel .editor-limit-value input{width:var(--hr-aligned-number-width,var(--hr-format-number-width))}
+html #editor .editor-signal-panel .editor-strouhal-value>input{width:var(--hr-aligned-number-width,var(--hr-format-number-width))}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field{
+ display:flex;align-items:center;justify-content:flex-start;gap:.55rem;flex-wrap:wrap;
+}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field>.editor-numeric-row:not(.editor-row-with-slider){
+ display:flex;align-items:center;justify-content:flex-start;gap:.25rem;width:auto;
+}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field input[type=number]{width:4.6rem;min-width:0}
+html #editor .editor-signal-panel .editor-signal-drive-actions{justify-content:flex-start}
+html #editor .editor-signal-panel .editor-limit-row{
+ display:flex;justify-content:flex-start;align-items:center;gap:.6rem;flex-wrap:wrap;
+}
+html #editor .editor-signal-panel .editor-limit-row>.editor-maximum-option{flex:0 1 auto}
+html #editor .editor-signal-panel .editor-limit-value[hidden]{display:none}
+html #editor .editor-signal-panel .editor-strouhal-entry{justify-items:start}
+html #editor .editor-signal-panel .editor-room-profile{
+ width:fit-content;max-width:100%;border-color:var(--line);padding:.38rem .45rem;gap:.2rem;
+}
+html #editor .editor-signal-panel .editor-room-header{
+ display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:.45rem;
+}
+html #editor .editor-signal-panel .editor-room-header .hr-room-current{flex-wrap:wrap}
+html #editor .editor-signal-panel .editor-room-header button{white-space:nowrap}
+html #editor .editor-signal-panel .hr-room-response>.editor-maximum-option{
+ display:flex;justify-content:flex-start;align-items:center;gap:.35rem;padding:.18rem 0
+}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field>.editor-numeric-row:not(.editor-row-with-slider){
+ display:inline-flex!important;width:fit-content!important;max-width:100%;padding:0;gap:.25rem;flex-wrap:nowrap
+}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field>.editor-numeric-row>input[type=number]{
+ width:4.6rem!important;max-width:4.6rem!important;min-width:0;flex:0 0 auto
+}
+html #editor .editor-signal-panel .editor-drive>.editor-numeric-field>.editor-numeric-row>.hr-input-unit{
+ display:inline;white-space:nowrap;width:auto;flex:0 0 auto
+}
+html #editor .editor-signal-panel .hr-signal-delay{
+ display:flex;align-items:center;justify-content:flex-start;gap:.5rem
+}
+html #editor .editor-signal-panel .hr-signal-delay .hr-unit-entry{
+ display:inline-flex;width:fit-content;gap:.2rem;border:1px solid var(--line-strong);
+ border-radius:var(--hr-control-radius,4px);background:var(--hr-theme-input,var(--paper));padding-inline-end:.25rem
+}
+html #editor .editor-signal-panel .hr-signal-delay .hr-unit-entry input{
+ width:var(--hr-aligned-number-width,var(--hr-format-number-width));min-width:0;border:0;background:transparent;box-shadow:none
+}
+
+/* Inactive room correction retains an editable profile selection. Only the
+   actual profile identity and metadata are subdued, not the choose action. */
+html #editor .editor-signal-panel .editor-room-profile[data-enabled=false] :is(.hr-room-current,.editor-muted){opacity:var(--hr-format-disabled-opacity)}
+
+/* V99: one compact, scannable column layout across every filter family.
+   Existing controls retain their real units and independent input behavior. */
+html :is(#editor,#web-signal) .hr-signal-filter-list{
+  --filter-columns:2.05rem 1.35rem 6.8rem 5.6rem 8.1rem 6.8rem 0rem 1.65rem;
+  display:grid;gap:0;width:max-content;min-width:0;
+  border:1px solid var(--line);border-radius:var(--hr-control-radius,4px);
+}
+html :is(#editor,#web-signal) .hr-signal-filter-list[data-stage-q=true]{
+  --filter-columns:2.05rem 1.35rem 6.8rem 5.6rem 8.1rem 6.8rem 2rem 1.65rem;
+}
+html :is(#editor,#web-signal) .hr-signal-filter-list :is(.hr-signal-filter,.hr-signal-filter-columns){
+  display:grid;grid-template-columns:var(--filter-columns);align-items:center;justify-content:start;
+  gap:.3rem;padding:.25rem .38rem;min-width:0;width:auto;box-sizing:border-box
+}
+html :is(#editor,#web-signal) .hr-signal-filter-list .hr-signal-filter{
+  border:none;border-radius:0;border-top:1px solid var(--line);
+}
+html :is(#editor,#web-signal) .hr-signal-filter-columns{
+  color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-label);white-space:nowrap;line-height:1.3;
+  background:var(--hr-theme-input,var(--panel));border-radius:var(--hr-control-radius,4px) var(--hr-control-radius,4px) 0 0
+}
+html :is(#editor,#web-signal) .hr-signal-filter-list .hr-signal-filter[data-filter-family=biquad] .hr-signal-filter-field:nth-child(2) .hr-unit-entry{max-width:var(--hr-format-number-width)}
+html :is(#editor,#web-signal) .hr-signal-filter-list .hr-signal-filter[data-filter-family=biquad] .hr-signal-filter-field:nth-child(3) .hr-unit-entry{max-width:var(--hr-format-number-width)}
+html :is(#editor,#web-signal) .hr-signal-filter-list .hr-signal-filter[data-enabled=false] .hr-signal-filter-header select{opacity:var(--hr-format-disabled-opacity)}
+html :is(#editor,#web-signal) .hr-signal-filter-list .hr-signal-filter-header input[type=checkbox]{justify-self:center;margin:0}
+html :is(#editor,#web-signal) .hr-signal-filter-columns>span:nth-child(2){text-align:center}
+html :is(#editor,#web-signal) .hr-signal-filter-list .hr-filter-order-handle{width:100%;min-width:0}
+html :is(#editor,#web-signal) .hr-signal-filter-list .hr-filter-stage-button{grid-column:7}
+html :is(#editor,#web-signal) .hr-signal-filter-list .hr-signal-remove{grid-column:8;min-width:0;width:100%}
+html :is(#editor,#web-signal) .hr-signal-filter-list .hr-filter-no-gain{text-align:left;padding-inline:.4rem}

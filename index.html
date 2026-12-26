@@ -26,32 +26,34 @@ try {
 <link rel="stylesheet" href="web-credits.css?v=0f262d1db28bbf17">
 <link rel="stylesheet" href="signal.css?v=0f262d1db28bbf17">
 <link rel="stylesheet" href="ui-spacing.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="presentation-controls.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="model-card.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="format-system.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="transfer-studio-format.css?v=0f262d1db28bbf17">
 </head>
 <body>
-<header class="app-bar">
-  <div id="web-app-menu" aria-label="Application menu"></div>
-  <div class="identity"><h1>Hornresp Extended</h1><span>Extended enclosure simulator</span></div>
-  <nav class="toolbar" aria-label="Record tools">
-    <button id="clear-room-gain" type="button" hidden title="Restore the uncorrected response.">Clear Room Gain</button>
+<div class="hr-app-chrome">
+<header class="app-bar" aria-label="Application toolbar">
+  <div class="hr-app-left-group">
+    <div class="identity"><h1>Hornresp Extended</h1><span>Extended enclosure simulator</span></div>
+    <div id="web-app-menu" aria-label="Application menu"></div>
+  </div>
+  <div class="toolbar" role="group" aria-label="Quick application controls">
+    <button id="clear-room-gain" type="button" hidden >Clear Room Gain</button>
     <div id="calculation-indicator" aria-hidden="true">Calculating…</div>
     <input id="web-file-input" type="file" hidden aria-label="Choose a local Hornresp file">
-    <label class="unit-field" for="units">Units</label>
-    <select id="units" aria-label="Measurement units" title="Choose a unit preset. Changes are saved as Custom.">
-      <option value="metric">Metric · L / cm² / cm</option><option value="imperial">Imperial · ft³ / in² / in</option><option value="custom" disabled>Custom</option>
-    </select>
-    <div class="app-autosave">
-      <label for="autosave-interval">Autosave</label>
-      <select id="autosave-interval" aria-label="Autosave" title="Automatically save changes to linked local-library records at this interval, or choose Off"><option value="off">Off</option><option value="60">1 min</option><option value="120" selected>2 min</option><option value="300">5 min</option><option value="600">10 min</option></select>
+    <div class="hr-app-secondary" role="group" aria-label="Workspace and settings">
+      <button id="open-workspace-switcher" type="button" class="hr-app-workspace-command" aria-label="Switch workspace" aria-haspopup="dialog" title="Switch workspace"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="3" width="10" height="9" rx="1"/><path d="M5 1h8a1 1 0 0 1 1 1v8"/></svg><span id="current-workspace-name">Workspace</span><svg class="hr-workspace-chevron" aria-hidden="true" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 4.5 3 3 3-3"/></svg></button>
+    <button id="open-app-settings" class="hr-format-command hr-app-settings-command" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4l.65 2.6 1.58.91 2.58-.72 2 3.46-1.93 1.88v1.74l1.93 1.88-2 3.46-2.58-.72-1.58.91L14 21h-4l-.65-2.6-1.58-.91-2.58.72-2-3.46 1.93-1.88v-1.74L3.19 9.25l2-3.46 2.58.72 1.58-.91z"/><circle cx="12" cy="12" r="3.25"/></svg></button>
     </div>
-    <button id="open-app-settings" type="button" aria-haspopup="dialog" aria-controls="app-settings">Settings</button>
-  </nav>
+  </div>
 </header>
 <div id="record-strip-row">
   <div id="record-tabs" class="hr-record-tabs-host" hidden></div>
-  <section id="record-info" hidden></section>
+</div>
 </div>
 <main class="workspace" id="workspace" hidden>
-  <aside class="editor-pane" aria-label="Enclosure editor">
+  <aside class="editor-pane hr-workspace-panel" aria-label="Enclosure editor">
     <div id="inspector-tabs" class="pane" hidden></div>
     <section class="pane" id="record-compare" hidden></section>
     <section class="pane" id="parameter-pane">
@@ -59,93 +61,182 @@ try {
       <div id="editor"></div>
     </section>
   </aside>
-  <section class="chart-workspace independent-model-workspace" aria-label="Model and response">
+  <section class="hr-workspace-panel hr-response-panel" aria-label="Model and response">
+    <div id="response-controls" class="pane" role="region" aria-label="Response graph controls"><header class="section-bar response-bar"><h2>Response graphs</h2><span id="active-room-profile" class="hr-record-room-summary" hidden role="status"></span><button id="open-graph-settings" type="button" aria-haspopup="dialog" aria-controls="graph-settings-dialog">Graph settings</button></header></div>
+    <div id="response-scroll-pane" class="chart-workspace independent-model-workspace" role="region" aria-label="Scrollable response graphs" tabindex="0">
     <section class="pane hr-model-tile" id="system-model-pane" aria-label="System model">
-      <header class="section-bar system-model-bar"><div class="system-model-heading"><h2>System model</h2><span id="inspector-topology-caption" hidden></span></div>
-        <div id="model-views" role="group" aria-label="System model view">
-          <button type="button" id="spec-summary-button" aria-haspopup="dialog">Enclosure summary</button>
-          <button type="button" id="model-topology" aria-pressed="true" aria-controls="schematic-topology" title="Classic acoustic connections; not a construction drawing">Classic</button>
-          <button type="button" id="model-geometry" aria-pressed="false" aria-controls="schematic" title="Experimental dimensioned enclosure model; cabinet packing is illustrative">Experimental</button>
-          <button type="button" id="model-auto-fit" aria-pressed="true" hidden title="Auto-fit preview-only chamber depths and placement. Acoustic chamber depths and offsets do not change.">Auto-fit</button>
-        </div>
+      <header class="hr-plot-header hr-model-header"><h2 class="hr-plot-heading">System model</h2><span id="inspector-topology-caption" hidden></span>
+        <details class="hr-plot-menu hr-model-menu hr-model-reference-warning hr-format-experimental-warning" id="model-reference-warning" hidden>
+          <summary class="hr-plot-menu-trigger" aria-label="About the experimental model" title="About the experimental model"><span aria-hidden="true">!</span></summary>
+          <div class="hr-plot-menu-body" role="note"><p><strong>Cabinet layout:</strong> arranges modeled geometry into a compact, practical cabinet preview.</p><p><strong>Free layout:</strong> prioritizes the acoustic geometry without forcing a compact outline.</p><p><strong>Prefer labyrinth ports:</strong> tries a folded long-port arrangement where it fits; tuning is unchanged.</p><p>Both views represent modeled volumes and dimensions, not a construction plan. Bend shape and nearby-wall effects are not fully modeled.</p></div>
+        </details>
+        <details class="hr-plot-menu hr-model-menu hr-format-panel-options" id="model-options">
+          <summary class="hr-plot-menu-trigger" aria-label="Options for System model">⋯</summary>
+          <div id="model-views" class="hr-plot-menu-body" aria-label="System model options">
+            <div class="hr-model-menu-group" role="group" aria-label="Model view">
+              <div class="hr-model-menu-pair">
+                <button type="button" id="model-topology" aria-pressed="true" aria-controls="schematic-topology">Classic</button>
+                <button type="button" id="model-geometry" aria-pressed="false" aria-controls="schematic">Experimental</button>
+              </div>
+              <span id="experimental-views" role="group" aria-label="Experimental model style" hidden><button type="button" id="model-compact" aria-pressed="true" title="Arrange modeled geometry into a compact cabinet preview">Cabinet layout</button><button type="button" id="model-acoustic" aria-pressed="false" title="Show modeled acoustic geometry without forcing a compact outline">Free layout</button></span>
+              <button type="button" class="hr-model-menu-check" title="Try folded long ports where they fit; tuning is unchanged" id="model-prefer-labyrinth-ports" role="checkbox" aria-checked="true" data-compact-preference hidden><span class="hr-model-menu-checkmark" aria-hidden="true"></span>Prefer labyrinth ports</button>
+            </div>
+            <div class="hr-model-menu-group" role="group" aria-label="Card size, width by height in graph slots">
+              <span class="hr-model-menu-label">Card size <small>(width × height)</small></span>
+              <div class="hr-model-footprint-grid">
+                <button type="button" data-model-footprint="1x1" aria-pressed="true" aria-label="1 graph wide by 1 graph tall"><span class="hr-model-size-icon" aria-hidden="true"></span>1 × 1</button>
+                <button type="button" data-model-footprint="2x1" aria-pressed="false" aria-label="2 graphs wide by 1 graph tall"><span class="hr-model-size-icon" aria-hidden="true"></span>2 × 1</button>
+                <button type="button" data-model-footprint="1x2" aria-pressed="false" aria-label="1 graph wide by 2 graphs tall"><span class="hr-model-size-icon" aria-hidden="true"></span>1 × 2</button>
+                <button type="button" data-model-footprint="2x2" aria-pressed="false" aria-label="2 graphs wide by 2 graphs tall"><span class="hr-model-size-icon" aria-hidden="true"></span>2 × 2</button>
+              </div>
+            </div>
+            <button type="button" id="spec-summary-button" aria-haspopup="dialog">Enclosure summary</button>
+          </div>
+        </details>
       </header>
       <div id="schematic"></div>
       <div id="schematic-topology" hidden></div>
     </section>
     <section class="pane charts-pane" aria-label="Response graphs">
-    <div id="response-controls" class="pane" role="region" aria-label="Response graph controls"><header class="section-bar response-bar"><h2>Response graphs</h2><button id="jump-system-model" type="button" hidden title="Return to the top of the response area">Jump to top</button><span title="Calculations run on your device, not on a server.">Local Python solver</span></header><div id="graph-visibility-controls"></div></div>
     <p id="welcome" role="status" hidden></p>
     <div id="plots"></div>
     <div id="warnings" hidden></div>
-    <details class="fine-print"><summary>About the preview</summary>
-      <p>The New Record menu lists supported templates. Curve availability depends on topology. Save updates a linked local-library record. Save As creates a new library entry or downloads a Preview JSON copy, not a stock Hornresp import file. A fresh browser session opens an example series sixth-order bandpass and tapped horn with the same driver. Use Save As to keep a record and its comments. Based on the <a href="https://github.com/robinchrist/hornresp" rel="noreferrer" target="_blank">Python Hornresp reconstruction</a>.</p>
-    </details>
     </section>
+    </div>
+    <div id="response-navigation" hidden><button id="jump-system-model" type="button"><span aria-hidden="true">↑</span> Back to top</button></div>
   </section>
 </main>
 <footer id="status" role="status" aria-live="polite">Loading…</footer>
 <dialog id="web-recover-drafts" aria-labelledby="recover-draft-title">
   <header><h2 id="recover-draft-title">Recover Drafts</h2><p>Up to 100 recently closed unsaved records are kept in this browser for 30 days, and six recent browser-session drafts for 7 days. Recover an independent unsaved copy beside your current records. Nothing is added to the local library automatically.</p></header>
-  <label for="recover-draft-session">Recent drafts</label>
-  <select id="recover-draft-session" aria-label="Recent drafts" size="4"></select>
-  <fieldset><legend>Records to recover</legend><div id="recover-draft-records"></div></fieldset>
+  <div class="hr-recover-list-heading"><span>Recent drafts</span><span id="recover-draft-count" aria-live="polite">0 selected</span></div>
+  <div id="recover-draft-records" role="group" aria-label="Recent drafts"></div>
   <p id="recover-draft-error" role="alert"></p>
   <div class="editor-actions"><form method="dialog"><button>Close</button></form><button type="button" id="recover-draft-submit">Recover selected drafts</button></div>
 </dialog>
-<dialog id="web-save-as" aria-labelledby="save-as-title">
-  <form id="save-as-form" class="hr-save-as-form">
-    <header><h2 id="save-as-title">Save As</h2><p id="save-as-description">Create a separate copy of this record. The original is not overwritten.</p></header>
-    <label for="save-as-name">Record name</label><input id="save-as-name" required maxlength="120" autocomplete="off">
-    <label for="save-as-notes">Notes / comments</label><textarea id="save-as-notes" rows="6" maxlength="8000" placeholder="Design notes, dimensions, test results…"></textarea>
-    <fieldset id="save-as-destination"><legend>Save to</legend>
-      <label class="hr-save-destination"><input type="radio" name="save-destination" value="library" checked><span>Local record library<small>Create a new library entry and link this tab to it.</small></span></label>
-      <label class="hr-save-destination"><input type="radio" name="save-destination" value="computer"><span>Computer (.hrgui.json)<small>Download a copy. The current library record is unchanged.</small></span></label>
-    </fieldset>
-    <p id="save-as-error" role="alert"></p>
-    <div class="editor-actions"><button type="button" id="save-as-cancel">Cancel</button><button type="submit" id="save-as-submit">Save copy</button></div>
-  </form>
-</dialog>
 <dialog id="app-settings" aria-labelledby="app-settings-title">
-  <header class="hr-settings-heading"><div><h2 id="app-settings-title">Settings</h2><p>Preferences saved in this browser.</p></div><form method="dialog"><button type="submit" aria-label="Close settings">Close</button></form></header>
-  <section class="hr-settings-section" aria-labelledby="settings-units-title">
-    <h3 id="settings-units-title">Units</h3>
-    <label class="hr-settings-row" for="settings-unit-preset"><span>Unit preset<small>Change all display units at once.</small></span><select id="settings-unit-preset" aria-label="Unit preset"><option value="metric">Metric</option><option value="imperial">Imperial</option><option value="custom" disabled>Custom</option></select></label>
-    <label class="hr-settings-row" for="settings-unit-scope"><span>Apply unit changes to<small>Controls whether changing a field's units affects other matching fields.</small></span><select id="settings-unit-scope"><option value="linked">All matching fields</option><option value="individual">One field at a time</option></select></label>
-  </section>
-  <section class="hr-settings-section" aria-labelledby="settings-appearance-title">
-    <h3 id="settings-appearance-title">Appearance</h3>
-    <label class="hr-settings-row" for="settings-appearance"><span>Color mode<small>Choose the light or dark palette.</small></span><select id="settings-appearance"><option value="light">Light</option><option value="dark">Dark</option></select></label>
-    <div class="hr-settings-row"><span>Theme colors<small>Customize the accent, app surfaces, and graph colors.</small></span><button type="button" data-settings-action="theme">Edit theme</button></div>
-    <label class="hr-settings-row" for="settings-model-view"><span>System model style<small>Classic is the default; Experimental shows dimensioned sections. Your selection is remembered.</small></span><select id="settings-model-view"><option value="topology">Classic schematic</option><option value="geometry">Experimental size model</option></select></label>
-  </section>
-  <section class="hr-settings-section" aria-labelledby="settings-graphs-title">
-    <h3 id="settings-graphs-title">Graphs</h3>
-    <label class="hr-settings-row" for="settings-layout-priority"><span>Workspace layout priority<small>Fit controls keeps the tuning panel roomy and scrolls the graphs. Fit graphs fits more plots on screen while controls can scroll.</small></span><select id="settings-layout-priority"><option value="controls">Fit controls</option><option value="graphs">Fit graphs</option></select></label>
-    <div class="hr-settings-row"><span>Graph axes<small>Set frequency and vertical limits, or leave them automatic.</small></span><button type="button" data-settings-action="graph-axes">Edit axes</button></div>
-    <label class="hr-settings-row" for="settings-remember-graphs"><span>Remember visible graphs<small>Keep your graph selection after refreshing or reopening.</small></span><input type="checkbox" id="settings-remember-graphs"></label>
-  </section>
-  <section class="hr-settings-section" aria-labelledby="settings-controls-title">
-    <h3 id="settings-controls-title">Controls</h3>
-    <div class="hr-settings-row"><span>Keyboard shortcuts<small>Change Undo and Redo bindings and view the fixed controls.</small></span><button type="button" data-settings-action="shortcuts">Edit shortcuts</button></div>
-  </section>
+  <header class="hr-settings-heading">
+    <h2 id="app-settings-title">Settings</h2>
+    <form method="dialog"><button type="submit" aria-label="Close settings">Close</button></form>
+  </header>
+  <div class="hr-settings-tabs" role="tablist" aria-label="Settings categories">
+    <button type="button" role="tab" id="settings-tab-appearance" aria-controls="settings-panel-appearance" aria-selected="true" tabindex="0">General</button>
+    <button type="button" role="tab" id="settings-tab-units" aria-controls="settings-panel-units" aria-selected="false" tabindex="-1">Units &amp; precision</button>
+    <button type="button" role="tab" id="settings-tab-graphs" aria-controls="settings-panel-graphs" aria-selected="false" tabindex="-1">Graphs</button>
+    <button type="button" role="tab" id="settings-tab-controls" aria-controls="settings-panel-controls" aria-selected="false" tabindex="-1">Controls</button>
+    <button type="button" role="tab" id="settings-tab-experimental" aria-controls="settings-panel-experimental" aria-selected="false" tabindex="-1">Experimental</button>
+  </div>
+  <div class="hr-settings-panels">
+    <section class="hr-settings-section" role="tabpanel" id="settings-panel-appearance" aria-labelledby="settings-tab-appearance">
+      <fieldset class="hr-settings-group hr-format-group">
+        <legend>Appearance</legend>
+        <label class="hr-settings-row" for="settings-appearance"><span>Color mode<small id="settings-appearance-help">Choose the light or dark palette.</small></span><select id="settings-appearance" aria-label="Color mode" aria-describedby="settings-appearance-help"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <div class="hr-settings-row"><span>Theme colors<small id="settings-theme-help">Customize the accent, surfaces, and graph colors.</small></span><button type="button" data-settings-action="theme" aria-describedby="settings-theme-help">Edit theme</button></div>
+      </fieldset>
+      <fieldset class="hr-settings-group hr-format-group"><legend>Records</legend><label class="hr-settings-row" for="autosave-interval"><span>Autosave<small>Automatically save changes to linked library records.</small></span><select id="autosave-interval" aria-label="Autosave" title="Automatically save changes to linked local-library records at this interval, or choose Off"><option value="off">Off</option><option value="60">1 min</option><option value="120" selected>2 min</option><option value="300">5 min</option><option value="600">10 min</option></select></label></fieldset>
+    </section>
+    <section class="hr-settings-section" role="tabpanel" id="settings-panel-units" aria-labelledby="settings-tab-units" hidden>
+      <fieldset class="hr-settings-group hr-format-group">
+        <legend>Units</legend>
+        <label class="hr-settings-row" for="settings-unit-preset"><span>Unit preset<small id="settings-unit-preset-help">Change all display units at once.</small></span><select id="settings-unit-preset" aria-label="Unit preset" aria-describedby="settings-unit-preset-help"><option value="metric">Metric</option><option value="imperial">Imperial</option><option value="custom" disabled>Custom</option></select></label>
+        <label class="hr-settings-row" for="settings-unit-scope"><span>Apply unit changes to<small id="settings-unit-scope-help">Choose whether editing a unit affects matching fields or only one field.</small></span><select id="settings-unit-scope" aria-label="Apply unit changes to" aria-describedby="settings-unit-scope-help"><option value="linked">All matching fields</option><option value="individual">One field at a time</option></select></label>
+        <div class="hr-settings-row">
+          <label for="settings-unit-family">Measurement units<small>Set a preferred unit for each measurement type.</small></label>
+          <div class="hr-settings-composite"><div class="hr-settings-dependent-labels" aria-hidden="true"><span>Measurement type</span><span>Preferred unit</span></div><div class="hr-settings-joined"><select id="settings-unit-family" aria-label="Measurement type"></select><select id="settings-unit-family-value" aria-label="Preferred unit for selected measurement type"></select></div></div>
+        </div>
+      </fieldset>
+      <fieldset class="hr-settings-group hr-format-group">
+        <legend>Input values</legend>
+        <label class="hr-settings-row" for="settings-input-precision"><span>Input decimal limit<small id="settings-input-precision-help">Display only; editing retains exact values. Q uses three decimals, and very small values keep useful digits.</small></span><select id="settings-input-precision" aria-label="Numeric input decimal places" aria-describedby="settings-input-precision-help"><option value="auto">Quantity defaults</option><option value="0">0</option><option value="1">1</option><option value="2" selected>2 (default)</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
+      </fieldset>
+      <fieldset class="hr-settings-group hr-format-group">
+        <legend>Graph values</legend>
+        <label class="hr-settings-row" for="settings-graph-value-format"><span>Graph value format<small id="settings-graph-format-help">Engineering units (such as µW) or decimal values with graph-specific precision.</small></span><select id="settings-graph-value-format" aria-label="Graph value format" aria-describedby="settings-graph-format-help"><option value="engineering">Engineering units</option><option value="decimal">Decimal values</option></select></label>
+        <div class="hr-settings-row">
+          <label for="settings-precision-quantity">Default precision<small>Set decimal places by quantity.</small></label>
+          <div class="hr-settings-composite"><div class="hr-settings-dependent-labels hr-settings-precision-labels" aria-hidden="true"><span>Quantity</span><span>Decimal places</span></div><div class="hr-settings-joined hr-settings-precision-joined"><select id="settings-precision-quantity" aria-label="Quantity"></select><select id="settings-precision-global" aria-label="Decimal places for selected quantity"></select></div></div>
+        </div>
+        <div class="hr-settings-row">
+          <label for="settings-precision-graph">Graph precision override<small>Override a quantity’s precision for one graph.</small></label>
+          <div class="hr-settings-composite"><div class="hr-settings-dependent-labels" aria-hidden="true"><span>Graph</span></div><select id="settings-precision-graph" aria-label="Graph"></select><div class="hr-settings-dependent-labels hr-settings-precision-labels" aria-hidden="true"><span>Graph quantity</span><span>Decimal places</span></div><div class="hr-settings-joined hr-settings-precision-joined"><select id="settings-precision-axis" aria-label="Quantity for graph"></select><select id="settings-precision-local" aria-label="Decimal places for selected graph quantity"></select></div></div>
+        </div>
+      </fieldset>
+      <fieldset class="hr-settings-group hr-format-group">
+        <legend>Named display presets</legend>
+        <div class="hr-settings-row">
+          <label for="settings-preset-name">Preset name<small id="settings-preset-help">Save units, notation and input/graph precision together. Select a saved preset from Unit preset.</small></label>
+          <div class="hr-settings-composite"><input type="text" id="settings-preset-name" placeholder="Preset name" maxlength="60" aria-label="Preset name" aria-describedby="settings-preset-help"><div class="hr-settings-action-pair"><button type="button" id="settings-preset-save">Save preset</button><button type="button" class="hr-destructive-action" id="settings-preset-delete">Delete selected preset</button></div></div>
+        </div>
+      </fieldset>
+    </section>
+    <section class="hr-settings-section" role="tabpanel" id="settings-panel-graphs" aria-labelledby="settings-tab-graphs" hidden>
+      <fieldset class="hr-settings-group hr-format-group">
+        <legend>Graph behavior</legend>
+        <div class="hr-settings-row"><span>Graph axes<small id="settings-axes-help">Set frequency and vertical limits, or leave them automatic.</small></span><button type="button" data-settings-action="graph-axes" aria-describedby="settings-axes-help">Edit axes</button></div>
+        <label class="hr-settings-row hr-settings-check-row" for="settings-sub10"><input type="checkbox" id="settings-sub10" aria-label="Allow sub-10 Hz graphs" aria-describedby="settings-sub10-help"><span>Allow sub-10 Hz graphs<small id="settings-sub10-help">Enable limits down to 1 Hz, with 0.5 Hz steps below 10 Hz.</small></span></label>
+        <label class="hr-settings-row hr-settings-check-row" for="settings-remember-graphs"><input type="checkbox" id="settings-remember-graphs" aria-label="Remember visible graphs" aria-describedby="settings-remember-graphs-help"><span>Remember visible graphs<small id="settings-remember-graphs-help">Keep your graph selection after refreshing or reopening.</small></span></label>
+      </fieldset>
+    </section>
+    <section class="hr-settings-section" role="tabpanel" id="settings-panel-controls" aria-labelledby="settings-tab-controls" hidden>
+      <fieldset class="hr-settings-group hr-format-group">
+        <legend>Keyboard</legend>
+        <div class="hr-settings-row"><span>Keyboard shortcuts<small id="settings-shortcuts-help">Change Undo and Redo bindings and view the fixed controls.</small></span><button type="button" data-settings-action="shortcuts" aria-describedby="settings-shortcuts-help">Edit shortcuts</button></div>
+      </fieldset>
+    </section>
+    <section class="hr-settings-section" role="tabpanel" id="settings-panel-experimental" aria-labelledby="settings-tab-experimental" hidden>
+      <fieldset class="hr-settings-group hr-format-group">
+        <legend>System model</legend>
+        <div class="hr-settings-row"><span>Experimental size model<small id="settings-model-view-help">Show dimensioned enclosure geometry instead of the classic schematic.</small></span><button type="button" id="settings-model-view" class="hr-experimental-model-toggle" value="topology" aria-label="Experimental size model" aria-pressed="false" aria-describedby="settings-model-view-help">Off</button></div>
+      </fieldset>
+      <fieldset class="hr-settings-group hr-format-group">
+        <legend>Libraries</legend>
+        <label class="hr-settings-row hr-settings-check-row" for="settings-library-thumbnails"><input type="checkbox" id="settings-library-thumbnails" aria-describedby="settings-library-thumbnails-help"><span>Library thumbnails<small id="settings-library-thumbnails-help">Enable thumbnail browsing in the record, driver and room profile libraries.</small></span></label>
+      </fieldset>
+      <fieldset class="hr-settings-group" data-experimental-preference hidden>
+        <legend>Enclosure controls</legend>
+        <label class="hr-settings-row" for="settings-port-control-style"><span>Port controls<small>Modern links nominal tuning, area and length for supported ports. Hornresp-style keeps the native entry method.</small></span><select id="settings-port-control-style"><option value="hornresp">Hornresp-style</option><option value="modern">Modern</option></select></label>
+        <label class="hr-settings-row hr-settings-check-row" for="settings-advanced-enclosure" data-experimental-preference hidden><input type="checkbox" id="settings-advanced-enclosure" aria-label="Advanced enclosure controls" aria-describedby="settings-advanced-help"><span>Advanced enclosure controls<small id="settings-advanced-help">Show damping, end correction, offsets and specialist options without changing record values.</small></span></label>
+      </fieldset>
+      <fieldset class="hr-settings-group" data-experimental-preference data-compact-preference hidden>
+        <legend>Cabinet layout</legend>
+        <label class="hr-settings-row hr-settings-check-row" for="settings-compact-cabinet" data-experimental-preference data-compact-preference hidden><input type="checkbox" id="settings-compact-cabinet" aria-label="Align cabinet edges" aria-describedby="settings-compact-help"><span>Align cabinet edges<small id="settings-compact-help">Prefer aligned external edges and feasible shared partitions.</small></span></label>
+        <label class="hr-settings-row" for="settings-port-mouth-clearance" data-experimental-preference data-compact-preference hidden><span>Port mouth clearance<small id="settings-mouth-help">Forward clearance, measured in bore diameters.</small></span><span class="hr-unit-entry hr-settings-number"><input type="number" id="settings-port-mouth-clearance" aria-label="Port mouth clearance" min="0.5" max="3" step=".05" value="1.5" aria-describedby="settings-mouth-help"><span class="hr-input-unit" aria-hidden="true">× bore Ø</span></span></label>
+        <label class="hr-settings-row" for="settings-port-bend-run" data-experimental-preference data-compact-preference hidden><span>Minimum bend spacing<small id="settings-bend-help">Centreline run between turns, measured in bore diameters.</small></span><span class="hr-unit-entry hr-settings-number"><input type="number" id="settings-port-bend-run" aria-label="Minimum bend spacing" min="1" max="3" step=".1" value="1" aria-describedby="settings-bend-help"><span class="hr-input-unit" aria-hidden="true">× bore Ø</span></span></label>
+      </fieldset>
+    </section>
+  </div>
 </dialog>
 <dialog id="web-credits" aria-labelledby="web-credits-title">
   <h2 id="web-credits-title">Credits</h2>
   <p>Hornresp Extended Web is an unofficial browser-based enclosure simulator.</p>
   <ul class="hr-credit-list">
+    <li><a href="https://github.com/frayinq/hornresp-extended-web" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
+      <p>The browser interface, solver integration, and changes made for this build.</p></li>
     <li><a href="https://www.hardware-test.de/mcbean/" target="_blank" rel="noopener noreferrer">Hornresp for Windows</a>
       <p>David McBean’s original loudspeaker simulator and documentation.</p></li>
     <li><a href="https://github.com/robinchrist/hornresp" target="_blank" rel="noopener noreferrer">Robin Christ’s Python Hornresp reconstruction</a>
       <p>The numerical solver this build is based on. See the <a href="https://github.com/frayinq/hornresp-extended-web/blob/4c26743b1d7b310070735489e9f266a2fab0aa4d/solver.zip" target="_blank" rel="noopener noreferrer">original web release’s bundled Python snapshot</a>.</p></li>
+    <li class="hr-credit-research"><details>
+      <summary>Experimental port-compression research</summary>
+      <p>Research references for potential experimental port-compression work. Inclusion here credits the research, not a claim that its loss models are implemented in this Workshop build.</p>
+      <dl>
+        <dt><a href="https://www.diyaudio.com/community/threads/investigating-port-resonance-absorbers-and-port-geometries.388264/page-49" target="_blank" rel="noopener noreferrer">STV on diyAudio</a></dt>
+        <dd>Measured Strouhal-number and port-geometry correlation.</dd>
+        <dt><a href="https://freespeakertools.com/port-optimizer/" target="_blank" rel="noopener noreferrer">Optimal Port Designer by Naturlyd</a></dt>
+        <dd>Port-optimization tool based on work by STV and Augerpro.</dd>
+        <dt><a href="https://www.diyaudio.com/community/threads/investigating-port-resonance-absorbers-and-port-geometries.388264/page-37" target="_blank" rel="noopener noreferrer">fufuheo on diyAudio</a></dt>
+        <dd>Related measured compression research; its gradual loss model is not implemented here.</dd>
+      </dl>
+    </details></li>
     <li><a href="https://github.com/pyodide/pyodide/releases/tag/0.27.7" target="_blank" rel="noopener noreferrer">Pyodide 0.27.7</a>
       <p>Runs Python locally in your browser. <a href="vendor/LICENSE" target="_blank" rel="noopener noreferrer">Runtime license</a>.</p></li>
-    <li><a href="https://github.com/frayinq/hornresp-extended-web" target="_blank" rel="noopener noreferrer">Project on GitHub</a>
-      <p>The browser interface, solver integration, and changes made for this build.</p></li>
+    <li><a href="https://numpy.org/" target="_blank" rel="noopener noreferrer">NumPy</a>
+      <p>Python numerical computing and array library.</p></li>
   </ul>
   <p class="hr-credits-foot">This project is not affiliated with or endorsed by the original Hornresp author.</p>
   <form method="dialog" class="editor-actions"><button autofocus>Close</button></form>
 </dialog>
-<dialog id="web-rew-room-gain" aria-label="Import room gain from REW"></dialog>
+<dialog id="web-rew-room-gain" aria-label="Transfer Function Studio"></dialog>
 <dialog id="web-signal" aria-labelledby="hr-signal-title"></dialog>
 <dialog id="web-xmax" aria-labelledby="hr-xmax-title"></dialog>
 <dialog id="wizard" aria-label="New record wizard"></dialog>

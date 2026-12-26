@@ -1,5 +1,7 @@
+const {bindNumericDisplayDraft}=await import(new URL("./numeric-field-format.js"+new URL(import.meta.url).search,import.meta.url));
 const {driverXmax}=await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
 const {renderHighpassControls}=await import(new URL("./highpass.js"+new URL(import.meta.url).search,import.meta.url));
+const {primarySystemHighpass,activeHighpasses}=await import(new URL("./signal.js"+new URL(import.meta.url).search,import.meta.url));
 const positive=x=>Number.isFinite(x)&&x>0;
 export function cleanDriveLimit(raw,count=1){
   if(raw==null)return undefined;
@@ -69,12 +71,13 @@ export function showXmaxDrive(dialog,{record,estimate,apply,clear}){
     const input=el("input");input.type="number";input.step="any";input.required=required;
     input.min=String(min);if(max!=null)input.max=String(max);input.value=value??"";
     input.setAttribute("aria-label",caption);
-    if(unit==="Hz")input.dataset.desktopWheelStep="1";else input.dataset.desktopWheelStep=".1";
+    if(unit==="Hz"){input.dataset.desktopWheelStep="1";input.dataset.desktopWheelPolicy="frequency";}else input.dataset.desktopWheelStep=".1";
     const row=el("label"),wrap=el("span",null,"hr-unit-entry");
     wrap.append(input,el("span",unit,"hr-input-unit"));row.append(el("span",caption,"hr-hp-label"),wrap);grid.append(row);return input;
   };
   const lo=number("Minimum frequency","Hz",saved?.rangeEnabled===false?undefined:saved?.min,1,40000);
   const hi=number("Maximum frequency","Hz",saved?.rangeEnabled===false?undefined:saved?.max,1,40000);
+  const rangeDrafts=[lo,hi].map(input=>bindNumericDisplayDraft(input,{quantity:"frequency",min:1,max:40000}));
   const rangeNote=el("p","With range disabled, a high-pass filter is required and the full 1 Hz–40 kHz sweep is checked.");
   fields.append(rangeNote);
   function showRange(){
@@ -85,7 +88,7 @@ export function showXmaxDrive(dialog,{record,estimate,apply,clear}){
   const xmax=driverXmax(record);
   const xmaxNote=el("p",positive(xmax)?`Driver Xmax: ${pretty(xmax)} mm (from T/S)`:"Enter a positive Xmax in the T/S table first.",positive(xmax)?"":"hr-xmax-warning");
   const hpHost=el("div");
-  const hp=renderHighpassControls(hpHost,{initial:record.signal?.system?.highpass,label:"System high-pass filter",onChange:invalidate});
+  const hp=renderHighpassControls(hpHost,{initial:primarySystemHighpass(record.signal?.system),label:"Primary system high-pass filter",onChange:invalidate});
   const output=el("div",null,"hr-xmax-result");output.setAttribute("aria-live","polite");
   const error=el("p",null,"hr-signal-error");error.setAttribute("role","alert");
   const caution=el("p","The calculation uses the linear peak excursion of each powered cone, including existing EQ and delays. It does not guarantee safe amplifier power, heating, suspension travel, passive-radiator travel, or operation outside your band.");
@@ -100,9 +103,9 @@ export function showXmaxDrive(dialog,{record,estimate,apply,clear}){
     try{
       const filter=hp.get();
       const rangeEnabled=rangeToggle.checked;
-      if(!rangeEnabled&&!filter)throw new Error("Enable the frequency range, high-pass filter, or both.");
+      if(!rangeEnabled&&!filter&&activeHighpasses(record.signal?.system).length<=1)throw new Error("Enable the frequency range, high-pass filter, or both.");
       if(!positive(xmax))throw new Error("Enter Xmax in the T/S table first.");
-      const settings=cleanDriveLimit({min:rangeEnabled?lo.valueAsNumber:1,max:rangeEnabled?hi.valueAsNumber:40000,xmax,rangeEnabled},count);
+      const settings=cleanDriveLimit({min:rangeEnabled?rangeDrafts[0].read():1,max:rangeEnabled?rangeDrafts[1].read():40000,xmax,rangeEnabled},count);
       const result=await estimate(settings,filter);
       if(token!==revision||!dialog.open)return;
       current=result;

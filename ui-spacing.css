@@ -1,64 +1,6 @@
 /* Compact application chrome and form rhythm. The plot grid, plot headers,
    trace buttons and SVGs intentionally keep their own dimensions. */
-:root{
-  --hr-space-xs:.25rem;
-  --hr-space-sm:.375rem;
-  --hr-space-md:.5rem;
-  --hr-space-lg:.75rem;
-  --hr-space-xl:1rem;
-  --hr-control-radius:4px;
-  --hr-surface-radius:6px;
-  --hr-control-height:1.875rem;
-  --hr-table-control-height:1.75rem;
-  --hr-control-pad-block:.1875rem;
-  --hr-control-pad-inline:.4375rem;
-  --hr-body-leading:1.35;
-}
-
-/* Control families, including HTML inputs with implicit type=text and multiline
-   notes. A unit selector, color chip, radio, checkbox, slider or tab icon is
-   not a text field and has its existing specialized sizing. */
-html :is(#editor,#wizard,dialog,.app-bar,.hr-record-info,.hr-record-compare)
-  :is(input:not([type]),input:is([type=text],[type=search],[type=number]),textarea,select:not(.hr-unit-select),button:not(.hr-theme-help,.hr-theme-info,.hr-theme-color-chip)){
-  border-radius:var(--hr-control-radius);
-  line-height:1.25;
-}
-html :is(#editor,#wizard,dialog,.hr-record-info)
-  :is(input:not([type]),input:is([type=text],[type=search]),textarea){
-  border:1px solid var(--line-strong);
-  background-color:var(--hr-theme-input,var(--paper));
-  color:var(--hr-theme-input-text,var(--ink));
-  font:inherit;font-size:.875rem;
-  padding:var(--hr-control-pad-block) var(--hr-control-pad-inline);
-  min-width:0;
-}
-html :is(#editor,#wizard,dialog,.app-bar,.hr-record-info,.hr-record-compare)
-  :is(input:not([type]),input:is([type=text],[type=search],[type=number]),select:not(.hr-unit-select):not([size]),button:not(.hr-theme-help,.hr-theme-info,.hr-theme-color-chip,.hr-theme-reset-one)){
-  min-height:var(--hr-control-height);
-  padding-block:var(--hr-control-pad-block);
-}
-html :is(#editor,#wizard,dialog,.app-bar,.hr-record-info)
-  :is(input:not([type]),input:is([type=text],[type=search],[type=number])){
-  padding-inline:var(--hr-control-pad-inline);
-}
-html :is(#editor,#wizard,dialog,.app-bar)
-  select:not(.hr-unit-select):not([size]):not([multiple]){
-  padding-inline-start:var(--hr-control-pad-inline);
-  padding-inline-end:1.4rem;
-}
-html :is(#editor,#wizard,dialog,.app-bar,.hr-record-compare)
-  button:not(.hr-theme-help,.hr-theme-info,.hr-theme-color-chip,.hr-theme-reset-one,.hr-web-menu-title,.hr-web-menu-item){
-  padding-inline:var(--hr-space-md);
-}
-html :is(#editor,#wizard,dialog) :is(input[type=checkbox],input[type=radio]){
-  flex:none;margin:0;accent-color:var(--accent);
-}
-html :is(#editor,#wizard,dialog) :is(input[type=number],input:not([type])){font-variant-numeric:tabular-nums}
-html :is(#editor,#wizard,dialog) :is(p,label,legend,.editor-muted,.hr-driver-note){line-height:var(--hr-body-leading)}
-html :is(#editor,#wizard,dialog) :is(h1,h2,h3){line-height:1.25}
-html :is(#editor,#wizard) :is(.editor-form,.editor-section,.editor-group,.editor-direct-controls,.editor-model-settings,.editor-direct-group,.editor-arrangement-setup,.editor-driver-arrangement-controls){
-  gap:var(--hr-space-sm);
-}
+/* Common tokens and form primitives are defined in format-system.css. */
 
 /* Chrome, notes and editor panels. Keep the selected record outline and the
    close/new icons' geometry unchanged; only match the surrounding radii. */
@@ -111,19 +53,16 @@ html :is(#editor,#wizard) .hr-driver-note{margin:var(--hr-space-xs) 0 var(--hr-s
 html :is(#editor,#wizard) .hr-driver-actions{gap:var(--hr-space-sm);margin-bottom:var(--hr-space-lg)}
 html :is(#editor,#wizard) .hr-driver-line{margin:var(--hr-space-xs) 0}
 html :is(#editor,#wizard) .hr-driver-table-columns{gap:var(--hr-space-md)}
-/* Every T/S row reserves the same unit lane even when the unit is absent. */
+/* Every comparable T/S row reserves the same numeric lane; units remain intrinsic. */
 html :is(#editor,#wizard) .hr-driver-entry{
-  display:grid;grid-template-columns:minmax(0,8rem) var(--hr-unit-selector-width);
-  align-items:center;gap:calc(var(--hr-space-md) + 2px);min-width:0;
+  display:inline-flex;align-items:center;gap:0;min-width:0;width:max-content;max-width:100%;
 }
 html :is(#editor,#wizard) .hr-driver-grid .hr-driver-entry>input.editor-number{
-  inline-size:100%;width:100%;min-width:0;max-width:100%;
+  inline-size:var(--hr-aligned-number-width,var(--hr-format-number-width));width:var(--hr-aligned-number-width,var(--hr-format-number-width));flex:0 1 var(--hr-aligned-number-width,var(--hr-format-number-width));min-width:0;max-width:100%;
 }
 html :is(#editor,#wizard) .hr-driver-grid .hr-driver-entry>.hr-input-unit{min-width:0}
 html :is(#editor,#wizard) .hr-driver-semi{margin:var(--hr-space-md) 0}
 html :is(#editor,#wizard) .hr-driver-semi>label{margin-block:var(--hr-space-sm)}
-html :is(#editor,#wizard) .hr-driver-semi-grid{gap:var(--hr-space-xs) var(--hr-space-md)}
-html :is(#editor,#wizard) .hr-driver-semi-row .hr-unit-entry{gap:var(--hr-space-xs)}
 
 /* Align the drive rating and Rg fields, including their unit labels. */
 html :is(#editor,#wizard) .editor-signal-drive{gap:var(--hr-space-sm)}
@@ -164,7 +103,6 @@ html :is(#editor,#wizard) .editor-drive>.editor-numeric-field>.editor-numeric-ro
   html #editor .editor-maximum-option:has(.hr-unit-entry){grid-template-columns:minmax(0,1fr)}
 }
 @container hr-controls (max-width:20rem){
-  html #editor .hr-driver-entry{grid-template-columns:minmax(0,1fr) minmax(3.45rem,var(--hr-unit-selector-width))}
   html #editor .hr-signal-table{display:block;overflow-x:auto;max-width:100%}
 }
 
@@ -190,14 +128,10 @@ html #wizard .editor-preview-views button{min-height:1.5rem;padding:.125rem var(
 #wizard>.editor-nav{gap:var(--hr-space-sm);margin-top:var(--hr-space-xs);padding-top:var(--hr-space-xs)}
 
 /* Menus and non-graph dialog surfaces use the same spacing and radii. */
-.hr-web-menu-popup,.hr-context{padding:var(--hr-space-xs);border-radius:var(--hr-surface-radius);gap:.125rem}
-html .hr-web-menubar :is(.hr-web-menu-title,.hr-web-menu-item){
+html .hr-web-menubar .hr-web-menu-title{
   border-radius:var(--hr-control-radius);min-height:var(--hr-control-height);
   padding:var(--hr-control-pad-block) var(--hr-space-md);line-height:1.25;
 }
-html .hr-context>button[role=menuitem]{border-radius:var(--hr-control-radius);padding:var(--hr-space-xs) var(--hr-space-md)}
-.hr-web-menu-divider,.hr-context>[role=separator]{margin:var(--hr-space-xs)}
-.hr-context-title{padding:var(--hr-space-xs) var(--hr-space-md)}
 html dialog{border-radius:var(--hr-surface-radius)}
 html dialog:not(#app-settings):not(.hr-keys-dialog):not(#wizard){padding:var(--hr-space-lg)}
 html dialog:not(.hr-keys-dialog) :is(h2,header h2){margin-block-end:var(--hr-space-xs)}
@@ -297,3 +231,1308 @@ html :is(#editor,#wizard) .editor-field:has(>select:not(.hr-unit-select)):not(.e
 .hr-rew-room-form .hr-highpass-fields{margin-top:0}
 .hr-rew-room-form .hr-highpass-fields label>select{width:100%}
 .hr-rew-room-form p:empty{display:none}
+
+/* Measurement-preparation workspace: two independent log-frequency plots,
+   with the saved span visible on the input overlay. */
+#web-rew-room-gain.hr-rew-expanded{width:min(88rem,calc(100vw - 1.5rem))}
+.hr-rew-room-form [hidden]{display:none!important}
+.hr-rew-routes,.hr-rew-adjustments,.hr-rew-selection{display:flex;gap:.65rem;flex-wrap:wrap;align-items:end}
+.hr-rew-routes button{flex:1;min-width:12rem}
+.hr-rew-routes button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.hr-rew-selection label{flex:1;min-width:12rem;display:grid;gap:.3rem}
+.hr-rew-selection select{width:100%;min-width:0}
+.hr-rew-workspace{display:grid;gap:.65rem;min-width:0}
+.hr-rew-adjustments label{display:grid;gap:.25rem;min-width:7.5rem;flex:1}
+.hr-rew-adjustments button{align-self:end}
+.hr-rew-number{display:flex;align-items:center;gap:.4rem}
+.hr-rew-number input{width:100%;min-width:0}
+.hr-rew-plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.hr-rew-plots.hr-rew-single{grid-template-columns:minmax(0,1fr)}
+.hr-rew-plot{border:1px solid var(--line);border-radius:var(--hr-surface-radius);padding:.65rem;min-width:0}
+.hr-rew-plot h3{margin:0 0 .35rem;font-size:var(--hr-format-size-section)}
+.hr-rew-plot svg{width:100%;height:auto;display:block}
+.hr-rew-legend{display:flex;flex-wrap:wrap;gap:.8rem;font-size:var(--hr-format-size-section)}
+.hr-rew-legend span::before{content:"";display:inline-block;width:.9rem;height:3px;margin-right:.35rem;vertical-align:middle;background:currentColor}
+.hr-rew-legend-a{color:#cf7655}.hr-rew-legend-b{color:#428cc7}.hr-rew-legend-t{color:#40a888}
+.hr-rew-plot-bg{fill:var(--panel,#fafafa)}
+.hr-rew-grid{stroke:var(--line);stroke-width:.7}.hr-rew-grid-minor{stroke:var(--line);stroke-width:.35;opacity:.7}
+.hr-rew-zero{stroke:var(--ink);stroke-width:1.4;opacity:.8}
+.hr-rew-plot-border{stroke:var(--line-strong);fill:none}
+.hr-rew-excluded{fill:var(--ink);opacity:.08}
+.hr-rew-axis-label{font:12px system-ui,sans-serif;fill:var(--ink)}
+.hr-rew-trace{stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.hr-rew-a{stroke:#cf7655}.hr-rew-b{stroke:#428cc7}.hr-rew-t{stroke:#40a888}
+@media(max-width:800px){.hr-rew-plots{grid-template-columns:1fr}.hr-rew-adjustments label{flex:1 1 7.5rem}}
+.hr-rew-smoothing select{width:100%;min-width:0}
+.hr-rew-advisory{white-space:pre-line;color:var(--hr-format-text);border-left:3px solid #d7a34b;padding-left:.6rem;font-size:var(--hr-format-size-body);margin:.2rem 0}
+
+/* Room library: separate profile management from the current record action. */
+.hr-room-library.hr-driver-database-dialog{width:min(43rem,calc(100vw - 1.5rem))!important}
+.hr-room-library .hr-room-library-list{height:clamp(10rem,30vh,19rem)}
+.hr-room-library-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.65rem 0 .45rem}
+.hr-room-library-toolbar input[type=search]{flex:1;min-width:11rem;margin:0}
+.hr-room-library-toolbar .hr-room-library-imports{margin:0;display:flex;gap:.35rem}
+.hr-room-library-selected{display:grid;gap:.5rem;padding:.65rem 0;border-bottom:1px solid var(--line)}
+.hr-room-profile-detail{min-height:2rem;overflow-wrap:anywhere}
+.hr-room-profile-notes{margin:0 0 .3rem;white-space:pre-wrap}
+.hr-room-library-management,.hr-room-library-record{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap}
+.hr-room-library-record{padding:.7rem 0;border-bottom:1px solid var(--line)}
+.hr-room-library-record p{flex:1 1 100%;margin:0 0 .15rem}
+.hr-room-library-actions{justify-content:flex-end;padding-top:.45rem}
+.hr-room-library-actions button:first-child{border-color:var(--accent);font-weight:var(--hr-format-weight-label)}
+.hr-room-library [hidden]{display:none!important}
+
+.hr-room-profile-notes{color:var(--hr-format-text);opacity:.82}
+
+.hr-room-library-list .hr-room-none{border-bottom:1px solid var(--line)}
+.hr-rew-match-hint{font-size:var(--hr-format-size-caption);margin:0}
+.hr-rew-adjustments label{flex:0 0 auto;min-width:0}
+.hr-rew-number input{width:9ch;min-width:0}
+.hr-rew-smoothing label{flex:0 0 auto}
+.hr-rew-smoothing select{width:10rem}
+.hr-rew-smoothing select.hr-smart-selected{width:6.5rem}
+.hr-rew-assistance{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.hr-rew-assist-panel{display:flex;align-items:center;flex-wrap:wrap;gap:.7rem;padding:.35rem .55rem;border:1px solid var(--line);border-radius:var(--hr-surface-radius)}
+.hr-rew-assist-panel label{display:flex;gap:.35rem;align-items:center;font-size:var(--hr-format-size-body)}
+.hr-rew-legend-raw{color:var(--hr-format-text);opacity:.5}
+.hr-rew-raw{stroke:var(--ink);stroke-width:1;opacity:.28}
+@media(max-width:800px){.hr-rew-adjustments label{flex:0 0 auto}}
+.hr-rew-smooth-control{display:flex;align-items:end;gap:.35rem}
+.hr-rew-smooth-control label{display:grid;gap:.25rem}
+.hr-rew-smooth-control button{white-space:nowrap}
+.hr-rew-tuning{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.5rem .65rem;margin:0;border:1px solid var(--line);border-radius:var(--hr-surface-radius)}
+.hr-rew-tuning label{display:grid;grid-template-columns:minmax(9rem,1fr) 3ch;gap:.2rem .4rem;align-items:center}
+.hr-rew-tuning label>span,.hr-rew-tuning label>small{grid-column:1/-1}
+.hr-rew-tuning input[type=range]{width:12rem;max-width:100%}
+.hr-rew-tuning output{font-variant-numeric:tabular-nums;text-align:right}
+.hr-rew-tuning small{font-size:var(--hr-format-size-caption)}
+
+.hr-rew-match-band{fill:var(--accent);opacity:.14}
+.hr-rew-adjustments>label>select{min-width:7rem}
+.hr-rew-smart-inline{display:flex;gap:.35rem;align-items:end}
+.hr-rew-smart-inline label{display:grid;gap:.25rem}
+.hr-rew-smart-inline input[type=number]{width:6ch;min-width:0}
+.hr-rew-smoothing .hr-rew-smooth-control{flex:0 0 auto;gap:.35rem}
+
+/* Native application-style tab strip, distinct from an action button row. */
+.hr-rew-routes[role=tablist]{display:flex;gap:0;align-items:end;border-bottom:1px solid var(--line-strong)}
+.hr-rew-routes [role=tab]{flex:0 1 auto;min-width:0;padding:.5rem .8rem;border-radius:.3rem .3rem 0 0;border:1px solid transparent;border-bottom:0;background:transparent;box-shadow:none;font-weight:var(--hr-format-weight-label)}
+.hr-rew-routes [role=tab][aria-selected=true]{position:relative;border-color:var(--line-strong);background:var(--panel);font-weight:var(--hr-format-weight-title);box-shadow:inset 0 3px 0 var(--accent);color:var(--hr-format-text)}
+.hr-rew-route-panel{display:grid;gap:var(--hr-space-md);min-width:0}
+.hr-rew-route-panel>p{margin:0}
+@media(max-width:520px){.hr-rew-routes[role=tablist]{flex-wrap:nowrap}.hr-rew-routes [role=tab]{flex:1;font-size:var(--hr-format-size-label);padding:.4rem}}
+.hr-rew-assistance-visible{gap:.35rem;align-items:center;padding:.2rem 0}
+.hr-rew-assistance-visible>span{font-size:var(--hr-format-size-label);margin-right:.25rem}
+.hr-rew-warning-box{color:var(--hr-format-text);font-size:var(--hr-format-size-label)}
+.hr-rew-warning-box summary{cursor:pointer;color:#bf9148;width:max-content}
+.hr-rew-warning-box .hr-rew-advisory{margin:.3rem 0}
+.hr-rew-smart-help{position:relative;align-self:end}
+.hr-rew-smart-help summary{cursor:pointer;display:grid;place-items:center;width:1.5rem;height:1.5rem;border:1px solid var(--line);border-radius:50%;font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);list-style:none}
+.hr-rew-smart-help summary::-webkit-details-marker{display:none}
+.hr-rew-smart-help-text{position:absolute;top:100%;right:0;width:min(16rem,80vw);padding:.6rem;background:var(--panel);border:1px solid var(--line-strong);border-radius:.3rem;z-index:5;font-size:var(--hr-format-size-caption);color:var(--hr-format-text);box-shadow:0 .3rem .8rem #0003}
+/* Keep the REW editor stable when measurements are selected or refreshed. */
+#web-rew-room-gain,#web-rew-room-gain.hr-rew-expanded{width:min(88rem,calc(100vw - 1.5rem));height:min(56rem,calc(100dvh - 1.5rem));box-sizing:border-box}
+.hr-rew-room-form{display:flex;flex-direction:column;min-height:100%}
+.hr-rew-route-panel{display:flex;flex-direction:column;flex:1}
+.hr-rew-route-panel>.editor-actions{margin-top:auto}
+.hr-rew-frequency-pick{padding:.15rem .35rem;line-height:1.2;min-width:1.45rem}
+.hr-rew-frequency-pick[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
+.hr-rew-picking .hr-rew-plot svg{cursor:crosshair;touch-action:none}
+.hr-rew-pick-preview{fill:var(--accent);opacity:.30;stroke:var(--accent);stroke-width:1}
+.hr-rew-excluded{fill:var(--ink);opacity:.07}
+.hr-rew-cutoff-line{stroke:var(--ink);stroke-width:1;stroke-dasharray:5 4;opacity:.55}
+.hr-rew-match-band{fill:#db9830;opacity:.16}
+.hr-rew-match-line{stroke:#bd791d;stroke-width:1.5;stroke-dasharray:4 3;opacity:.9;vector-effect:non-scaling-stroke}
+.hr-rew-pick-match{fill:#db9830;stroke:#bd791d}
+.hr-rew-pick-cutoff{fill:var(--ink);stroke:var(--ink);opacity:.18}
+.hr-rew-cursor-line{stroke:var(--ink);stroke-dasharray:3 3;stroke-width:1;opacity:.7;vector-effect:non-scaling-stroke}
+.hr-rew-cursor-dot{fill:var(--paper,white);stroke-width:2;vector-effect:non-scaling-stroke}
+.hr-rew-cursor-box{fill:var(--paper,white);stroke:var(--line-strong);stroke-width:1;opacity:.96}
+.hr-rew-cursor-text{fill:var(--ink);font:11px system-ui,sans-serif}
+.hr-rew-cursor-frequency{font-weight:var(--hr-format-weight-title)}
+
+/* One segmented control, not absolutely positioned buttons over the input.
+   Explicit dialog-scoped sizing beats the universal button min-height. */
+#web-rew-room-gain .hr-rew-input-box{display:inline-grid;grid-template-columns:7ch 1.15rem;align-items:stretch;height:var(--hr-control-height);border:1px solid var(--line-strong);border-radius:var(--hr-control-radius);background:var(--hr-theme-input,var(--paper));color:var(--hr-theme-input-text,var(--ink));overflow:hidden}
+#web-rew-room-gain .hr-rew-hz-box{grid-template-columns:7ch 1.15rem 2.3rem}
+#web-rew-room-gain .hr-rew-input-box input[type=number]{width:100%;min-width:0;height:100%;min-height:0;border:0;border-radius:0;box-shadow:none;padding:.12rem .3rem;appearance:textfield;-moz-appearance:textfield;background:transparent}
+#web-rew-room-gain .hr-rew-input-box input::-webkit-inner-spin-button,#web-rew-room-gain .hr-rew-input-box input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#web-rew-room-gain .hr-rew-input-box:has(input:focus-visible){border-color:var(--hr-theme-focus,var(--accent));outline:1px solid var(--hr-theme-focus,var(--accent))}
+#web-rew-room-gain .hr-rew-input-box input:focus-visible{outline:none}
+#web-rew-room-gain .hr-rew-spin{display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);height:100%;min-height:0;background:transparent}
+#web-rew-room-gain .hr-rew-spin .hr-rew-spin-button,#web-rew-room-gain .hr-rew-input-box .hr-rew-frequency-pick{display:grid;place-items:center;align-self:stretch;min-width:0;min-height:0;width:100%;height:100%;padding:0;margin:0;border:0;border-radius:0;color:var(--hr-format-text);background:transparent;box-shadow:none}
+#web-rew-room-gain .hr-rew-spin-button:first-child{border-bottom:0}
+#web-rew-room-gain .hr-rew-spin-button:hover,#web-rew-room-gain .hr-rew-frequency-pick:hover{background:var(--hr-theme-button-hover,var(--surface))}
+#web-rew-room-gain .hr-rew-input-box .hr-rew-frequency-pick{border-left:0;background:transparent;font-size:var(--hr-format-size-body);font-weight:var(--hr-format-weight-label);color:var(--hr-format-secondary)}
+#web-rew-room-gain .hr-rew-input-box .hr-rew-frequency-pick[aria-pressed=true]{color:var(--accent);background:var(--hr-theme-plot-button-on,var(--surface));box-shadow:inset 0 0 0 1px var(--accent)}
+#web-rew-room-gain .hr-rew-input-box button:focus-visible{outline:1px solid var(--hr-theme-focus,var(--accent));outline-offset:-2px}
+.hr-rew-smart-reset{align-self:end;width:1.5rem;height:1.5rem;min-width:0;padding:0;line-height:1;font-size:var(--hr-format-size-section)}
+/* REW plot controls share solver graph chrome and palette variables. */
+.hr-rew-plot.hr-plot{--hr-v-ink:var(--ink);--hr-v-line:var(--line);--hr-v-dim:var(--muted);--hr-v-paper:var(--paper);--hr-v-soft:var(--panel);padding:0;overflow:visible}
+.hr-rew-plot .hr-plot-header{min-height:2.6rem;box-sizing:border-box;padding:.3rem .5rem;border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0}
+.hr-rew-plot .hr-plot-heading{margin:0 auto 0 0;font-size:var(--hr-format-size-section)}
+.hr-rew-plot .hr-rew-figure{padding:.2rem .35rem 0}
+.hr-rew-plot .hr-plot-legend{padding:0 .45rem .35rem;gap:.3rem}
+#web-rew-room-gain .hr-rew-plot .hr-trace-toggle{min-height:1.32rem;padding:.06rem .28rem;background:transparent;border-color:transparent}
+ .hr-retained-trace-legend .hr-trace-toggle[aria-pressed=false]{opacity:.5;text-decoration:line-through}
+.hr-rew-plot .hr-trace-toggle:hover{background:var(--hr-theme-button-hover,var(--surface))}
+.hr-retained-trace-legend .hr-trace-toggle[aria-pressed=false] .hr-trace-close{display:none}
+.hr-rew-plot .hr-plot-menu-curve{white-space:normal}
+/* Theme control rules use important minimum heights. The stacked buttons
+   need exactly half the parent height instead of a full control each. */
+#web-rew-room-gain .hr-rew-spin .hr-rew-spin-button{min-height:0!important;height:100%!important;padding:0!important;line-height:1!important}
+#web-rew-room-gain .hr-rew-input-box .hr-rew-frequency-pick{min-height:0!important;padding:0!important}
+#web-rew-room-gain .hr-rew-input-box input[type=number]{min-height:0!important;padding-block:.12rem!important}
+
+#web-rew-room-gain .hr-rew-spin .hr-rew-spin-button{max-height:100%!important;box-sizing:border-box;overflow:hidden;align-content:center;justify-content:center;}
+#web-rew-room-gain .hr-rew-spin-button svg{display:block;pointer-events:none;max-height:7px}
+#web-rew-room-gain .hr-rew-input-box .hr-rew-frequency-pick{margin:0 2px 0 0!important;width:calc(100% - 2px)!important;align-self:center;height:calc(100% - 4px)!important;border-radius:var(--hr-control-radius);letter-spacing:.01em;}
+
+/* Excluded measurement regions are dimmed as a whole rather than
+   changing the traces' individual colors. */
+.hr-rew-excluded-overlay{fill:#000;opacity:.32;pointer-events:none}
+/* Smart tuning stays on one aligned control row. The selector fills the
+   actual label width, so long titles never leave a disconnected gap. */
+#web-rew-room-gain .hr-rew-smooth-control>label:has(>select.hr-smart-selected){width:max-content;min-width:6.5rem}
+#web-rew-room-gain .hr-rew-smooth-control>label>select.hr-smart-selected{width:100%;min-width:6.5rem}
+#web-rew-room-gain .hr-rew-smart-inline{gap:.4rem;align-items:end}
+#web-rew-room-gain .hr-rew-smart-inline label{width:3.4rem;min-width:3.4rem}
+#web-rew-room-gain .hr-rew-smart-inline input[type=number]{width:100%}
+#web-rew-room-gain .hr-rew-smart-reset,#web-rew-room-gain .hr-rew-smart-help summary{display:grid;place-items:center;box-sizing:border-box;width:var(--hr-control-height);height:var(--hr-control-height);min-height:var(--hr-control-height);padding:0!important;border-radius:var(--hr-control-radius);border:1px solid var(--line-strong);background:var(--hr-theme-button,var(--surface));color:var(--hr-theme-button-text,var(--ink));font-size:var(--hr-format-size-body);}
+#web-rew-room-gain .hr-rew-smart-help summary:hover,#web-rew-room-gain .hr-rew-smart-reset:hover{background:var(--hr-theme-button-hover,var(--surface))}
+#web-rew-room-gain .hr-rew-smart-inline label{grid-template-columns:minmax(0,1fr)}
+#web-rew-room-gain .hr-rew-smart-inline label>span{font-size:var(--hr-format-size-label);white-space:nowrap}
+#web-rew-room-gain .hr-rew-smart-inline label>input{min-width:0;max-width:100%;width:100%}
+
+/* REW-inspired checkbox legends: plain toggles, colored name, actual line
+   sample and optional cursor value. No extra button chrome or strikeout. */
+.hr-retained-trace-legend .hr-trace-checkbox{display:inline-flex;align-items:center;gap:.32rem;padding:.08rem .25rem;min-height:1.3rem;cursor:pointer;border:0;background:transparent;max-width:100%;font-size:var(--hr-format-size-section)}
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-check{width:.85rem;height:.85rem;flex:none;margin:0;accent-color:var(--accent)}
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-label{color:var(--hr-trace-picked,var(--hr-check-trace-color,currentColor));line-height:1.25}
+.hr-retained-trace-legend .hr-trace-checkbox[data-trace-visible=false] .hr-trace-label,.hr-retained-trace-legend .hr-trace-checkbox[data-trace-visible=false] .hr-trace-swatch{opacity:.48}
+.hr-retained-trace-legend .hr-trace-checkbox:hover{background:var(--hr-theme-button-hover,var(--surface));border-radius:3px}
+
+/* Quiet theme-matched checkbox controls, no second color swatch. */
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-check{
+  appearance:none;-webkit-appearance:none;display:inline-grid;place-items:center;
+  width:.86rem;height:.86rem;min-width:.86rem;min-height:.86rem;
+  border:1px solid var(--line-strong);border-radius:3px;
+  background:var(--hr-theme-input,var(--paper));color:var(--hr-format-text);cursor:pointer;
+}
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-check:checked{background:color-mix(in srgb,var(--ink) 13%,var(--hr-theme-input,var(--paper)));border-color:var(--line-strong)}
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-check:checked::after{content:"";display:block;width:.28rem;height:.47rem;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-.045rem) rotate(45deg);opacity:.9}
+.hr-retained-trace-legend .hr-trace-checkbox .hr-trace-check:focus-visible{outline:1px solid var(--hr-theme-focus,var(--accent));outline-offset:2px}
+.hr-retained-trace-legend .hr-trace-checkbox+.hr-trace-checkbox,#web-rew-room-gain .hr-retained-trace-legend .hr-trace-checkbox+.hr-trace-checkbox{border-inline-start:1px solid var(--line);padding-inline-start:.5rem;border-radius:0}
+
+/* A quiet boundary separates the plot's axis labels from its controls. */
+.hr-retained-trace-legend{border-top:1px solid var(--line);padding-block-start:.3rem}
+.hr-rew-plot .hr-retained-trace-legend{margin-inline:.45rem;padding:.45rem 0 .36rem;column-gap:.48rem}
+#web-rew-room-gain .hr-retained-trace-legend .hr-trace-checkbox+.hr-trace-checkbox{padding-inline-start:.65rem}
+
+/* The whole axis-label region is an interactive target, not just digits. */
+.hr-chart-axis-zoom{pointer-events:all}
+.hr-chart-axis-zoom:hover,.hr-chart-axis-zoom:focus-visible{fill:var(--hr-theme-accent,var(--accent));fill-opacity:.10;outline:none;cursor:pointer}
+.hr-rew-match-marker-toggle{font-size:var(--hr-format-size-caption);white-space:nowrap;padding-inline:.3rem;color:var(--hr-format-secondary)}
+.hr-plot-menu[hidden],.hr-plot-menu-axes[hidden]{display:none!important}
+
+/* Base-align the enclosure and radiation selectors even if one label wraps. */
+#editor .editor-enclosure-topology-row{align-items:end}
+#editor .editor-enclosure-topology-row .editor-enclosure-space{min-width:0}
+#editor .editor-enclosure-topology-row :is(.editor-select,.hr-topology-trigger){height:2rem!important;min-height:2rem!important;margin:0!important}
+
+/* Compact radiation-space selector: discrete left-to-right positions. */
+#editor .editor-enclosure-topology-row{grid-template-columns:minmax(0,1.55fr) minmax(7.5rem,1fr)}
+#editor .hr-radiation-track{position:relative;height:2rem;min-height:2rem;box-sizing:border-box;border:1px solid var(--line-strong);background:var(--hr-theme-input,var(--paper));border-radius:var(--hr-control-radius);touch-action:none;cursor:pointer}
+#editor .hr-radiation-labels{display:grid;grid-template-columns:repeat(var(--radiation-count),minmax(0,1fr));height:100%;align-items:stretch;gap:0;padding:2px}
+#editor .hr-radiation-segment{display:grid;place-items:center;font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-label);color:var(--hr-format-secondary);border-radius:3px;white-space:nowrap}
+#editor .hr-radiation-segment.is-selected{background:var(--hr-theme-plot-button-on,var(--surface));color:var(--hr-theme-plot-button-ink,var(--accent));box-shadow:inset 0 0 0 1px var(--line-strong)}
+#editor .hr-radiation-segment.is-unavailable{opacity:.36;cursor:default}
+#editor .hr-radiation-range{position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;min-height:0;margin:0;padding:0;opacity:0;pointer-events:none}
+#editor .hr-radiation-track:has(.hr-radiation-range:focus-visible){outline:1px solid var(--accent);outline-offset:2px}
+
+.hr-room-phase-warning{display:inline-grid;place-items:center;width:1rem;height:1rem;flex:none;border:1px solid color-mix(in srgb,var(--hr-theme-warning-ink,#af8237) 65%,var(--line));border-radius:50%;font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-title);line-height:1;color:var(--hr-theme-warning-ink,#af8237)}
+
+/* Readout slots stay the same size whether the cursor is absent or moving.
+   Truncation is visual only: the exact displayed value is available in title. */
+.hr-plot .hr-plot-legend .hr-trace-value{display:inline-block;flex:0 0 10ch;inline-size:10ch;min-inline-size:10ch;max-inline-size:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:end}
+.hr-plot .hr-plot-legend .hr-trace-value:empty{display:inline-block}
+.hr-plot[data-panel=maximum-spl] .hr-trace-value{flex-basis:18ch;inline-size:18ch;min-inline-size:18ch;max-inline-size:18ch}
+.hr-plot .hr-plot-readout{flex:0 0 19ch;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:end}
+.hr-plot[data-panel=power] .hr-plot-readout{flex-basis:19ch}
+.hr-rew-plot .hr-plot-readout{flex:0 0 10ch}
+
+/* Compact, consistently aligned station legend. Non-visible stations
+   do not reserve a blank value column; visible readouts stay fixed-width. */
+.hr-plot-dashboard .hr-retained-trace-legend{
+  align-items:center;align-content:flex-start;gap:.16rem .6rem;
+  padding:.26rem .45rem .3rem;box-sizing:border-box;
+}
+.hr-plot-dashboard .hr-retained-trace-legend .hr-trace-checkbox{
+  position:relative;align-items:center;gap:.3rem;box-sizing:border-box;
+  border:0;padding:.12rem .12rem;min-height:1.4rem;border-radius:3px;
+  line-height:1.25;white-space:nowrap;
+}
+.hr-plot-dashboard .hr-retained-trace-legend .hr-trace-checkbox[data-row-start=false]::before{
+  content:"";position:absolute;inset-inline-start:-.3rem;top:15%;bottom:15%;
+  border-inline-start:1px solid var(--line);pointer-events:none;
+}
+.hr-plot-dashboard .hr-trace-checkbox .hr-trace-label,
+.hr-plot-dashboard .hr-trace-checkbox .hr-trace-value{line-height:1.25}
+.hr-plot-dashboard .hr-trace-checkbox[data-trace-visible=false] .hr-trace-value{display:none}
+
+/* One matching workspace shell on either side of the record tabs. The graph
+   grid scrolls inside its border independently of its fixed control header.
+   A continuous gutter stays outside every chart's interactive axis zones. */
+.workspace>.hr-workspace-panel{
+  min-width:0;min-height:0;box-sizing:border-box;border:1px solid var(--line);
+  border-radius:var(--hr-surface-radius);background:var(--paper);
+  display:flex;flex-direction:column;gap:0;
+}
+.editor-pane.hr-workspace-panel>#inspector-tabs{
+  border:0;border-bottom:1px solid var(--line);
+  border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0;
+}
+.editor-pane.hr-workspace-panel>#inspector-tabs .editor-inspector-tabs{
+  border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0;
+}
+.editor-pane.hr-workspace-panel>:is(#parameter-pane,#record-compare){border:0;border-radius:0;min-width:0}
+.editor-pane.hr-workspace-panel #parameter-pane>.section-bar{border-radius:0}
+.hr-response-panel>#response-controls{flex:none;border:0;border-bottom:1px solid var(--line);border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0}
+.hr-response-panel #response-controls>.response-bar{
+  min-height:2.65rem;box-sizing:border-box;border:0;border-radius:var(--hr-surface-radius) var(--hr-surface-radius) 0 0;
+  position:static;padding:.3rem .55rem;
+}
+.hr-response-panel #response-scroll-pane{padding:.5rem .95rem .5rem .5rem;box-sizing:border-box;min-width:0}
+.hr-response-panel #response-scroll-pane:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+.hr-response-panel .independent-model-workspace{grid-template-rows:repeat(var(--hr-tile-rows,4),var(--hr-tile-row,minmax(15.5rem,1fr))) auto auto auto;gap:.5rem}
+.hr-response-panel .independent-model-workspace #system-model-pane{grid-row:1;grid-column:1}
+.hr-response-panel .independent-model-workspace .hr-visual-empty{grid-row:1}
+.hr-response-panel .independent-model-workspace #welcome{grid-row:calc(var(--hr-tile-rows,4) + 1)}
+.hr-response-panel .independent-model-workspace #warnings{grid-row:calc(var(--hr-tile-rows,4) + 2)}
+.hr-response-panel .independent-model-workspace .fine-print{grid-row:calc(var(--hr-tile-rows,4) + 3)}
+.workspace:has(#parameter-pane[hidden]):has(#record-compare[hidden])>.editor-pane{display:none}
+@media(min-width:1001px) and (min-height:650px){
+  .workspace>.hr-workspace-panel{overflow:hidden}
+  .hr-response-panel>#response-scroll-pane{
+    flex:1 1 0;min-height:0;overflow:auto;scrollbar-gutter:stable;
+    overscroll-behavior:contain;scrollbar-color:var(--line-strong) transparent;
+  }
+  .editor-pane.hr-workspace-panel #editor{overscroll-behavior:contain}
+}
+@media(max-width:1000px),(max-height:649px){
+  .hr-response-panel>#response-scroll-pane{padding:.5rem;overflow:visible}
+}
+
+/* An offline profile is already loaded: it needs neither the import tabs
+   nor their reserved vertical space. Keep the graph width consistent. */
+#web-rew-room-gain.hr-rew-offline,#web-rew-room-gain.hr-rew-offline.hr-rew-expanded{height:fit-content;max-height:min(56rem,calc(100dvh - 1.5rem))}
+#web-rew-room-gain.hr-rew-offline .hr-rew-room-form{min-height:0}
+#web-rew-room-gain.hr-rew-offline .hr-rew-route-panel{flex:none}
+#web-rew-room-gain.hr-rew-offline .hr-rew-route-panel>.editor-actions{margin-top:.25rem}
+
+/* Acoustic ohms carry a longer compound unit even after SI scaling.
+   Reserve enough space for signed resistance/reactance in either mode. */
+.hr-plot[data-panel=acoustic-impedance] .hr-plot-legend .hr-trace-value{
+  flex-basis:18ch;inline-size:18ch;min-inline-size:18ch;max-inline-size:18ch
+}
+
+.hr-plot[data-panel=acoustic-impedance] .hr-plot-readout{flex-basis:27ch}
+
+.hr-graph-settings-list .hr-graph-settings-row{grid-template-columns:minmax(0,1fr)}
+
+/* Graph display controls and readouts share a stable footprint. */
+.hr-display-pair{display:grid;gap:var(--hr-space-xs);min-width:0}
+.hr-display-pair input{min-width:0;width:100%}
+.hr-rew-plot .hr-plot-readout{flex-basis:24ch}
+.hr-plot .hr-trace-value{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Slots sized for configured precision; no pointer-dependent layout change. */
+.hr-plot .hr-plot-legend .hr-trace-value{flex-basis:var(--hr-value-slot,14ch);inline-size:var(--hr-value-slot,14ch);min-inline-size:var(--hr-value-slot,14ch);max-inline-size:var(--hr-value-slot,14ch)}
+.hr-plot[data-panel=acoustic-impedance] .hr-plot-legend .hr-trace-value{--hr-value-slot:23ch}
+.hr-plot[data-panel=maximum-spl] .hr-plot-legend .hr-trace-value{--hr-value-slot:22ch}
+.hr-plot .hr-plot-readout{flex-basis:24ch}
+.hr-plot[data-panel=acoustic-impedance] .hr-plot-readout{flex-basis:32ch}
+
+/* Stable, independently scrolling settings tabs. Experimental options are exposed only in experimental model mode. */
+#app-settings{width:min(43rem,calc(100vw - 1rem));height:min(36rem,calc(100dvh - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:hidden}
+#app-settings[open]{display:flex;flex-direction:column}
+#app-settings .hr-settings-heading{flex:none;align-items:center;padding:.65rem .9rem}
+.hr-settings-tabs{display:flex;flex:none;flex-wrap:wrap;gap:.25rem;padding:.28rem .65rem;border-bottom:1px solid var(--line);background:var(--surface)}
+.hr-settings-tabs button{flex:1 1 auto;border:1px solid transparent;background:transparent;border-radius:var(--hr-control-radius);color:var(--hr-format-secondary);font-size:var(--hr-format-size-body);min-height:1.9rem;padding:.2rem .45rem}
+.hr-settings-tabs button[aria-selected=true]{color:var(--hr-format-text);border-color:var(--line-strong);background:var(--paper)}
+.hr-settings-tabs button[hidden],.hr-settings-panels [role=tabpanel][hidden]{display:none}
+.hr-settings-panels{min-height:0;flex:1 1 0;overflow:auto;scrollbar-gutter:stable}
+.hr-settings-panels .hr-settings-section{border:0;padding:.45rem 1rem}
+#app-settings .hr-display-pair{grid-template-columns:minmax(0,1fr)}
+/* Same cursor language on solver and measured graphs. */
+.hr-chart-cursor,.hr-rew-cursor-line{stroke:var(--hr-theme-cursor,var(--muted));stroke-width:1;stroke-dasharray:3 3;opacity:.8;vector-effect:non-scaling-stroke}
+.hr-rew-cursor-dot{stroke:var(--paper);stroke-width:1.3;opacity:1;vector-effect:non-scaling-stroke}
+.hr-rew-cursor-dot.hr-rew-a{fill:#cf7655}.hr-rew-cursor-dot.hr-rew-b{fill:#428cc7}.hr-rew-cursor-dot.hr-rew-t{fill:#40a888}.hr-rew-cursor-dot.hr-rew-raw{fill:var(--muted)}
+html[data-hr-theme] #app-settings .hr-settings-tabs button[role=tab]{background:transparent;border-color:transparent;border-radius:0;border-bottom:2px solid transparent;box-shadow:none;color:var(--hr-format-secondary)}
+html[data-hr-theme] #app-settings .hr-settings-tabs button[aria-selected=true]{background:var(--paper);color:var(--hr-format-text);border-bottom-color:var(--accent)}
+html[data-hr-theme] #app-settings .hr-settings-tabs button:hover{color:var(--hr-format-text)}
+
+.hr-rew-cursor-dot.hr-cursor-hollow{fill:var(--paper)!important;stroke-width:1.7}
+.hr-rew-cursor-dot.hr-cursor-hollow.hr-rew-a{stroke:#cf7655}
+.hr-rew-cursor-dot.hr-cursor-hollow.hr-rew-b{stroke:#428cc7}
+.hr-rew-cursor-dot.hr-cursor-hollow.hr-rew-t{stroke:#40a888}
+.hr-rew-cursor-dot.hr-cursor-hollow.hr-rew-raw{stroke:var(--muted)}
+
+.hr-retained-trace-legend .hr-trace-checkbox[data-trace-unavailable=true]{cursor:default;background:transparent}
+.hr-retained-trace-legend .hr-trace-checkbox[data-trace-unavailable=true] .hr-trace-check{opacity:.42;cursor:default}
+.hr-trace-zero-badge{font-variant-numeric:tabular-nums;opacity:.55;font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+
+/* Transfer Function Studio: same shell and control groups for new and saved sources. */
+#web-rew-room-gain,#web-rew-room-gain.hr-rew-expanded,#web-rew-room-gain.hr-rew-offline,#web-rew-room-gain.hr-rew-offline.hr-rew-expanded{
+  width:min(88rem,calc(100vw - 1.5rem));height:min(52rem,calc(100dvh - 1.5rem));max-height:calc(100dvh - 1.5rem);box-sizing:border-box;overflow:auto
+}
+#web-rew-room-gain .hr-rew-room-form{display:flex;flex-direction:column;gap:.6rem;min-height:100%}
+#web-rew-room-gain .hr-rew-route-panel{display:flex;flex-direction:column;gap:.65rem;flex:1;min-width:0}
+.hr-rew-studio-title{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.15rem .15rem .3rem;border-bottom:1px solid var(--line)}
+.hr-rew-studio-title h2{margin:0;font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title)}
+.hr-rew-studio-context{font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary);white-space:nowrap}
+.hr-rew-studio-sources{border:1px solid var(--line);border-radius:var(--hr-surface-radius);padding:.48rem .65rem;display:grid;gap:.5rem;min-width:0;background:var(--paper)}
+.hr-rew-source-header{display:flex;justify-content:space-between;align-items:center;gap:.65rem;min-width:0}
+#web-rew-room-gain .hr-rew-routes{flex:1;min-width:0}
+#web-rew-room-gain .hr-rew-routes[role=tablist]{border:0;gap:.35rem}
+#web-rew-room-gain .hr-rew-routes [role=tab]{border:1px solid var(--line);border-radius:var(--hr-control-radius);padding:.30rem .65rem;white-space:normal;box-shadow:none;flex:0 1 auto}
+#web-rew-room-gain .hr-rew-routes [role=tab][aria-selected=true]{border-color:var(--accent);background:var(--hr-theme-plot-button-on,var(--surface));box-shadow:inset 0 -2px 0 var(--accent)}
+#web-rew-room-gain .hr-rew-routes [role=tab]:disabled{cursor:default}
+#web-rew-room-gain .hr-rew-routes [role=tab]:disabled[aria-selected=true]{opacity:var(--hr-format-disabled-opacity)}
+.hr-rew-connection-help{position:relative;font-size:var(--hr-format-size-label);color:var(--hr-format-secondary);flex:none}
+.hr-rew-connection-help summary{cursor:pointer;white-space:nowrap}
+.hr-rew-connection-help p{position:absolute;right:0;top:100%;width:min(20rem,80vw);background:var(--panel);border:1px solid var(--line-strong);padding:.5rem;border-radius:var(--hr-control-radius);z-index:9;font-size:var(--hr-format-size-label);color:var(--hr-format-text)}
+.hr-rew-source-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.55rem;min-width:0}
+#web-rew-room-gain .hr-rew-selection{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.65rem}
+#web-rew-room-gain .hr-rew-selection label{min-width:0;gap:.2rem;font-size:var(--hr-format-size-label)}
+#web-rew-room-gain .hr-rew-selection select{min-width:0;width:100%}
+.hr-rew-source-actions:empty{display:none}
+.hr-rew-source-actions button{white-space:nowrap}
+.hr-rew-studio-sources>p{margin:0;color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption)}
+.hr-rew-process-header{display:flex;align-items:center;justify-content:space-between}
+.hr-rew-process-header h3{font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);margin:0}
+.hr-rew-process-header button{font-size:var(--hr-format-size-body);padding:.2rem .45rem}
+.hr-rew-processing-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.68fr) minmax(0,1.65fr);gap:.55rem;align-items:stretch}
+.hr-rew-processing-grid.hr-rew-processing-single{grid-template-columns:minmax(0,1fr) minmax(0,1.65fr)}
+.hr-rew-process-card{min-width:0;display:flex;flex-direction:column;gap:.4rem;padding:.45rem .6rem;border:1px solid var(--line);border-radius:var(--hr-surface-radius);background:var(--paper)}
+.hr-rew-process-card h4{margin:0 0 .05rem;font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);color:var(--hr-format-secondary)}
+.hr-rew-field-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;align-items:end}
+.hr-rew-field-pair:has(>label:only-child){grid-template-columns:minmax(0,1fr)}
+.hr-rew-match-band-fields:has(>label:not([hidden]):only-child){grid-template-columns:minmax(0,1fr)}
+.hr-rew-field-pair>label,.hr-rew-range-fields>label{display:grid;gap:.17rem;min-width:0;font-size:var(--hr-format-size-caption)}
+.hr-rew-match-band-fields>label:not([hidden]){min-width:0}
+.hr-rew-match-actions{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-top:auto}
+.hr-rew-match-actions button{font-size:var(--hr-format-size-body);white-space:nowrap}
+#web-rew-room-gain .hr-rew-match-actions .hr-rew-assistance{padding:0}
+.hr-rew-range-fields{display:grid;gap:.4rem}
+#web-rew-room-gain .hr-rew-process-card .hr-rew-number{gap:.25rem}
+#web-rew-room-gain .hr-rew-process-card .hr-rew-input-box{max-width:100%}
+#web-rew-room-gain .hr-rew-smoothing{display:grid;gap:.35rem;align-content:start}
+#web-rew-room-gain .hr-rew-smooth-control{display:flex;align-items:end;gap:.35rem;flex-wrap:wrap}
+#web-rew-room-gain .hr-rew-smooth-control>label,#web-rew-room-gain .hr-rew-smooth-control>label:has(>select.hr-smart-selected){display:grid;grid-template-columns:minmax(5.8rem,1fr) minmax(5.5rem,auto);align-items:center;width:auto;flex:1 1 12rem;min-width:0;gap:.35rem;font-size:var(--hr-format-size-body)}
+#web-rew-room-gain .hr-rew-smooth-control>label select,#web-rew-room-gain .hr-rew-smooth-control>label select.hr-smart-selected{width:100%;min-width:0}
+#web-rew-room-gain .hr-rew-smart-inline{flex:none;gap:.28rem}
+#web-rew-room-gain .hr-rew-smart-inline label{width:3rem;min-width:3rem}
+#web-rew-room-gain .hr-rew-smart-inline label>span{font-size:var(--hr-format-size-caption)}
+#web-rew-room-gain .hr-rew-workspace{gap:.55rem}
+#web-rew-room-gain .hr-rew-route-panel>.editor-actions{margin-top:auto;border-top:1px solid var(--line);padding-top:.45rem}
+#web-rew-room-gain .hr-rew-primary-action{border-color:var(--accent);background:var(--hr-theme-plot-button-on,var(--surface));color:var(--hr-format-text);font-weight:var(--hr-format-weight-title)}
+@media(max-width:1100px){.hr-rew-processing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hr-rew-process-card:last-child{grid-column:1/-1}.hr-rew-processing-grid.hr-rew-processing-single .hr-rew-process-card:last-child{grid-column:auto}.hr-rew-smoothing{grid-template-columns:repeat(3,minmax(0,1fr))}#web-rew-room-gain .hr-rew-smooth-control>label{flex:1 1 100%;grid-template-columns:1fr} }
+@media(max-width:760px){.hr-rew-processing-grid,.hr-rew-processing-grid.hr-rew-processing-single{grid-template-columns:1fr}.hr-rew-process-card:last-child{grid-column:auto}.hr-rew-smoothing{grid-template-columns:1fr}.hr-rew-source-row{grid-template-columns:1fr}#web-rew-room-gain .hr-rew-selection{grid-auto-flow:row}.hr-rew-studio-title{flex-wrap:wrap}.hr-rew-source-header{flex-wrap:wrap}}
+@media(min-width:1101px){
+ #web-rew-room-gain .hr-rew-smooth-control{display:grid;grid-template-columns:minmax(11rem,13rem) minmax(0,1fr);align-items:end;gap:.5rem}
+ #web-rew-room-gain .hr-rew-smooth-control>label,#web-rew-room-gain .hr-rew-smooth-control>label:has(>select.hr-smart-selected){width:100%;display:grid;grid-template-columns:minmax(5.7rem,1fr) minmax(5.2rem,1fr);gap:.35rem}
+ #web-rew-room-gain .hr-rew-smooth-control>label>span{white-space:nowrap}
+ #web-rew-room-gain .hr-rew-smart-inline{justify-self:start}
+}
+@media(max-width:1100px){
+ #web-rew-room-gain .hr-rew-smooth-control{display:flex;flex-direction:column;align-items:stretch}
+ #web-rew-room-gain .hr-rew-smooth-control>label,#web-rew-room-gain .hr-rew-smooth-control>label:has(>select.hr-smart-selected){flex:none;display:grid;grid-template-columns:1fr;gap:.18rem;width:100%}
+ #web-rew-room-gain .hr-rew-smart-inline{flex-wrap:wrap}
+}
+#web-rew-room-gain .hr-rew-route-panel>.editor-actions{position:sticky;bottom:0;z-index:6;background:var(--hr-theme-dialog,var(--paper));padding-bottom:.2rem}
+
+/* Shared library toolbar: search, labeled filters, sort and compact direction button. */
+.hr-library-toolbar{display:grid;gap:.42rem;min-width:0}
+.hr-library-search{display:grid;gap:.2rem;min-width:0}
+.hr-library-search input[type=search]{width:100%;min-width:0;margin:0}
+/* Badge filters keep the exact list-badge colors. The outer native button
+   owns keyboard focus/pressed state without recoloring the semantic badge. */
+.hr-library-badge-strip{display:flex;align-items:center;flex-wrap:wrap;gap:.22rem .42rem;min-width:0}
+.hr-library-badge-hint{color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption);line-height:1.2;white-space:normal}
+.hr-library-badge-family{display:flex;align-items:center;flex-wrap:wrap;gap:.2rem;min-width:0}
+.hr-library-badge-strip[hidden],.hr-library-badge-family[hidden]{display:none!important}
+.hr-library-badge-family:not([hidden])+.hr-library-badge-family:not([hidden]){border-inline-start:1px solid var(--line);padding-inline-start:.38rem}
+.hr-driver-library .hr-library-badge-family:not([hidden])+.hr-library-badge-family:not([hidden]){border-inline-start:0;padding-inline-start:0}
+html .hr-library-toolbar button.hr-library-badge-filter{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:auto;max-width:100%;min-height:0!important;padding:1px!important;border:1px solid transparent;
+  border-radius:calc(var(--hr-control-radius,4px) + 1px)!important;background:transparent;color:inherit;
+  cursor:pointer;box-shadow:none
+}
+html .hr-library-toolbar button.hr-library-badge-filter:hover{
+  background:transparent;border-color:var(--line-strong)
+}
+html .hr-library-toolbar button.hr-library-badge-filter[aria-pressed="true"]{
+  border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)
+}
+html .hr-library-toolbar button.hr-library-badge-filter[data-badge-state="exclude"]{
+  border-color:var(--muted);text-decoration:line-through;box-shadow:none
+}
+html .hr-library-toolbar button.hr-library-badge-filter[data-badge-state="exclude"]>span{text-decoration:line-through}
+html .hr-library-toolbar button.hr-library-badge-filter[data-badge-state="exclude"]::before{
+  content:"−";font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-title);color:var(--hr-format-secondary);padding-inline:.15rem
+}
+html .hr-library-toolbar button.hr-library-badge-filter:focus-visible{
+  outline:2px solid var(--hr-theme-focus,var(--accent));outline-offset:1px
+}
+html .hr-library-badge-strip .hr-library-badge-filter :is(.hr-library-row-badge,.hr-driver-picker-source){
+  margin:0;flex:none;max-width:none
+}
+.hr-library-badge-filter .hr-room-phase-warning{margin:0}
+.hr-library-toolbar-controls{display:flex;flex-wrap:wrap;gap:.4rem;align-items:end;min-width:0}
+.hr-library-control{flex:1 1 7rem;min-width:0;display:grid;gap:.15rem}
+.hr-library-control-label{color:var(--hr-format-secondary);font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label)}
+.hr-library-control select{min-width:0;width:100%}
+.hr-library-sort-pair{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.25rem}
+.hr-library-sort-pair .hr-library-sort-direction{width:var(--hr-control-height,1.9rem);padding:0;text-align:center;font-size:var(--hr-format-size-section)}
+.hr-room-library.hr-driver-database-dialog{width:min(55rem,calc(100vw - 1.5rem))!important}
+.hr-room-library-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding-bottom:.5rem;border-bottom:1px solid var(--line)}
+.hr-room-library-header h2{margin:0}
+.hr-room-library-header .hr-room-library-imports{margin:0;gap:.35rem}
+.hr-room-library-body{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:.7rem;margin:.65rem 0;min-width:0}
+.hr-room-library-browse,.hr-room-library-selected{display:flex;flex-direction:column;min-width:0;gap:.5rem}
+.hr-room-library-browse .hr-room-library-list{height:clamp(12rem,38vh,23rem);max-height:none}
+.hr-room-library-count{color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption)}
+.hr-room-library-selected{border:1px solid var(--line);border-radius:var(--hr-surface-radius);padding:.6rem .7rem;min-width:0}
+.hr-room-library-selected .hr-room-profile-detail{min-height:0;flex:1;overflow-wrap:anywhere}
+.hr-room-profile-name{font-size:var(--hr-format-size-section);margin:0 0 .25rem;line-height:1.35}
+.hr-room-profile-badges{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin-bottom:.4rem}
+.hr-room-phase-state,.hr-room-detail-caption{font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+.hr-room-profile-specs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25rem .6rem;margin:.45rem 0;font-size:var(--hr-format-size-label)}
+.hr-room-profile-specs dt{color:var(--hr-format-secondary)}
+.hr-room-profile-specs dd{margin:0;min-width:0}
+.hr-room-library-selected .hr-room-library-management{margin-top:auto;gap:.3rem}
+.hr-room-library-selected .hr-room-library-management button{font-size:var(--hr-format-size-body)}
+.hr-room-library-selected .hr-room-library-form{padding:.5rem 0 0;border:0;border-top:1px solid var(--line)}
+.hr-room-library-footer{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:.5rem}
+.hr-room-library-footer .hr-room-library-record{flex:1;margin:0;padding:0;border:0;min-width:0}
+.hr-room-library-footer .hr-room-library-record p{font-size:var(--hr-format-size-label)}
+.hr-room-library-footer .hr-room-library-actions{padding:0;margin-left:auto}
+.hr-room-library-footer .hr-room-library-actions button:first-child{order:2}
+.hr-room-library-footer p[role=status]:empty{display:none}
+.hr-room-library-footer p[role=status]{flex:1 1 100%;margin:0;color:var(--hr-format-secondary)}
+@media(max-width:640px){.hr-room-library-body{grid-template-columns:1fr}.hr-room-library-browse .hr-room-library-list{height:clamp(9rem,28vh,15rem)}.hr-library-control{flex:1 1 7rem}}
+
+#web-rew-room-gain,#web-rew-room-gain.hr-rew-expanded,#web-rew-room-gain.hr-rew-offline,#web-rew-room-gain.hr-rew-offline.hr-rew-expanded{height:min(56.5rem,calc(100dvh - 1rem));max-height:calc(100dvh - 1rem)}
+#web-rew-room-gain .hr-rew-smooth-control>label>span{overflow:visible;white-space:nowrap}
+#web-rew-room-gain .hr-rew-route-panel>.editor-actions{padding-top:.35rem;padding-bottom:.15rem}
+
+/* Retained trace controls have aligned, equal columns. Numeric readouts
+   start immediately after their colored label; changing the readout never
+   changes the column count, row heights or plot geometry. */
+.hr-plot .hr-retained-trace-legend{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14.5rem),1fr));
+ align-items:center;align-content:start;gap:0 .5rem;padding:.22rem .42rem;
+ flex:0 0 auto;min-width:0;box-sizing:border-box;max-block-size:none;
+}
+.hr-plot .hr-retained-trace-legend:empty{display:none}
+.hr-plot .hr-retained-trace-legend .hr-trace-checkbox{
+ display:flex;align-items:center;justify-content:flex-start;min-width:0;max-width:100%;
+ gap:.25rem;padding:.12rem .12rem;min-height:1.35rem;line-height:1.2;
+ border:0;box-sizing:border-box;white-space:nowrap;
+}
+.hr-plot .hr-retained-trace-legend .hr-trace-checkbox::before{display:none}
+.hr-plot .hr-retained-trace-legend .hr-trace-checkbox+.hr-trace-checkbox,
+#web-rew-room-gain .hr-retained-trace-legend .hr-trace-checkbox+.hr-trace-checkbox{padding-inline-start:.12rem;border:0}
+.hr-plot .hr-retained-trace-legend .hr-trace-checkbox .hr-trace-label{
+ flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.hr-plot .hr-retained-trace-legend .hr-trace-checkbox .hr-trace-value{
+ flex:0 0 auto;min-inline-size:0;inline-size:auto;max-inline-size:none;
+ overflow:visible;text-overflow:clip;white-space:nowrap;text-align:start;font-variant-numeric:tabular-nums;
+}
+.hr-plot .hr-retained-trace-legend .hr-trace-checkbox[data-trace-visible=false] .hr-trace-value{display:none}
+.hr-plot[data-panel=acoustic-impedance] .hr-retained-trace-legend{grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr))}
+.hr-plot[data-panel=maximum-spl] .hr-retained-trace-legend{grid-template-columns:repeat(auto-fit,minmax(min(100%,14.5rem),1fr))}
+.hr-rew-plot .hr-retained-trace-legend{margin-inline:.45rem;padding:.28rem 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,14.5rem),1fr))}
+.hr-plot .hr-retained-trace-legend:has(.hr-trace-toggle:nth-child(9)){max-block-size:6rem;overflow-y:auto;scrollbar-gutter:stable}
+@media(min-width:1001px) and (min-height:650px){
+ .workspace[data-layout-priority=controls] .independent-model-workspace,
+ .workspace[data-layout-priority=graphs] .independent-model-workspace,
+ .workspace[data-layout-priority=graphs] .independent-model-workspace[data-many-tiles=true]{
+  --hr-tile-row:minmax(max-content,1fr)
+ }
+ .independent-model-workspace .hr-plot-grid .hr-plot:not([hidden]){min-height:min-content!important}
+ .workspace[data-layout-priority=graphs] .hr-plot-legend{max-height:none;overflow:visible}
+ .workspace[data-layout-priority=graphs] .hr-plot-legend:has(.hr-trace-toggle:nth-child(9)){max-height:6rem;overflow-y:auto}
+}
+#parameter-pane .section-bar:has(#inspector-panel-title){display:none}
+#editor .hr-driver-caption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Signal sections use the shared inspector surface in format-system.css. */
+
+.hr-plot .hr-retained-trace-legend .hr-trace-checkbox .hr-trace-value{
+ flex:0 0 var(--hr-trace-slot,10ch);inline-size:var(--hr-trace-slot,10ch);
+ min-inline-size:0;max-inline-size:none;text-align:start;overflow:visible
+}
+.hr-plot .hr-retained-trace-legend .hr-trace-checkbox[data-trace-visible=false] .hr-trace-value{display:none}
+
+/* Driver database uses the room-library browser shell and compact controls.
+   Driver details can be longer than a profile; keep the selected pane bounded
+   so changing or expanding it never shifts the scrolled selectable list. */
+.hr-driver-library .hr-driver-picker-wrap{flex:1;min-height:0}
+.hr-driver-library .hr-driver-picker-source{margin-inline-start:auto;flex:none;font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+.hr-driver-library .hr-driver-library-detail{max-height:clamp(16rem,47vh,28rem);overflow:auto;scrollbar-gutter:stable;min-width:0}
+.hr-driver-library .hr-room-library-selected .hr-room-profile-specs{grid-template-columns:minmax(0,auto) minmax(0,1fr)}
+.hr-driver-library .hr-room-profile-specs dd{overflow-wrap:anywhere}
+.hr-driver-library .hr-driver-library-inferred{font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+.hr-driver-library .hr-driver-library-more{margin-top:.35rem;border-top:1px solid var(--line);padding-top:.35rem;font-size:var(--hr-format-size-label)}
+.hr-driver-library .hr-driver-library-more summary{cursor:pointer;color:var(--hr-format-secondary)}
+.hr-driver-library .hr-driver-library-more[open] summary{color:var(--hr-format-text)}
+.hr-driver-library .hr-room-library-footer .hr-room-library-record{flex:1 1 auto}
+.hr-driver-library .hr-room-library-footer .hr-room-library-record button{font-size:var(--hr-format-size-body)}
+@media(max-width:640px){.hr-driver-library .hr-driver-library-detail{max-height:none;overflow:visible;scrollbar-gutter:auto}}
+
+/* Shared inspector value/unit control, based on the T/S editor.
+   Fixed units are suffixes; only a selectable unit gets a divider.
+   This applies to existing and future joined controls in every inspector. */
+html #editor .editor-inspector-panel .hr-unit-entry:has(>input[type=number]),
+html #editor .editor-inspector-panel .editor-strouhal-value:has(>input[type=number]){
+  display:inline-flex;align-items:center;gap:0;
+  width:max-content;max-width:100%;min-width:0;box-sizing:border-box;
+  border:1px solid var(--line-strong);border-radius:var(--hr-control-radius,4px);
+  background:var(--hr-theme-input,var(--paper));padding:0;
+}
+html #editor .editor-inspector-panel :is(.hr-unit-entry,.editor-strouhal-value):has(>input[type=number]):focus-within{
+  border-color:var(--accent);outline:none;
+}
+html #editor .editor-inspector-panel :is(.hr-unit-entry,.editor-strouhal-value):has(>input[type=number])>input[type=number]{
+  min-width:0;min-height:calc(var(--hr-control-height) - 2px);box-sizing:border-box;
+  border:0;background:transparent;padding:.13rem .32rem;box-shadow:none;
+  border-radius:var(--hr-control-radius);font-variant-numeric:tabular-nums;
+  appearance:textfield;-moz-appearance:textfield;
+}
+html #editor .editor-inspector-panel :is(.hr-unit-entry,.editor-strouhal-value)>input[type=number]::-webkit-inner-spin-button,
+html #editor .editor-inspector-panel :is(.hr-unit-entry,.editor-strouhal-value)>input[type=number]::-webkit-outer-spin-button{
+  -webkit-appearance:none;margin:0;
+}
+html #editor .editor-inspector-panel :is(.hr-unit-entry,.editor-strouhal-value)>span.hr-input-unit:not([hidden]){
+  display:flex;align-items:center;flex:none;white-space:nowrap;
+  border:0!important;padding-inline:.15rem .36rem;font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary);
+}
+html #editor .editor-inspector-panel :is(.hr-unit-entry,.editor-strouhal-value)>span.hr-input-unit[hidden]{display:none!important}
+html #editor .editor-inspector-panel .hr-unit-entry>select{
+  flex:0 0 auto;width:auto;min-width:0;max-width:5.8rem;min-height:calc(var(--hr-control-height) - 2px);
+  border:0;border-inline-start:1px solid var(--line);
+  border-radius:0 3px 3px 0;padding:.12rem 1.35rem .12rem .3rem;
+  font-size:var(--hr-format-size-body);background-color:transparent;
+}
+html #editor .editor-inspector-panel .hr-parameter-entry>input.editor-number{
+  width:var(--hr-aligned-number-width,var(--hr-format-number-width));flex:0 1 var(--hr-aligned-number-width,var(--hr-format-number-width));min-width:0!important;text-align:start;
+}
+html #editor .editor-inspector-panel .editor-numeric-row:has(>.hr-parameter-entry){
+  display:flex!important;align-items:center;justify-content:flex-start;
+  flex-wrap:wrap;gap:.24rem .5rem;min-width:0;width:fit-content!important;max-width:100%;
+}
+html #editor .editor-inspector-panel .editor-numeric-row:has(>.hr-parameter-entry)>.hr-parameter-entry{
+  order:0;flex:0 1 auto;max-width:100%;
+}
+html #editor .editor-inspector-panel .editor-numeric-row:has(>.hr-parameter-entry)>.editor-range{
+  order:1;flex:0 1 7rem;width:7rem!important;min-width:3.8rem!important;
+  max-width:100%;margin:0!important;
+}
+/* Shared section spacing. Chamber and port rows use one label lane and
+   one value/slider lane, instead of varying their positions row by row. */
+html #editor .editor-inspector-panel>fieldset{
+  margin-block:.12rem;padding:.48rem .58rem;min-width:0;
+}
+html #editor .editor-inspector-panel fieldset>legend{
+  padding-inline:var(--hr-space-xs);font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);
+}
+/* Enclosure presentation: shared row, group and section lanes for the
+   entire topology catalog. Keep the radiation/topology control untouched.
+   The area and length tables retain their native table semantics, with the
+   same row layout as direct geometry. No solver data or controls are hidden. */
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"]{
+  --hr-enclosure-label:5.15rem;
+  --hr-enclosure-value:var(--hr-format-value-lane);
+  --hr-enclosure-rail:6.75rem;
+  --hr-enclosure-row-gap:var(--hr-space-sm);
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] :is(.editor-direct-controls,.editor-model-settings,.editor-enclosure-groups,.editor-geometry-fields,.editor-direct-group){
+  display:grid;gap:var(--hr-space-xs);min-width:0;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] :is(.editor-direct-group,.editor-path-group)+:is(.editor-direct-group,.editor-path-group){
+  border-block-start:1px solid var(--line);padding-block-start:.5rem;margin-block-start:.1rem;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] :is(.editor-direct-heading,.editor-path-group .editor-grid-caption){
+  font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);line-height:1.25;text-align:start;
+  color:var(--hr-format-text);padding:0;margin:0 0 .2rem;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] :is(.editor-path,.editor-path-group){
+  min-width:0;max-width:100%;box-sizing:border-box;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-path{
+  border:0;border-block-start:1px solid var(--line);border-radius:0;
+  padding:.42rem 0 .2rem;margin:0;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-path:first-of-type{border-block-start:0}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-path>legend{
+  padding:0;font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title);
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-scroll{
+  padding:0;overflow:auto;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-path-groups{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem;padding-block-start:.4rem;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-path-group{
+  border:0;padding:0;margin:0;border-radius:0;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] :is(.editor-field.editor-numeric-field:not(.editor-numeric-table-field),.editor-field:has(>select:not(.hr-unit-select))):not(.editor-enclosure-topology-row *):not(.editor-geometry-grid *):not(.editor-arrangement-table *){
+  display:grid!important;grid-template-columns:var(--hr-enclosure-label) minmax(0,1fr);
+  align-items:center;justify-items:start;gap:var(--hr-space-xs) var(--hr-enclosure-row-gap);min-width:0;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-field:not(.editor-enclosure-topology-row *):not(.editor-geometry-grid *)>.editor-label{
+  min-width:0;max-width:100%;margin:0;line-height:1.2;overflow-wrap:anywhere;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-field:not(.editor-enclosure-topology-row *):not(.editor-geometry-grid *)>select:not(.hr-unit-select){
+  width:auto;min-width:0;max-width:min(15rem,100%);
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-numeric-row:has(>.hr-parameter-entry){
+  display:flex!important;flex-wrap:wrap;justify-content:flex-start;align-items:center;
+  width:100%!important;max-width:100%;gap:.22rem .45rem;min-width:0;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-numeric-row>.hr-parameter-entry{
+  flex:0 1 auto;width:max-content;min-width:0;max-width:100%;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-parameter-entry>input.editor-number{
+  flex:0 1 var(--hr-aligned-number-width,var(--hr-format-number-width));width:var(--hr-aligned-number-width,var(--hr-format-number-width))!important;min-width:0!important;max-width:100%;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-parameter-entry>select.hr-unit-select{
+  width:max-content!important;min-width:min-content!important;max-width:100%!important;
+  font-size:var(--hr-format-size-caption);padding-inline:.25rem 1rem;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-numeric-row>.editor-range{
+  flex:0 1 var(--hr-enclosure-rail);width:var(--hr-enclosure-rail)!important;
+  min-width:3.25rem!important;max-width:100%;margin:0!important;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-grid{
+  display:block;table-layout:auto;min-width:0;width:100%;font-size:var(--hr-format-size-label);
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-grid :is(colgroup,thead){
+  position:absolute;clip-path:inset(50%);inline-size:1px;block-size:1px;overflow:hidden;white-space:nowrap;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-grid tbody{
+  display:grid;gap:var(--hr-space-xs);min-width:0;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-grid tr{
+  display:grid;grid-template-columns:var(--hr-enclosure-label) minmax(0,1fr);
+  gap:.23rem var(--hr-enclosure-row-gap);align-items:center;background:transparent!important;
+  min-width:0;padding:0;border:0;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-grid :is(th,td){
+  width:auto!important;min-width:0;padding:0;text-align:start;overflow-wrap:anywhere;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-grid caption{
+  display:block;width:100%;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-grid .editor-geometry-flare{
+  grid-column:2;display:grid;gap:.25rem;min-width:0;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-flare>.editor-field{
+  display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-flare>.editor-field>.editor-table-label{
+  position:static;clip-path:none;width:auto;height:auto;overflow:visible;
+  font-size:var(--hr-format-size-label);color:var(--hr-format-secondary);
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-flare>.editor-field>select{
+  width:auto;min-width:0;max-width:100%;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-flare-parameter:empty{display:none}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-flare-parameter>.editor-field{
+  display:flex;flex-wrap:wrap;gap:.25rem;align-items:center;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-flare-parameter>.editor-field>.editor-label{
+  min-width:0;max-width:100%;font-size:var(--hr-format-size-label);color:var(--hr-format-secondary);
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-area-with-step{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-area-step{
+  display:flex;align-items:center;flex-wrap:wrap;gap:.28rem;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-area-step>.editor-field{flex:0 1 auto;min-width:0;max-width:100%}
+@container hr-controls (max-width:24rem){
+  html #editor .editor-inspector-panel[id$="-inspector-enclosure"]{
+    --hr-enclosure-label:4.5rem;--hr-enclosure-value:var(--hr-format-value-lane);--hr-enclosure-rail:6rem;
+  }
+}
+@container hr-controls (max-width:15rem){
+  html #editor .editor-inspector-panel[id$="-inspector-enclosure"]{
+    --hr-enclosure-label:3.7rem;--hr-enclosure-value:var(--hr-format-value-lane);--hr-enclosure-rail:5rem;
+  }
+}
+
+
+/* Experimental modern port controls: shared inspector field lanes and
+   explicit calculated values. Notes are local to the relevant port. */
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-modern-port{
+  display:grid;gap:.25rem;min-width:0;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-modern-port-note{
+  font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary);margin:.06rem 0 .12rem;line-height:1.3;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-modern-port-warning{
+  font-size:var(--hr-format-size-caption);color:var(--hr-theme-warning-ink,var(--warning,#c88f45));margin:0 0 .12rem;line-height:1.3;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-modern-port .hr-parameter-entry:has(input[readonly]){
+  background:var(--surface);border-color:var(--line);opacity:.86;
+}
+
+/* Room profile state belongs to the selected simulation record. */
+.hr-record-room-summary{
+  font-size:var(--hr-format-size-caption);line-height:1.3;color:var(--hr-format-secondary);
+  padding:.3rem .42rem;border:1px solid var(--line);border-radius:var(--hr-control-radius,4px);
+  min-width:0;max-width:100%;overflow-wrap:anywhere;
+}
+.hr-record-room-summary[data-enabled=true]{color:var(--hr-theme-plot-button-ink,var(--ink));border-color:var(--accent)}
+.hr-record-room-summary[hidden]{display:none!important}
+#active-room-profile{
+  margin-inline:auto .45rem;max-inline-size:min(30vw,24rem);white-space:nowrap;
+  text-overflow:ellipsis;overflow:hidden;padding:.22rem .38rem;flex:0 1 auto;
+}
+.hr-desktop-library-dialog .hr-record-room-summary{margin-top:.45rem}
+
+/* Destructive buttons are quiet at rest, visibly warn on hover/focus,
+   and retain their existing click/keyboard and confirmation behavior. */
+html button.hr-destructive-action:not(:disabled):is(:hover,:focus-visible){
+  color:var(--hr-theme-error,var(--error))!important;
+  border-color:var(--hr-theme-error-border,var(--error))!important;
+  background:color-mix(in srgb,var(--hr-theme-error,var(--error)) 10%,var(--hr-theme-input,var(--paper)))!important;
+}
+
+/* Settings uses the inspector's compact, grouped field language.
+   Joined value/unit selectors have one border, as do fixed-unit numbers.
+   Scope everything to the Settings dialog: child dialogs keep their existing
+   layout and none of these rules affect simulation/editor state. */
+#app-settings .hr-settings-heading{padding:.6rem .85rem;gap:.6rem}
+#app-settings .hr-settings-heading h2{margin:0;font-size:var(--hr-format-size-title);font-weight:var(--hr-format-weight-title)}
+#app-settings .hr-settings-heading form{margin:0}
+#app-settings .hr-settings-tabs{padding:.3rem .65rem;gap:.25rem;align-items:stretch}
+html[data-hr-theme] #app-settings .hr-settings-tabs button[role=tab]{
+  flex:1 1 auto;border:1px solid transparent;border-radius:var(--hr-control-radius);font-weight:var(--hr-format-weight-label)
+}
+html[data-hr-theme] #app-settings .hr-settings-tabs button[aria-selected=true]{
+  color:var(--hr-format-text);border-color:var(--line-strong);background:var(--hr-theme-plot-button-on,var(--paper))
+}
+html[data-hr-theme] #app-settings .hr-settings-tabs button[role=tab]:hover:not([aria-selected=true]){
+  background:var(--hr-theme-button-hover,var(--surface));color:var(--hr-format-text)
+}
+#app-settings .hr-settings-panels{padding:.65rem .75rem .85rem;overscroll-behavior:contain}
+#app-settings .hr-settings-section{
+  display:grid;gap:.65rem;padding:0;min-width:0
+}
+#app-settings :is(.hr-settings-section,.hr-settings-group,.hr-settings-row)[hidden],
+#app-settings .hr-settings-tabs button[hidden]{display:none!important}
+html #app-settings .hr-settings-group{
+  border:1px solid var(--line);border-radius:var(--hr-control-radius);
+  margin:0;padding:.25rem .65rem .45rem;min-inline-size:0
+}
+html #app-settings .hr-settings-group>legend{
+  margin-inline-start:-.1rem;padding-inline:.3rem;color:var(--hr-format-text);
+  font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-title)
+}
+#app-settings .hr-settings-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,16rem);
+  align-items:center;gap:.35rem .8rem;padding:.43rem 0;font-size:var(--hr-format-size-body);min-width:0
+}
+#app-settings .hr-settings-row+.hr-settings-row{border-top:1px solid var(--line)}
+#app-settings .hr-settings-row>:first-child{min-width:0;overflow-wrap:anywhere}
+#app-settings .hr-settings-row small{
+  margin-top:.12rem;color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption);line-height:1.34
+}
+#app-settings .hr-settings-row :is(select,button,input[type=text]){
+  box-sizing:border-box;min-width:0;max-width:100%;font-size:var(--hr-format-size-body)
+}
+#app-settings .hr-settings-row>select,#app-settings .hr-settings-composite>select,
+#app-settings .hr-settings-composite>input{width:100%}
+#app-settings .hr-settings-row>button{justify-self:start;width:auto;min-width:7rem}
+#app-settings .hr-settings-check-row{
+  grid-template-columns:auto minmax(0,1fr);gap:.5rem;align-items:start;cursor:pointer
+}
+#app-settings .hr-settings-check-row input[type=checkbox]{
+  justify-self:start;align-self:start;margin-top:.15rem;width:1rem;height:1rem;
+  accent-color:var(--accent);cursor:pointer
+}
+#app-settings .hr-settings-check-row small{margin-top:.12rem}
+#app-settings .hr-settings-joined,#app-settings .hr-settings-number{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(5.8rem,auto);
+  align-items:center;gap:0;min-width:0;max-width:100%;width:100%;
+  border:1px solid var(--line-strong);border-radius:var(--hr-control-radius);
+  background:var(--hr-theme-input,var(--paper));box-sizing:border-box
+}
+html #app-settings .hr-settings-joined>select{
+  width:100%;min-width:0;max-width:100%;height:calc(var(--hr-control-height) - 2px);
+  min-height:0;padding-block:.1rem;margin:0;border:0;border-radius:0;
+  background-color:transparent;box-shadow:none;font-size:var(--hr-format-size-body)
+}
+html #app-settings .hr-settings-joined>select+select{border-inline-start:1px solid var(--line)}
+#app-settings .hr-settings-joined:focus-within,#app-settings .hr-settings-number:focus-within{
+  border-color:var(--hr-theme-focus,var(--accent))
+}
+html #app-settings .hr-settings-joined>select:focus-visible,
+html #app-settings .hr-settings-number>input:focus-visible{
+  outline:1px solid var(--hr-theme-focus,var(--accent));outline-offset:-1px;
+  border-radius:2px
+}
+#app-settings .hr-settings-composite{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:.28rem;min-width:0;max-width:100%
+}
+#app-settings .hr-settings-action-pair{
+  display:flex;gap:.3rem;flex-wrap:wrap
+}
+#app-settings .hr-settings-action-pair button{
+  width:auto;flex:0 1 auto;min-height:var(--hr-control-height)
+}
+#app-settings .hr-settings-number{
+  display:inline-flex;justify-self:start;width:fit-content;align-items:center
+}
+html #app-settings .hr-settings-number>input[type=number]{
+  width:4.25rem;min-width:0;min-height:calc(var(--hr-control-height) - 2px);
+  box-sizing:border-box;border:0;background-color:transparent;box-shadow:none;
+  appearance:textfield;-moz-appearance:textfield;margin:0;
+  padding:.15rem .32rem;text-align:start
+}
+html #app-settings .hr-settings-number>input[type=number]::-webkit-inner-spin-button,
+html #app-settings .hr-settings-number>input[type=number]::-webkit-outer-spin-button{
+  -webkit-appearance:none;margin:0
+}
+html #app-settings .hr-settings-number>.hr-input-unit{
+  flex:none;white-space:nowrap;border:0;padding-inline:.1rem .4rem;
+  color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption)
+}
+@media(max-width:560px){
+  #app-settings .hr-settings-panels{padding:.55rem .55rem .7rem}
+  #app-settings .hr-settings-tabs{padding:.25rem .4rem}
+  #app-settings .hr-settings-tabs button{padding-inline:.38rem;font-size:var(--hr-format-size-body)}
+  html #app-settings .hr-settings-group{padding:.2rem .5rem .35rem}
+  #app-settings .hr-settings-row{grid-template-columns:minmax(0,1fr);gap:.25rem;padding:.4rem 0}
+  #app-settings .hr-settings-check-row{grid-template-columns:auto minmax(0,1fr);gap:.5rem}
+  #app-settings .hr-settings-row>select,#app-settings .hr-settings-composite,
+  #app-settings .hr-settings-joined{max-width:20rem}
+}
+
+/* The stored-record browser shares the room/driver library shell. */
+.hr-local-record-library .hr-driver-picker-wrap{flex:1;min-height:0}
+.hr-local-record-library .hr-driver-picker-labels{display:grid;gap:.12rem;min-width:0;flex:1}
+.hr-local-record-library .hr-driver-picker-primary{display:flex;align-items:center;gap:.35rem;min-width:0}
+.hr-local-record-library .hr-driver-picker-primary>.hr-library-row-badge{margin-inline-start:0}
+.hr-record-room-badge{flex:none;font-size:var(--hr-format-size-caption)}
+.hr-record-room-badge[data-enabled="false"]{font-weight:var(--hr-format-weight-normal);color:var(--hr-format-secondary);border-color:var(--line-strong);background:transparent}
+.hr-local-record-library .hr-driver-picker-secondary{font-size:var(--hr-format-size-caption);line-height:1.25;color:var(--hr-format-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr-local-record-library .hr-driver-picker-option{padding-block:.38rem}
+.hr-local-record-library .hr-library-row-badge{margin-inline-start:auto;flex:0 1 auto;min-width:0;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+.hr-local-record-library .hr-record-library-detail{max-height:clamp(16rem,47vh,28rem);overflow:auto;scrollbar-gutter:stable;min-width:0}
+.hr-local-record-library .hr-room-profile-notes{white-space:pre-wrap;overflow-wrap:anywhere}
+.hr-local-record-library .hr-room-profile-specs dd{overflow-wrap:anywhere}
+@media(max-width:640px){.hr-local-record-library .hr-record-library-detail{max-height:none;overflow:visible;scrollbar-gutter:auto}}
+
+/* Empty-library messages stay inside the scrollable results, never as options. */
+.hr-library-empty-state{padding:.75rem .65rem;color:var(--hr-format-secondary);font-size:var(--hr-format-size-label);text-align:center;white-space:normal}
+
+/* Navigation belongs to the scroll area, not the graph-settings toolbar. */
+.hr-response-panel>#response-navigation{display:flex;flex:none;justify-content:flex-end;align-items:center;padding:.22rem .9rem .22rem .55rem;border-top:1px solid var(--line);background:var(--paper);border-radius:0 0 var(--hr-surface-radius) var(--hr-surface-radius)}
+.hr-response-panel>#response-navigation[hidden]{display:none!important}
+#jump-system-model{display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap;min-height:1.85rem;padding:.22rem .6rem;font-size:var(--hr-format-size-label)}
+#jump-system-model span{font-weight:var(--hr-format-weight-title);font-size:var(--hr-format-size-section);line-height:1}
+@media(max-width:1000px),(max-height:649px){
+ .hr-response-panel>#response-navigation{position:fixed;inset:auto .7rem .7rem auto;z-index:8;border:0;background:transparent;padding:0}
+ #jump-system-model{background:var(--paper);box-shadow:0 .16rem .5rem #0003}
+}
+
+/* Transfer Studio: split source alignment from saved output processing. */
+#web-rew-room-gain .hr-rew-processing-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:stretch}
+#web-rew-room-gain .hr-rew-processing-grid.hr-rew-processing-single{grid-template-columns:minmax(0,1fr)}
+#web-rew-room-gain .hr-rew-process-card:last-child{grid-column:auto}
+#web-rew-room-gain .hr-rew-process-card h4{font-size:var(--hr-format-size-section);color:var(--hr-format-text);margin-bottom:.1rem}
+#web-rew-room-gain .hr-rew-processing-label{font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label);color:var(--hr-format-secondary)}
+#web-rew-room-gain .hr-rew-processing-divider{border-top:1px solid var(--line);padding-top:.4rem;margin-top:.1rem}
+#web-rew-room-gain .hr-rew-process-card .hr-rew-smoothing{grid-template-columns:minmax(0,1fr)}
+#web-rew-room-gain .hr-rew-match-actions{margin-top:.08rem;align-items:center;gap:.35rem}
+#web-rew-room-gain .hr-rew-assistance{gap:.3rem;flex-wrap:wrap}
+#web-rew-room-gain .hr-rew-match-notice{color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption);line-height:1.3}
+#web-rew-room-gain .hr-rew-match-notice[hidden]{display:none}
+#web-rew-room-gain .hr-rew-range-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+@media(max-width:760px){
+ #web-rew-room-gain .hr-rew-processing-grid,#web-rew-room-gain .hr-rew-processing-grid.hr-rew-processing-single{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Local files enter the same Studio, without any REW API connection. */
+#web-rew-room-gain .hr-rew-selection input[type=file]{width:100%;min-width:0;max-width:100%;font-size:var(--hr-format-size-label)}
+
+/* Compact Studio uses available viewport height instead of a fixed empty
+   shell. Normal desktop keeps both trace panels visible; shorter/narrower
+   layouts can still scroll naturally without clipped controls. */
+#web-rew-room-gain,#web-rew-room-gain.hr-rew-offline{height:auto;min-height:0;max-height:calc(100dvh - 1rem)}
+#web-rew-room-gain.hr-rew-expanded,#web-rew-room-gain.hr-rew-offline.hr-rew-expanded{height:auto;max-height:calc(100dvh - 1rem)}
+#web-rew-room-gain .hr-rew-room-form{min-height:0;max-height:calc(100dvh - 3.2rem);gap:.4rem}
+#web-rew-room-gain .hr-rew-room-form>.hr-rew-studio-title,#web-rew-room-gain .hr-rew-room-form>.editor-actions{flex:none}
+#web-rew-room-gain .hr-rew-route-panel{gap:.45rem;min-height:0;overflow:auto;overscroll-behavior:contain;flex:0 1 auto}
+#web-rew-room-gain .hr-rew-route-panel>*{flex:none}
+#web-rew-room-gain .hr-rew-title-actions{display:flex;align-items:center;justify-content:flex-end;gap:.65rem;flex-wrap:wrap}
+#web-rew-room-gain .hr-rew-title-actions button{font-size:var(--hr-format-size-body);padding:.2rem .45rem;white-space:nowrap}
+#web-rew-room-gain .hr-rew-workspace{gap:.45rem}
+#web-rew-room-gain .hr-rew-studio-sources{padding:.35rem .55rem;gap:.3rem}
+#web-rew-room-gain .hr-rew-process-card{padding:.4rem .5rem;gap:.32rem}
+#web-rew-room-gain .hr-rew-process-card h4{margin:0}
+#web-rew-room-gain .hr-rew-source-group,#web-rew-room-gain .hr-rew-match-group{display:grid;align-content:start;gap:.34rem;min-width:0}
+#web-rew-room-gain .hr-rew-match-group{border-top:1px solid var(--line);padding-top:.35rem}
+#web-rew-room-gain .hr-rew-room-form>.editor-actions{position:static;margin-top:.1rem;border-top:1px solid var(--line);padding-top:.35rem}
+@media(min-width:1200px) and (min-height:780px){
+ #web-rew-room-gain .hr-rew-processing-grid:not(.hr-rew-processing-single){grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}
+ #web-rew-room-gain .hr-rew-measurement-processing{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1fr);align-content:start;gap:.35rem .5rem}
+ #web-rew-room-gain .hr-rew-measurement-processing h4{grid-column:1/-1}
+ #web-rew-room-gain .hr-rew-match-group{border-top:0;border-left:1px solid var(--line);padding:.02rem 0 0 .5rem}
+ #web-rew-room-gain .hr-rew-measurement-processing .hr-rew-smooth-control{display:flex;flex-wrap:wrap;align-items:end;gap:.25rem}
+ #web-rew-room-gain .hr-rew-measurement-processing .hr-rew-smooth-control>label{flex:1 1 12rem;width:auto}
+ #web-rew-room-gain .hr-rew-measurement-processing .hr-rew-smart-inline{flex-wrap:wrap}
+}
+
+/* Match bounds are one small control group, not independent expanding
+   columns. The numeric inputs and their Pick/spinners retain their sizes. */
+#web-rew-room-gain .hr-rew-match-mode-offset,#web-rew-room-gain .hr-rew-bounds-pair{
+ display:flex;flex-wrap:wrap;align-items:end;justify-content:flex-start;gap:.45rem
+}
+#web-rew-room-gain .hr-rew-match-mode-offset>label,
+#web-rew-room-gain .hr-rew-bounds-pair>label{
+ display:grid;gap:.17rem;min-width:0;flex:0 0 auto;font-size:var(--hr-format-size-caption)
+}
+#web-rew-room-gain .hr-rew-match-mode-row select{width:7.5rem;min-width:0;max-width:100%}
+#web-rew-room-gain .hr-rew-match-band-fields{display:block;min-width:0}
+#web-rew-room-gain .hr-rew-match-band-fields>label:not([hidden]){width:max-content;max-width:100%}
+#web-rew-room-gain .hr-rew-bounds-pair[hidden]{display:none!important}
+#web-rew-room-gain .hr-rew-range-fields.hr-rew-bounds-pair{display:flex}
+#web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control{
+ display:flex;flex-wrap:wrap;align-items:end;gap:.3rem
+}
+#web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label,
+#web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label:has(>select.hr-smart-selected){
+ display:grid;grid-template-columns:minmax(0,max-content) 8.25rem;align-items:center;
+ flex:0 1 auto;gap:.35rem;width:auto;max-width:100%
+}
+#web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label select,
+#web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label select.hr-smart-selected{
+ width:8.25rem;min-width:8.25rem;max-width:100%;box-sizing:border-box
+}
+#web-rew-room-gain .hr-rew-match-actions button{font-size:var(--hr-format-size-body);padding-inline:.38rem}
+@media(max-width:430px){
+ #web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label,
+ #web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label:has(>select.hr-smart-selected){grid-template-columns:1fr}
+}
+
+/* Compact local import route menu and native folder/file selectors. */
+.hr-room-import-anchor{position:relative;display:inline-flex}
+#web-rew-room-gain .hr-rew-local-file-row{display:grid;gap:.2rem;min-width:0;font-size:var(--hr-format-size-label)}
+#web-rew-room-gain .hr-rew-local-source-controls{display:flex;align-items:end;gap:.3rem;min-width:0}
+#web-rew-room-gain .hr-rew-local-source-controls select{flex:1 1 auto;min-width:0;width:100%}
+#web-rew-room-gain .hr-rew-local-source-controls button{flex:none;white-space:nowrap;font-size:var(--hr-format-size-body)}
+#web-rew-room-gain .hr-rew-local-folder-notice{margin:0;font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+
+/* Phase is a separate degree axis at the right-hand edge, inside the
+   existing SVG footprint so both Studio graph X coordinates stay aligned. */
+#web-rew-room-gain .hr-rew-phase-menu-format{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.35rem;font-size:var(--hr-format-size-label);padding:.22rem .18rem}
+#web-rew-room-gain .hr-rew-phase-menu-format select{min-width:6.5rem}
+.hr-rew-phase-axis-rule{stroke:var(--muted);stroke-width:.8;opacity:.8;vector-effect:non-scaling-stroke}
+.hr-rew-phase-axis-label{font:11px system-ui,sans-serif;fill:var(--hr-theme-plot-ink,var(--ink));stroke:var(--hr-theme-plot-bg,var(--paper));stroke-width:3;paint-order:stroke;stroke-linejoin:round}
+.hr-rew-phase-axis-caption{font-size:10px;fill:var(--muted)}
+.hr-rew-a-phase{stroke:#cf7655}.hr-rew-b-phase{stroke:#428cc7}.hr-rew-t-phase{stroke:#40a888}
+.hr-rew-cursor-dot.hr-cursor-hollow.hr-rew-a-phase{stroke:#cf7655}.hr-rew-cursor-dot.hr-cursor-hollow.hr-rew-b-phase{stroke:#428cc7}.hr-rew-cursor-dot.hr-cursor-hollow.hr-rew-t-phase{stroke:#40a888}
+#web-rew-room-gain .hr-rew-display-empty{display:grid;place-items:center;min-height:12rem;text-align:center;color:var(--hr-format-secondary);font-size:var(--hr-format-size-label);padding:1rem}
+
+/* Compact numeric boxes must show their legal endpoint digits. Studio's
+   custom spinner buttons remain; remove only the Smart input's duplicate
+   native gutter, which clipped "100" in the three-character control. */
+#web-rew-room-gain .hr-rew-smart-inline label{
+ width:max(3.25rem,4.8ch);min-width:max(3.25rem,4.8ch)
+}
+#web-rew-room-gain .hr-rew-smart-inline input[type=number]{
+ appearance:textfield;-moz-appearance:textfield;box-sizing:border-box;
+ min-width:3ch;width:100%;padding-inline:.23rem;text-align:center;
+ font-variant-numeric:tabular-nums
+}
+#web-rew-room-gain .hr-rew-smart-inline input[type=number]::-webkit-inner-spin-button,
+#web-rew-room-gain .hr-rew-smart-inline input[type=number]::-webkit-outer-spin-button{
+ -webkit-appearance:none;margin:0
+}
+/* Other compact joined numeric inputs already omit native spinners.
+   Permit exact bounds/values to scroll within the input, not into the unit. */
+html :is(#editor,#wizard,#web-signal,#web-xmax,.hr-axis-dialog,#app-settings) input[type=number]{
+ font-variant-numeric:tabular-nums;max-width:100%;box-sizing:border-box
+}
+
+/* Driver-family browser deliberately shares the normal two-pane libraries. */
+.hr-driver-ungrouped-toggle{display:inline-flex;align-items:center;gap:.3rem;font-size:var(--hr-format-size-caption);white-space:nowrap;cursor:pointer}
+.hr-driver-ungrouped-toggle>input{margin:0;flex:none}
+.hr-driver-view-row{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
+.hr-driver-view-toggle{display:flex;align-items:stretch;gap:0;border:1px solid var(--line-strong);border-radius:var(--hr-control-radius);overflow:hidden}
+html .hr-driver-view-toggle>button{font-size:var(--hr-format-size-body);min-height:1.55rem;padding:.12rem .45rem;border:0;border-radius:0;box-shadow:none}
+html .hr-driver-view-toggle>button+button{border-inline-start:1px solid var(--line)}
+html .hr-driver-view-toggle>button[aria-pressed=true]{background:var(--hr-theme-plot-button-on,var(--surface));color:var(--hr-theme-plot-button-ink,var(--ink))}
+.hr-driver-view-toggle button:focus-visible{outline-offset:-2px}
+.hr-driver-variant-field{display:grid;gap:.2rem;font-size:var(--hr-format-size-label);color:var(--hr-format-secondary);min-width:0}
+.hr-driver-variant-field select{width:100%;min-width:0}
+.hr-driver-identity-specs{border-bottom:1px solid var(--line);padding-bottom:.4rem}
+.hr-driver-identity-specs dd{overflow-wrap:anywhere}
+.hr-driver-metadata-dialog .hr-driver-metadata-fields{display:grid;gap:.4rem;padding:.4rem .65rem .65rem;border:1px solid var(--line);border-radius:var(--hr-control-radius)}
+.hr-driver-metadata-fields .hr-driver-metadata-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:.5rem;align-items:center;font-size:var(--hr-format-size-caption)}
+.hr-driver-metadata-row :is(input,select){min-width:0;width:100%;box-sizing:border-box}
+.hr-driver-metadata-fields p{font-size:var(--hr-format-size-caption);margin:.15rem 0 0}
+@media(max-width:480px){.hr-driver-metadata-fields .hr-driver-metadata-row{grid-template-columns:minmax(0,1fr);gap:.2rem}}
+
+/* Measurement selection is a compact, badge-aware select-only combobox. */
+.hr-driver-variant-dropdown{position:relative;min-width:0}
+html .hr-driver-variant-trigger{width:100%;min-width:0;display:flex;align-items:center;gap:.3rem;padding:.26rem .4rem;text-align:left;color:var(--hr-theme-input-text,var(--ink));background:var(--hr-theme-input,var(--paper));border:1px solid var(--line-strong);border-radius:var(--hr-control-radius);box-shadow:none;font:inherit}
+html .hr-driver-variant-trigger:hover:not(:disabled){background:var(--hr-theme-input,var(--paper))}
+.hr-driver-variant-trigger:focus-visible,.hr-driver-variant-trigger[aria-expanded=true]{outline:1px solid var(--accent);outline-offset:1px}
+.hr-driver-variant-text{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr-driver-variant-number{font-size:var(--hr-format-size-caption);white-space:nowrap;color:var(--hr-format-secondary)}
+.hr-driver-variant-caret{width:.42rem;height:.42rem;flex:none;margin:0 .15rem 0 .25rem;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg) translateY(-.12rem)}
+.hr-driver-variant-trigger[aria-expanded=true] .hr-driver-variant-caret{transform:rotate(225deg) translateY(-.12rem)}
+.hr-driver-variant-popup{position:absolute;inset:100% 0 auto;z-index:40;max-height:15rem;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--hr-theme-menu-bg,var(--paper));color:var(--hr-theme-menu-ink,var(--ink));border:1px solid var(--line-strong);border-radius:var(--hr-control-radius);box-shadow:0 .3rem .9rem var(--hr-theme-menu-shadow,#0004);padding:.18rem}
+.hr-driver-variant-popup[popover]{position:fixed;inset:auto;margin:0}
+.hr-driver-variant-popup[hidden],.hr-driver-variant-popup[popover]:not(:popover-open){display:none!important}
+.hr-driver-variant-option{display:flex;align-items:center;gap:.3rem;min-width:0;padding:.28rem .35rem;border-radius:var(--hr-control-radius);cursor:pointer}
+.hr-driver-variant-option[aria-selected=true]{box-shadow:inset 2px 0 var(--accent);background:var(--hr-theme-plot-button-on,var(--surface))}
+.hr-driver-variant-option[data-active=true]{background:var(--hr-theme-menu-hover,var(--surface))}
+@media(forced-colors:active){.hr-driver-variant-option[data-active=true]{outline:1px solid Highlight}}
+
+/* Shared library studio frame. Browsing and selected details scroll independently;
+   the header and actions keep their position while selections change. */
+.hr-room-library.hr-driver-database-dialog[open]{
+  box-sizing:border-box;height:min(39rem,calc(100dvh - 1.5rem));
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+}
+.hr-room-library .hr-room-library-body{min-height:0;align-items:start;margin:.55rem 0}
+.hr-room-library .hr-room-library-browse{align-self:stretch;min-height:0}
+.hr-room-library .hr-driver-picker-wrap{display:flex;flex-direction:column;min-height:0;flex:1 1 0}
+.hr-room-library .hr-room-library-browse .hr-room-library-list{height:auto;max-height:none;min-height:0;flex:1 1 0}
+.hr-room-library .hr-room-library-selected{align-self:start;max-height:100%;box-sizing:border-box;min-height:0;gap:.4rem;padding:.5rem .6rem}
+.hr-room-library:not(.hr-driver-library) .hr-room-library-selected{overflow:auto;scrollbar-gutter:stable}
+.hr-room-library:not(.hr-driver-library) .hr-room-profile-detail{flex:0 0 auto;max-height:none;overflow:visible}
+.hr-driver-library .hr-driver-library-detail{flex:0 1 auto;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
+.hr-room-library .hr-room-library-selected .hr-room-library-management{flex:none;margin-top:0}
+.hr-room-library .hr-room-profile-name{margin:0 0 .18rem;font-size:var(--hr-format-size-section);line-height:1.25}
+.hr-room-library .hr-room-profile-badges{margin-bottom:.25rem;gap:.25rem}
+.hr-room-library .hr-room-profile-specs{gap:.16rem .46rem;margin:.28rem 0;font-size:var(--hr-format-size-label);line-height:1.25}
+.hr-driver-library .hr-driver-identity-specs{padding-bottom:.3rem}
+.hr-driver-library .hr-room-library-selected .hr-driver-primary-specs{
+  grid-template-columns:minmax(2.5rem,auto) minmax(0,1fr) minmax(2.5rem,auto) minmax(0,1fr);
+  column-gap:.4rem;row-gap:.25rem;margin:.3rem 0 .35rem;align-items:baseline;
+}
+.hr-driver-library .hr-driver-primary-specs dd{font-variant-numeric:tabular-nums}
+.hr-driver-library .hr-driver-library-more{margin-top:.22rem;padding-top:.24rem}
+.hr-driver-library .hr-driver-library-detail>.editor-muted{margin:.25rem 0;font-size:var(--hr-format-size-caption)}
+.hr-driver-library .hr-driver-variant-field{flex:none}
+.hr-driver-library .hr-driver-source-alias{border-top:1px solid var(--line);padding-top:.3rem;color:var(--hr-format-secondary)}
+@media(max-width:420px){
+  .hr-driver-library .hr-room-library-selected .hr-driver-primary-specs{grid-template-columns:minmax(0,auto) minmax(0,1fr)}
+}
+/* Small screens can scroll the whole constrained dialog instead of clipping
+   either pane; each result list still has its own usable scroll region. */
+@media(max-width:640px),(max-height:520px){
+  .hr-room-library.hr-driver-database-dialog[open]{display:block;overflow:auto}
+  .hr-room-library .hr-room-library-body{min-height:0}
+  .hr-room-library .hr-driver-picker-wrap{flex:initial}
+  .hr-room-library .hr-room-library-browse .hr-room-library-list{height:clamp(9rem,28vh,15rem);flex:initial}
+  .hr-room-library .hr-room-library-selected{max-height:none;overflow:visible;scrollbar-gutter:auto}
+  .hr-driver-library .hr-driver-library-detail{max-height:none;overflow:visible;scrollbar-gutter:auto}
+}
+
+/* Adaptive grouped-series choices use the existing compact measurement
+   control styling; singleton revision and size branches stay out of view. */
+.hr-driver-library .hr-driver-hierarchy-field{display:flex;align-items:end;gap:.45rem;min-width:0;flex:none}
+.hr-driver-library .hr-driver-hierarchy-field>.hr-driver-variant-field{min-width:0;flex:1 1 0}
+.hr-driver-library .hr-driver-hierarchy-field[hidden],.hr-driver-library .hr-driver-hierarchy-field>[hidden]{display:none!important}
+.hr-driver-metadata-dialog .hr-driver-brand-template{border:1px solid var(--line);border-radius:var(--hr-control-radius);padding:.3rem .65rem;margin:.5rem 0}
+.hr-driver-brand-template>summary{cursor:pointer;font-size:var(--hr-format-size-body);color:var(--hr-format-secondary)}
+.hr-driver-brand-template-fields{display:grid;gap:.4rem;padding:.45rem 0 .2rem}
+.hr-driver-brand-template-fields>button{justify-self:start;font-size:var(--hr-format-size-body)}
+.hr-driver-brand-template-fields .hr-driver-metadata-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:.5rem;align-items:center;font-size:var(--hr-format-size-caption)}
+
+
+/* Anchored destructive confirmation: explicit action, no modal overlay. */
+.hr-confirm-popover{
+ position:fixed;inset:auto;margin:0;z-index:24;box-sizing:border-box;
+ width:max-content;max-width:min(19rem,calc(100vw - 16px));padding:.48rem;
+ border:1px solid var(--line-strong);border-radius:var(--hr-surface-radius,4px);
+ background:var(--panel);color:var(--hr-format-text);box-shadow:0 .18rem .5rem #0005
+}
+.hr-confirm-popover[hidden],.hr-confirm-popover[popover]:not(:popover-open){display:none!important}
+.hr-confirm-description{margin:0 0 .4rem;font-size:var(--hr-format-size-caption);overflow-wrap:anywhere}
+.hr-confirm-actions{display:flex;justify-content:flex-end;gap:.3rem;flex-wrap:wrap}
+.hr-confirm-actions button{font-size:var(--hr-format-size-body);padding:.28rem .55rem}
+.hr-confirm-actions .hr-destructive-action{color:var(--hr-theme-error,var(--error))}
+
+/* Save As replacement uses the same compact record rows as the library. */
+#save-as-existing[hidden],#save-as-target[hidden],#save-as-target-label[hidden]{display:none!important}
+#save-as-existing{display:grid;gap:.3rem;min-width:0}
+#save-as-existing .hr-driver-picker-labels{display:grid;gap:.12rem;min-width:0;flex:1}
+#save-as-existing .hr-driver-picker-primary{display:flex;align-items:center;gap:.35rem;min-width:0}
+#save-as-existing .hr-driver-picker-option{padding-block:.38rem}
+#save-as-existing .hr-driver-picker-secondary{font-size:var(--hr-format-size-caption);line-height:1.25;color:var(--hr-format-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#save-as-existing .hr-driver-picker-list{min-height:6rem;max-height:12rem}
+
+/* Source mode is fixed for a two-file import and saved edit; only REW
+   exposes its source-mode selector. Keep the preview/graph geometry intact. */
+#web-rew-room-gain .hr-rew-source-header[hidden],
+#web-rew-room-gain .hr-rew-local-folder-notice[hidden],
+.hr-room-library .hr-room-profile-detail[hidden],
+.hr-room-library .hr-room-library-management[hidden]{display:none!important}
+
+
+/* Context-dependent tuning/advisories don't resize the Studio or plots. */
+#web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.3rem
+}
+#web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label,
+#web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label:has(>select.hr-smart-selected){
+ grid-template-columns:minmax(0,1fr) minmax(4.8rem,8.25rem);width:100%;min-width:0
+}
+#web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label select,
+#web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label select.hr-smart-selected{
+ width:100%;min-width:0;max-width:100%
+}
+#web-rew-room-gain .hr-rew-smart-tune{font-size:var(--hr-format-size-caption);padding-inline:.4rem}
+#web-rew-room-gain .hr-rew-smart-tune[data-available="false"]{visibility:hidden}
+#web-rew-room-gain .hr-rew-context-popover{
+ position:fixed;inset:auto;margin:0;z-index:20;box-sizing:border-box;
+ width:max-content;max-width:calc(100vw - 16px);padding:.45rem .5rem;
+ background:var(--panel);color:var(--hr-format-text);border:1px solid var(--line-strong);
+ border-radius:var(--hr-control-radius);box-shadow:0 .2rem .6rem #0005
+}
+#web-rew-room-gain .hr-rew-context-popover[hidden],
+#web-rew-room-gain .hr-rew-context-popover[popover]:not(:popover-open){display:none!important}
+#web-rew-room-gain .hr-rew-smart-inline.hr-rew-context-popover{display:flex;align-items:end;flex-wrap:wrap}
+#web-rew-room-gain .hr-rew-smart-inline.hr-rew-context-popover label{width:4.1rem;min-width:4.1rem}
+#web-rew-room-gain .hr-rew-warning-box{flex:none}
+#web-rew-room-gain .hr-rew-warning-popover{width:min(24rem,calc(100vw - 16px))}
+#web-rew-room-gain .hr-rew-warning-popover .hr-rew-advisory{margin:0;border:0;padding:0}
+@media(max-width:430px){
+ #web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label,
+ #web-rew-room-gain .hr-rew-smoothing .hr-rew-smooth-control>label:has(>select.hr-smart-selected){grid-template-columns:minmax(0,1fr)}
+}
+
+/* Full chamber-dimension labels need a slightly wider lane. Widen only
+   groups containing these selectors so the adjoining values stay aligned;
+   leave the unrelated port, radiation and horn-path controls untouched. */
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] :is(.editor-direct-group:has(.editor-chamber-dimension-mode),.editor-enclosure-groups:has(>.editor-direct-setting .editor-chamber-dimension-mode)){
+  --hr-enclosure-label:7.2rem;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-field>select.editor-chamber-dimension-mode{
+  width:100%;max-width:100%;min-width:0;padding-inline:.25rem 1rem;
+}
+@container hr-controls (max-width:15rem){
+  html #editor .editor-inspector-panel[id$="-inspector-enclosure"] :is(.editor-direct-group:has(.editor-chamber-dimension-mode),.editor-enclosure-groups:has(>.editor-direct-setting .editor-chamber-dimension-mode)){
+    --hr-enclosure-label:3.7rem;
+  }
+  html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-field.editor-numeric-field:not(.editor-numeric-table-field):has(>select.editor-chamber-dimension-mode):not(.editor-enclosure-topology-row *):not(.editor-geometry-grid *):not(.editor-arrangement-table *){
+    grid-template-columns:minmax(0,1fr);
+  }
+  html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-field>select.editor-chamber-dimension-mode{
+    max-width:min(7.2rem,100%);
+  }
+}
+
+
+/* Only the action area changes in temporary Record Library save mode. */
+.hr-record-library-save-mode .hr-room-library-selected{gap:.4rem;min-height:0}
+.hr-record-library-save-mode .hr-record-library-detail{flex:1;min-height:0;max-height:11rem;overflow:auto}
+.hr-record-library-save-fields{display:grid;gap:.35rem;border:0;border-top:1px solid var(--line);padding:.35rem 0 0;margin:0;min-width:0}
+.hr-record-library-save-fields legend{font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-label);color:var(--hr-format-secondary)}
+.hr-record-library-save-fields label{display:grid;gap:.18rem;min-width:0;font-size:var(--hr-format-size-label)}
+.hr-record-library-save-fields :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0}
+.hr-record-library-save-fields textarea{resize:vertical;min-height:4rem}
+.hr-record-library-save-reason{font-size:var(--hr-format-size-caption);margin:0}
+
+.hr-record-library-save-mode .hr-room-library-management[hidden]{display:none!important}
+
+/* Experimental library browsing. Tile display never changes dialog widths,
+   list/detail selection, or the ordinary list rows. */
+.hr-library-layout-row{display:flex;align-items:center;justify-content:space-between;gap:.35rem;min-width:0;flex-wrap:wrap}
+.hr-library-layout-toggle{display:flex;flex:none;align-items:stretch;border:1px solid var(--line-strong);border-radius:var(--hr-control-radius);overflow:hidden;margin-inline-start:auto}
+html .hr-library-layout-toggle>button{font-size:var(--hr-format-size-body);min-height:1.55rem;padding:.12rem .45rem;border:0;border-radius:0;box-shadow:none}
+html .hr-library-layout-toggle>button+button{border-inline-start:1px solid var(--line)}
+html .hr-library-layout-toggle>button[aria-pressed=true]{background:var(--hr-theme-plot-button-on,var(--surface));color:var(--hr-theme-plot-button-ink,var(--ink))}
+.hr-library-layout-toggle button:focus-visible{outline-offset:-2px}
+.hr-library-thumb-brand-select{min-width:0;max-width:65%;font-size:var(--hr-format-size-body)}
+.hr-room-library .hr-library-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9rem),1fr));grid-auto-rows:minmax(min-content,max-content);align-content:start;gap:.4rem;padding:.4rem;scrollbar-gutter:stable}
+.hr-room-library .hr-library-tiles>.hr-driver-picker-option{
+ display:flex;flex-wrap:wrap;align-content:start;align-items:center;gap:.22rem .28rem;min-width:0;padding:.3rem;
+ border:1px solid var(--line);border-radius:var(--hr-control-radius);background:var(--paper);cursor:pointer
+}
+.hr-room-library .hr-library-tiles>.hr-driver-picker-option:hover{background:var(--hr-theme-button-hover,var(--surface))}
+.hr-room-library .hr-library-tiles>.hr-driver-picker-option[aria-selected=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--hr-theme-plot-button-on,var(--surface))}
+.hr-room-library .hr-library-tiles>.hr-driver-picker-option>.hr-driver-picker-name,
+.hr-room-library .hr-library-tiles .hr-driver-picker-labels{flex:1 0 100%;font-size:var(--hr-format-size-label);min-width:0}
+.hr-room-library .hr-library-tiles .hr-driver-picker-name{font-weight:var(--hr-format-weight-label);white-space:normal;overflow-wrap:anywhere;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.hr-room-library .hr-library-tiles .hr-driver-picker-primary{flex-wrap:wrap;gap:.2rem;align-items:flex-start}
+.hr-room-library .hr-library-tiles .hr-driver-picker-secondary{font-size:var(--hr-format-size-caption);white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.hr-room-library .hr-library-tiles>.hr-library-empty-state{grid-column:1/-1}
+.hr-library-thumbnail{flex:1 0 100%;min-width:0;height:4.5rem;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line);border-radius:var(--hr-control-radius);background:var(--hr-theme-input,var(--paper));color:var(--hr-format-text)}
+.hr-library-thumbnail>svg{width:100%;height:100%;display:block;overflow:hidden}
+.hr-library-thumbnail-empty{font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary);text-align:center;padding:.25rem}
+.hr-library-thumb-driver{align-items:flex-start;padding:.35rem .45rem;box-sizing:border-box}
+.hr-library-brand{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+.hr-library-model-banner{max-width:100%;font-size:var(--hr-format-size-section);line-height:1.15;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.hr-room-thumb-grid{stroke:var(--line);stroke-width:.75;vector-effect:non-scaling-stroke}
+.hr-room-thumb-curve{stroke:var(--accent);stroke-width:1.25;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.hr-thumb-topology-edge{stroke:var(--muted);stroke-width:1.2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.hr-thumb-topology-edge.hr-thumb-duct{stroke-width:2.4}
+.hr-thumb-topology-node{fill:var(--paper);stroke:var(--ink);stroke-width:1.1;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.hr-thumb-driver-cone{fill:var(--accent);stroke:none}
+
+/* Modern port calculation choice: a native exclusive radio in each
+   existing field-label slot. The numeric/unit/slider lane is unchanged. */
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-modern-port-choice{
+  display:flex;align-items:center;gap:.28rem;min-width:0;max-width:100%;margin:0;
+  font-size:var(--hr-format-size-label);line-height:1.2;cursor:pointer;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-modern-port-calculate{
+  flex:none;width:.85rem;height:.85rem;margin:0;accent-color:var(--accent);cursor:pointer;
+}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-modern-port-choice>span{min-width:0;overflow-wrap:anywhere}
+html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-modern-port-choice:has(input:checked)>span{
+  color:var(--hr-format-secondary);
+}
+
+.hr-confirm-actions button[hidden]{display:none!important}
+
+/* Shared library workspace language, and a short non-blocking experimental note. */
+.hr-room-library :is(.hr-room-profile-name,.hr-driver-library-detail .hr-room-profile-name){font-size:var(--hr-format-size-section);font-weight:var(--hr-format-weight-label);line-height:1.35;margin:0 0 .25rem}
+.hr-room-library .hr-driver-picker-option{font-size:var(--hr-format-size-label);padding-block:.38rem}
+.hr-room-library :is(.hr-room-profile-specs,.hr-driver-identity-specs){font-size:var(--hr-format-size-label)}
+.hr-room-library .hr-badge{font-size:var(--hr-format-size-caption);line-height:1.25;letter-spacing:.025em}
+.hr-save-method{display:grid;grid-template-columns:1fr 1fr;gap:.3rem}
+.hr-save-method button[aria-pressed=true]{border-color:var(--accent);background:var(--hr-theme-plot-button-on,var(--surface));font-weight:var(--hr-format-weight-label)}
+.hr-room-library-update,[data-library-state=updated],[data-library-state=missing]{color:var(--hr-theme-warning-ink,#af8237)}
+.hr-room-library-update{font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-label)}
+html #editor .hr-port-nominal-warning{position:relative;color:var(--hr-theme-warning-ink,#af8237)}
+html #editor .hr-port-nominal-warning :is(input,select,.hr-modern-port-choice){color:var(--hr-theme-warning-ink,#af8237);accent-color:var(--hr-theme-warning-ink,#af8237)}
+html #editor .hr-experimental-note{display:inline-grid;flex:none;place-items:center;border:1px solid currentColor;border-radius:50%;width:1rem;height:1rem;padding:0;color:var(--hr-theme-warning-ink,#af8237);font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-title);line-height:1}
+.hr-experimental-note-popover{position:fixed;margin:0;inset:auto;max-width:14rem;padding:.55rem;border:1px solid var(--line);border-radius:.3rem;background:var(--surface);color:var(--text);font-size:var(--hr-format-size-caption);line-height:1.35}
+.hr-library-entry-actions{display:flex;align-items:center;justify-content:flex-end;gap:.35rem;min-height:1.6rem}
+.hr-library-entry-menu-trigger{line-height:1;padding:0 .35rem;min-width:1.7rem;height:1.6rem;font-size:1.1rem}
+.hr-library-bulk-actions{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center;font-size:var(--hr-format-size-caption)}
+.hr-library-bulk-actions[hidden]{display:none!important}
+.hr-library-bulk-check{width:1rem;height:1rem;flex:0 0 auto;accent-color:var(--accent)}
+.hr-library-bulk-mode .hr-driver-picker-option{cursor:default}
+.hr-record-library-save-fields .hr-library-entry-actions{min-height:0}
+.hr-workspace-switch-line{display:flex;align-items:center;gap:.35rem}
+.hr-workspace-switch-line .hr-workspace-switch-row{flex:1;min-width:0}
+.hr-workspace-switch-line>button:last-child:not(.hr-workspace-switch-row){font-size:var(--hr-format-size-body);flex:none}
+.hr-workspace-rename{display:flex;width:100%;gap:.35rem}
+.hr-workspace-rename input{flex:1;min-width:0}
+.hr-workspace-switch-line .hr-workspace-switch-row{display:grid;gap:.15rem;text-align:left;justify-items:start}
+.hr-workspace-switch-line .hr-workspace-switch-row :is(span,small){max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workshop · Component catalog</title>
+<link rel="stylesheet" href="style.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="desk-dark.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="web-theme.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="visuals.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="ui-spacing.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="web-context-menu.css?v=0f262d1db28bbf17">
+<link rel="stylesheet" href="format-system.css?v=0f262d1db28bbf17">
+<style>
+html:has(body.format-catalog-page){height:auto;min-height:100%;overflow-y:auto;overflow-x:hidden}
+html body.format-catalog-page{display:block;height:auto;min-height:100dvh;overflow:visible}
+.format-catalog-page .catalog{box-sizing:border-box}
+.catalog-reorder-row{display:flex;align-items:center;gap:var(--hr-space-sm);padding:var(--hr-space-xs);border:1px solid var(--line);border-radius:var(--hr-control-radius)}
+#reorder-example,#component-change-history{display:grid;gap:var(--hr-space-sm)}
+.catalog-history-row{display:grid;grid-template-columns:4rem 1fr;align-items:start;gap:var(--hr-space-md);border-top:1px solid var(--line);padding-block:var(--hr-space-sm)}
+.catalog-history-row ul{margin:0;padding-inline-start:1rem}
+
+.catalog{width:min(calc(100% - 2rem),66rem);max-width:none;margin:auto;padding:var(--hr-space-xl);display:grid;gap:var(--hr-space-lg)}
+.catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--hr-space-lg)}
+.catalog-card{background:var(--paper);border:1px solid var(--line);border-radius:var(--hr-surface-radius);padding:var(--hr-space-xl);min-width:0;display:grid;gap:var(--hr-space-md);align-content:start}
+.catalog-nav{display:flex;flex-wrap:wrap;gap:var(--hr-space-md);margin-top:var(--hr-space-sm)}
+.catalog-nav a{font-size:var(--hr-format-size-label);text-decoration:none;padding:var(--hr-space-xs) var(--hr-space-sm);border:1px solid var(--hr-format-divider);border-radius:var(--hr-control-radius)}
+#palette-sections{display:grid;gap:var(--hr-space-xs)}
+.catalog-palette-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:var(--hr-space-sm);padding:var(--hr-space-sm) 0}
+.catalog-swatch{display:grid;grid-template-columns:1.5rem 1fr;gap:var(--hr-space-xs);align-items:center;font-size:var(--hr-format-size-caption)}
+.catalog-swatch span:first-child{display:block;width:1.5rem;height:1.5rem;border:1px solid var(--hr-format-divider);border-radius:var(--hr-control-radius)}
+.catalog-swatch small{display:block}
+.catalog-table-scroll{overflow-x:auto;min-width:0}
+.catalog-format-table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums;font-size:var(--hr-format-size-label)}
+.catalog-format-table :is(th,td){padding:var(--hr-space-sm) var(--hr-space-xs);border-bottom:1px solid var(--hr-format-divider);white-space:nowrap}
+.catalog-format-table th{color:var(--hr-format-secondary);font-weight:var(--hr-format-weight-label)}
+.catalog-reorder-row{position:relative;transition:transform 120ms ease}
+.catalog-reorder-row.catalog-dragging{z-index:3;transition:none;opacity:1;background:var(--hr-format-raised);box-shadow:var(--hr-format-modal-shadow)}
+.catalog-card h2{font-size:var(--hr-format-size-section)}
+.catalog-row{display:flex;align-items:center;justify-content:space-between;gap:var(--hr-space-md);flex-wrap:wrap}
+.catalog-card .hr-format-unit{display:inline-flex}.catalog-card .hr-format-unit input{width:5rem}
+.catalog-card label{display:grid;gap:var(--hr-space-xs);font-size:var(--hr-format-size-label)}
+.catalog-card .hr-driver-picker-list{max-height:12rem;overflow:auto;min-width:0;width:100%}
+.catalog-card.hr-room-library{width:auto!important;max-width:100%;min-width:0;padding:var(--hr-space-xl);overflow:visible}
+#library-sample,.catalog-card .hr-library-toolbar,.catalog-card .hr-driver-picker-wrap{width:100%;min-width:0;max-width:100%}
+.catalog-card .hr-driver-picker-labels{display:grid;gap:var(--hr-space-2xs);flex:1;min-width:0}
+.catalog-card .hr-driver-picker-primary{display:flex;gap:var(--hr-space-xs);align-items:center;min-width:0}
+.catalog-card .hr-format-unit>input[type=number]{border:0;box-shadow:none;height:calc(var(--hr-control-height) - 2px);min-height:0}
+@media(max-width:640px){.catalog-grid{grid-template-columns:minmax(0,1fr)}}
+.catalog-card .hr-format-menu{background:var(--panel);border:1px solid var(--line)}
+.catalog-card .hr-format-menu button{width:100%;text-align:left}
+.catalog-card .hr-format-experimental-warning{justify-self:start}
+.token-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(6rem,1fr));gap:var(--hr-space-md)}
+.token-grid div{background:var(--panel);padding:var(--hr-space-sm);border-radius:var(--hr-control-radius);font:var(--hr-format-size-caption) ui-monospace,monospace}
+</style></head>
+<body class="format-catalog-page">
+<header class="app-bar"><div class="identity"><h1>Workshop</h1><span>Component catalog</span></div><span></span><div class="toolbar"><button id="theme" type="button">Light theme</button><a href="index.html">Open Workshop</a></div></header>
+<main class="catalog">
+ <header><h1>Formatting system</h1><nav class="catalog-nav" aria-label="Catalog sections"><a href="#foundation">Foundation</a><a href="#palette">Palette</a><a href="#controls">Controls & states</a><a href="#numeric">Numeric formats</a><a href="#graph-format">Graph formats</a><a href="#ordering">Reordering</a><a href="#history">History</a></nav></header>
+ <section class="catalog-card" id="foundation"><h2 class="hr-format-section-title">Foundation</h2><div class="token-grid" id="tokens"></div><div class="hr-format-title">Dialog title</div><div class="hr-format-section-title">Section heading</div><label class="hr-format-label">Parameter label</label><span>Ordinary body / value</span><span class="hr-format-secondary">Supporting text and units</span></section>
+ <section class="catalog-card" id="palette"><h2>Theme palette</h2><div id="palette-sections"></div></section>
+ <div class="catalog-grid" id="controls">
+  <section class="catalog-card"><h2>Fields and values</h2><div id="fields" class="hr-format-stack"></div><label>Record name<input type="text" value="Example enclosure"></label><label>Description<textarea rows="2">Reference case</textarea></label><label>Sort by<select><option>Alphabetical</option><option>Recent</option></select></label><label>Relative adjustment<input id="relative-example" type="range" min="-100" max="100" value="0" data-relative-slider="true"><span id="relative-result" class="hr-format-secondary">100</span></label><div class="catalog-row" data-advanced-only="true"><span>Advanced-only option</span><label><input type="checkbox" checked aria-label="Advanced-only option"></label></div><label>Calculated (disabled)<input type="range" min="-100" max="100" value="0" data-relative-slider="true" disabled></label></section>
+  <section class="catalog-card"><h2>Actions and states</h2><div class="editor-actions"><button>Cancel</button><button data-format-action="primary">Save</button></div><div class="catalog-row"><label><span>Show profile <input type="checkbox" checked></span></label><button class="hr-destructive-action">Delete</button></div><div class="catalog-row"><span class="hr-badge">BP6S</span><span class="hr-badge">ROOM</span><span class="hr-badge">SLE</span><span id="warnings-example"></span></div><div id="confirm-example"></div><button id="modal-example" type="button">Modal shadow</button></section>
+  <section class="catalog-card hr-room-library hr-local-record-library"><h2>Library browsing</h2><div id="library-sample"></div></section>
+  <section class="catalog-card"><h2>Menus and context</h2><div class="catalog-row"><button id="catalog-menu-trigger" class="hr-format-command hr-format-panel-options" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Example actions">⋯</button><span id="catalog-menu-result" class="hr-format-secondary" role="status">Choose a sample action</span></div><h3 class="hr-format-section-title">Graph and System Model chrome</h3><header class="hr-plot-header"><h2 class="hr-plot-heading">System model</h2><span id="model-warning"></span><button id="open-graph-settings">Graph settings</button></header></section>
+ </div>
+ <section class="catalog-card" id="numeric"><h2>Numeric fields</h2><div id="numeric-default"></div><div class="catalog-table-scroll"><table class="catalog-format-table" id="numeric-examples"><thead><tr><th>Value type</th><th>Raw</th><th>Default display</th><th>Auto precision</th></tr></thead><tbody></tbody></table></div><details><summary>All field unit rules</summary><div class="catalog-table-scroll"><table class="catalog-format-table" id="numeric-units"><thead><tr><th>Unit</th><th>Auto decimals</th><th>Significant limit</th><th>Display example</th></tr></thead><tbody></tbody></table></div></details><h3>Unit presets</h3><div id="unit-presets" class="catalog-row"></div></section>
+ <section class="catalog-card" id="graph-format"><h2>Graph readouts</h2><div class="catalog-table-scroll"><table class="catalog-format-table" id="graph-examples"><thead><tr><th>Quantity</th><th>Decimals</th><th>Engineering</th><th>Decimal</th></tr></thead><tbody></tbody></table></div><h3>Axis tick labels</h3><div class="catalog-row" id="axis-examples"></div><a href="graph-standard.html">Graph presentation standard</a></section>
+ <section class="catalog-card" id="ordering"><h2>Reorder</h2><div id="reorder-example"></div></section>
+ <section class="catalog-card" id="history"><h2>Recent changes</h2><div id="component-change-history"></div></section>
+</main>
+<script type="module" src="format-catalog.js?v=0f262d1db28bbf17"></script></body></html>

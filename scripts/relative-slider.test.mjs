@@ -112,3 +112,19 @@ test('resting thumb indicates remaining distance near either limit',()=>{
   assert.ok(value(41.6,halfway.relative,opts)<opts.max);
   assert.equal(value(41.6,sliderGesturePosition(rest,1-rest).relative,opts),opts.max);
 });
+
+import {normalAdjustmentFloor} from '../numeric-field-format.js';
+test('tiny area slider immediately moves on a useful scale, keeps fine mode and respects physical bounds',()=>{
+ const opts={min:0,max:15000,normalStep:normalAdjustmentFloor({unit:'cm2',key:'param:Ap1'}),zeroStep:sliderZeroStep('cm2')};
+ assert.equal(value(.00112,1,opts),100);
+ assert.ok(value(.00112,.01,opts)>1);
+ assert.equal(fine(.00112,1,{...opts,fineStep:opts.normalStep/10}),.10112);
+ assert.equal(heldEdgeIncrement(.00112,opts),1);
+ assert.equal(heldEdgeTick(.00112,1,opts),1.00112);
+ assert.equal(value(.00112,1,{...opts,max:2}),2);
+ const factor=1/2.54**2,imperial={min:0,max:15000*factor,normalStep:normalAdjustmentFloor({unit:'cm2',factor}),zeroStep:sliderZeroStep('cm2',factor),imperial:true};
+ assert.ok(Math.abs(value(.00112*factor,1,imperial)/factor-100)<1e-10);
+ const cms={min:1e-6,max:.01,normalStep:normalAdjustmentFloor({unit:'m/N',key:'driver:Cms'}),zeroStep:sliderZeroStep('m/N',1,1e-6)};
+ assert.ok(value(1.12e-6,1,cms)<=1e-5);
+ assert.equal(heldEdgeIncrement(1.12e-6,cms),1e-6);
+});

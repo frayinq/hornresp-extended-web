@@ -10,7 +10,7 @@ export function sliderZeroStep(nativeUnit,factor=1,step=1){
   return (seed??(Number(step)>0?Number(step):1))*factor;
 }
 
-export function relativeSliderValue(base,position,{min=-Infinity,max=Infinity,integer=false,imperial=false,zeroStep=1}={}){
+export function relativeSliderValue(base,position,{min=-Infinity,max=Infinity,integer=false,imperial=false,zeroStep=1,normalStep=0}={}){
   const t=clamp(position,-1,1);
   if(!Number.isFinite(base)||!Number.isFinite(t))return base;
   if(t===0)return base;
@@ -19,8 +19,14 @@ export function relativeSliderValue(base,position,{min=-Infinity,max=Infinity,in
   // curve instead makes the thumb snap to the end before the pointer arrives.
   const direction=Math.sign(t),fraction=Math.abs(t);
   const zeroZone=Math.abs(zeroStep||1)*.01;
-  const end=clamp(base===0?direction*Math.abs(zeroStep||1):direction<0&&min===0&&base>0&&base<=zeroZone?0:base*3**direction,min,max);
-  const continuous=base!==0&&end!==0&&Math.sign(base)===Math.sign(end)
+  let target=base===0?direction*Math.abs(zeroStep||1):direction<0&&min===0&&base>0&&base<=zeroZone?0:base*3**direction;
+  // The old zero escape seed is meaningful for geometry but 0.00112×3 is
+  // not. Extend that seed continuously into the near-zero positive range.
+  if(normalStep>0&&direction>0&&base>0)target=Math.max(target,Math.abs(zeroStep||normalStep),normalStep*10);
+  const end=clamp(target,min,max);
+  // A linear departure at tiny values prevents the first half of the
+  // gesture being consumed by microscopic exponential increments.
+  const continuous=base!==0&&end!==0&&Math.sign(base)===Math.sign(end)&&!(normalStep>0&&direction>0&&Math.abs(base)<normalStep)
     ? base*(end/base)**fraction : base+(end-base)*fraction;
   let value=fraction===1?end:continuous;
   // Keep exact one-third/triple at the ends. Intermediate ticks remain tidy, even
@@ -55,17 +61,17 @@ export function sliderPosition(clientX,left,width){
 
 // While held, add a clean delta without snapping the current value to a grid.
 // Use familiar 1/2/5 magnitude bands to keep the rate readable as it accelerates.
-export function heldEdgeIncrement(value,{integer=false,zeroStep=1}={}){
+export function heldEdgeIncrement(value,{integer=false,zeroStep=1,normalStep=0}={}){
   const magnitude=Math.abs(value)||Math.abs(zeroStep)||1;
   const desired=Math.max(1e-12,magnitude*.05);
   const power=10**Math.floor(Math.log10(desired)+1e-12);
   const fraction=desired/power;
   const delta=(fraction>=5?5:fraction>=2?2:1)*power;
-  return integer?Math.max(1,Math.round(delta)):delta;
+  return integer?Math.max(1,Math.round(delta)):Math.max(normalStep,delta);
 }
-export function heldEdgeTick(value,direction,{min=-Infinity,max=Infinity,integer=false,zeroStep=1}={}){
+export function heldEdgeTick(value,direction,{min=-Infinity,max=Infinity,integer=false,zeroStep=1,normalStep=0}={}){
   if(!Number.isFinite(value)||!direction||value===0)return value;
-  const delta=heldEdgeIncrement(value,{integer,zeroStep});
+  const delta=heldEdgeIncrement(value,{integer,zeroStep,normalStep});
   // The original relative gesture scales magnitude. Do not cross zero on a
   // shrinking hold unless zero is the actual allowed limit.
   const magnitude=Math.max(0,Math.abs(value)+Math.sign(direction)*delta);

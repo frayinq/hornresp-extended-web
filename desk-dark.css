@@ -26,25 +26,21 @@ html[data-theme="dark"] {
   --desk-trace-7: #92aef9;
   --desk-trace-8: #ff777f;
   background-color: var(--desk-back);
-  color: var(--ink);
+  color:var(--hr-format-text);
 }
 
 html[data-theme="dark"] :is(.app-bar, .section-bar, #status) { background: var(--surface); }
 html[data-theme="dark"] :is(.pane, dialog) { background: var(--paper); }
-html[data-theme="dark"] dialog { box-shadow: 0 12px 50px #080c10b0; }
-html[data-theme="dark"] dialog::backdrop { background: #080d14b5; }
 html[data-theme="dark"] :is(select, input[type="number"], input[type="text"], input[type="search"], textarea) {
   background-color: var(--desk-input);
-  color: var(--ink);
+  color:var(--hr-format-text);
   border-color: var(--line-strong);
 }
-html[data-theme="dark"] :is(input,textarea)::placeholder { color: var(--muted); }
-html[data-theme="dark"] select:not([multiple]):is(:not([size]),[size="1"]) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23b1c4d2' stroke-width='1.5'/%3E%3C/svg%3E");
-}
-html[data-theme="dark"] option { color: var(--ink); background-color: var(--desk-input); }
+html[data-theme="dark"] :is(input,textarea)::placeholder { color:var(--hr-format-secondary); }
+
+html[data-theme="dark"] option { color:var(--hr-format-text); background-color: var(--desk-input); }
 html[data-theme="dark"] button {
-  color: var(--ink);
+  color:var(--hr-format-text);
   background-color: var(--desk-raised);
   border-color: var(--line-strong);
 }
@@ -58,7 +54,7 @@ html[data-theme="dark"] #warnings { background: #372e1b; color: var(--desk-warni
 html[data-theme="dark"] [data-error="true"] { color: var(--error) !important; }
 html[data-theme="dark"] .editor-floating-tip {
   background: #263746;
-  color: var(--ink);
+  color:var(--hr-format-text);
   border-color: var(--line-strong);
   box-shadow: 0 2px 8px #0b151b90;
 }
@@ -69,9 +65,9 @@ html[data-theme="dark"] .editor-topology-diagram-pane { background: #202e38; }
 /* Chart shape, glyphs and dash patterns are unchanged, only the palette differs. */
 html[data-theme="dark"] .hr-plot-toggle[aria-pressed="true"] { background: #2c5070; color: #ecf7ff; border-color: #77add1; }
 html[data-theme="dark"] .hr-plot-toggle[aria-pressed="true"]:hover { background: #355e7f; }
-html[data-theme="dark"] .hr-plot-toggle[aria-pressed="false"] { color: var(--muted); opacity: 1; }
+html[data-theme="dark"] .hr-plot-toggle[aria-pressed="false"] { color:var(--hr-format-secondary); opacity: 1; }
 html[data-theme="dark"] .hr-trace-toggle { background: transparent; border-color: transparent; }
-html[data-theme="dark"] .hr-trace-toggle[aria-pressed="false"] { color: var(--muted); opacity: 1; }
+html[data-theme="dark"] .hr-trace-toggle[aria-pressed="false"] { color:var(--hr-format-secondary); opacity: 1; }
 html[data-theme="dark"] .hr-trace-toggle[aria-pressed="false"] .hr-trace-swatch { opacity: .65; }
 html[data-theme="dark"] .hr-chart-gridline { stroke: #354a58; }
 html[data-theme="dark"] .hr-chart-major { stroke: #546d7a; }
