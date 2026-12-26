@@ -12,9 +12,21 @@ export function channelPowerGain(channel,f){
   // hornresp_signal.py. Delays have unity power gain.
   let gain=1;
   for(const band of channel?.filters??[]){
-    if(band.enabled===false||band.db===0)continue;
-    const x=f/band.hz,a=10**(band.db/40),k=x/band.q,r=1-x*x;
-    gain*=(r*r+(k*a)**2)/(r*r+(k/a)**2);
+    if(band.enabled===false)continue;
+    if(band.type==='highpass'||band.type==='lowpass'){
+      const {first,qs}=highpassStages(band),x=f/band.hz,high=band.type==='highpass';
+      gain*=((high?x*x:1)/(1+x*x))**first;
+      for(const q of qs)gain*=(high?x**4:1)/((1-x*x)**2+(x/q)**2);
+      continue;
+    }
+    const x=f/band.hz,k=x/band.q,r=1-x*x;
+    if(band.type==='notch'){gain*=r*r/(r*r+k*k);continue;}
+    if(band.db===0)continue;
+    const a=10**(band.db/40);
+    if(band.type==='lowshelf'||band.type==='highshelf'){
+      const low=(a-x*x)**2+a*k*k,high=(1-a*x*x)**2+a*k*k;
+      gain*=a*a*(band.type==='lowshelf'?low/high:high/low);
+    }else gain*=(r*r+(k*a)**2)/(r*r+(k/a)**2);
   }
   if(channel?.highpass){
     const hp=channel.highpass,{first,qs}=highpassStages(hp),x=f/hp.hz;

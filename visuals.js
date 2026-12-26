@@ -1,21 +1,38 @@
-const {selectMaximumSplCurves,MAXIMUM_SPL_ID,XMAX_LIMIT_ID,PMAX_LIMIT_ID,VOLTAGE_LIMIT_ID}=await import(new URL("./maximum-spl.js"+new URL(import.meta.url).search,import.meta.url));
+const {createCabinetComparisonCache}=await import(new URL("./cabinet-comparison-cache.js"+new URL(import.meta.url).search,import.meta.url));
+const {directIntent,planCabinets}=await import(new URL("./cabinet-contract.js"+new URL(import.meta.url).search,import.meta.url));
+const {DEFAULT_MODEL_FOOTPRINT,modelGridMetrics,setupModelCard}=await import(new URL("./model-card.js"+new URL(import.meta.url).search,import.meta.url));
+const {GRAPH_STANDARD,traceMarkerKind}=await import(new URL("./graph-standard.js"+new URL(import.meta.url).search,import.meta.url));
+const {createPlotMenu,createTraceMenuRow,createTraceToggle,traceReadoutSlot,layoutTraceLegend,zoomAxisRange,axisZoomHit,calculatedFrequencyDomain,formatStandardGraphValue,compactAxisNumber,zoomStandardVertical,fixedVerticalTicks,formatVerticalTick,centeredAutomaticAxis,createAxisWheelController,zeroOnlyVelocityTraceIds,restingGraphSummary,primaryGraphTrace}=await import(new URL("./graph-controls.js"+new URL(import.meta.url).search,import.meta.url));
+export {zoomAxisRange,axisZoomHit,calculatedFrequencyDomain};
+const {drawAcousticModel}=await import(new URL("./acoustic-model-view.js"+new URL(import.meta.url).search,import.meta.url));
+const {drawStraightDirectFallback,drawDimensionedDirectReference}=await import(new URL("./straight-direct-fallback.js"+new URL(import.meta.url).search,import.meta.url));
+const {drawFoldedSeriesReference}=await import(new URL("./folded-series-reference.js"+new URL(import.meta.url).search,import.meta.url));
+const {getClassicTopologyDiagram}=await import(new URL("./topology-diagram-data.js"+new URL(import.meta.url).search,import.meta.url));
+const {renderTopologyDiagram}=await import(new URL("./topology-diagram.js"+new URL(import.meta.url).search,import.meta.url));
+const {schematicFitBadges}=await import(new URL("./fit-diagnostics.js"+new URL(import.meta.url).search,import.meta.url));
+const {fitFingerprint,requestFitRecommendation,cancelFitRecommendation}=await import(new URL("./fit-recommendation-client.js"+new URL(import.meta.url).search,import.meta.url));
+const {time:perfTime}=await import(new URL("./perf-debug.js"+new URL(import.meta.url).search,import.meta.url));
+const {normalizePortRouting}=await import(new URL("./port-routing-preferences.js"+new URL(import.meta.url).search,import.meta.url));
+const {drawResponsiveConnectedHorn}=await import(new URL("./responsive-connected-horn.js"+new URL(import.meta.url).search,import.meta.url));
+const {pathScope,stationControlLabel}=await import(new URL("./model-labels.js"+new URL(import.meta.url).search,import.meta.url));
+const {selectMaximumSplCurves,XMAX_LIMIT_ID,PMAX_LIMIT_ID,VOLTAGE_LIMIT_ID,MAXIMUM_SPL_ID}=await import(new URL("./maximum-spl.js"+new URL(import.meta.url).search,import.meta.url));
 const {PORT_COMPRESSION_LIMIT_ID}=await import(new URL("./port-compression.js"+new URL(import.meta.url).search,import.meta.url));
 const {groupDelayWithFlight}=await import(new URL("./group-delay.js"+new URL(import.meta.url).search,import.meta.url));
+const {annotateStations}=await import(new URL("./station-annotations.js"+new URL(import.meta.url).search,import.meta.url));
+const {drawTappedCutaway}=await import(new URL("./tapped-cutaway.js"+new URL(import.meta.url).search,import.meta.url));
+const {drawConnectedHornExample}=await import(new URL("./cabinet-preview.js"+new URL(import.meta.url).search,import.meta.url));
+const {drawParaflexCutaway}=await import(new URL("./paraflex-cutaway.js"+new URL(import.meta.url).search,import.meta.url));
+const {drawDriverProfile}=await import(new URL("./schematic-driver-art.js"+new URL(import.meta.url).search,import.meta.url));
+const {GRAPH_CATALOG,graphSettingsOrder,defaultGraphVisibility,normalizedGraphVisibility,defaultGraphOrder,normalizedGraphOrder,moveGraphOrder}=await import(new URL("./graph-catalog.js"+new URL(import.meta.url).search,import.meta.url));
+const {effectiveGraphRange,graphRangeRule}=await import(new URL("./graph-range-rules.js"+new URL(import.meta.url).search,import.meta.url));
+const {createGraphSettings}=await import(new URL("./graph-settings.js"+new URL(import.meta.url).search,import.meta.url));
+const {sharedTapLayout}=await import(new URL("./horn-shared-tap.js"+new URL(import.meta.url).search,import.meta.url));
+const {hornLayout}=await import(new URL("./horn-size-layout.js"+new URL(import.meta.url).search,import.meta.url));
+const {proposeAutoDepth}=await import(new URL("./auto-depth.js"+new URL(import.meta.url).search,import.meta.url));
 const {directSizeLayout,drawDirectSizeModel}=await import(new URL("./direct-size-model.js"+new URL(import.meta.url).search,import.meta.url));
 const {resolveUnit}=await import(new URL("./unit-preferences.js"+new URL(import.meta.url).search,import.meta.url));
 const NS = 'http://www.w3.org/2000/svg';
-const panels = [
-  ['power', 'Power response'],
-  ['excursion', 'Excursion'],
-  ['impedance', 'Impedance'],
-  ['velocity', 'Particle velocity'],
-  ['apparent-driver-power', 'Apparent vs driver power'],
-  ['driver-power', 'Input / output power & efficiency'],
-  ['phase', 'Acoustic phase'],
-  ['acoustic-impedance', 'Acoustical impedance'],
-  ['group-delay', 'Group delay'],
-  ['maximum-spl', 'Maximum SPL']
-];
+const panels=GRAPH_CATALOG.map(g=>[g.id,g.label]);
 const palette = ['#00729b', '#aa4b19', '#6b4f9a', '#237449', '#9a3659', '#826200', '#315db1', '#a32930'];
 const dashes = ['', '7 3', '2 3', '8 3 2 3', '10 3', '3 2'];
 // For this panel the combined lower envelope is always the primary curve.
@@ -52,16 +69,11 @@ const pretty = (value, max = 3) => !isNum(value) ? '—' :
   (Math.abs(value) > 0 && (Math.abs(value) < 10 ** -max || Math.abs(value) >= 1e6)
     ? value.toExponential(2) : value.toLocaleString('en-GB', {maximumFractionDigits: max}));
 // Axis labels are presentation only; keep the exact coordinates and solve range.
-export function axisNumberLabel(value){
-  if(!isNum(value))return '—';
-  if(value===0)return '0';
-  if(Math.abs(value)<1e-4||Math.abs(value)>=1e6)return value.toExponential(1);
-  return value.toLocaleString('en-GB',{minimumSignificantDigits:2,maximumSignificantDigits:2});
-}
+export const axisNumberLabel=compactAxisNumber;
 const hzLabel = (hz, showUnit=false) => hz >= 1000
   ? `${axisNumberLabel(hz/1000)}${showUnit?'kHz':'k'}`
-  : axisNumberLabel(hz)+(showUnit?' Hz':'');
-const fmt = (value, unit) => `${pretty(value)}${unit ? ' ' + (unit==='deg'?'°':unit) : ''}`;
+  : (hz<10?String(Math.round(hz*2)/2):axisNumberLabel(hz))+(showUnit?' Hz':'');
+
 const nearestLog = (points, start, end, target) => {
   let l = start, r = end;
   while (l < r) {
@@ -99,6 +111,7 @@ export function frequencyTickLayout(lo,hi,width){
   if(!ticks.length)return ticks;
   const logLo=Math.log(lo),span=Math.log(hi)-logLo;
   const addFine=(value,tier)=>{
+    if(value<10&&Math.abs(value*2-Math.round(value*2))>1e-8)return;
     if(value<=lo||value>=hi||ticks.some(t=>Math.abs(t.value-value)<value*1e-10))return;
     const position=(Math.log(value)-logLo)/span;
     ticks.push({value,tier,bound:null,position,x:position*width});
@@ -146,35 +159,6 @@ export function frequencyTickLayout(lo,hi,width){
   }
   return ticks;
 }
-/** Zoom about the pointer, preserving its relative position on the axis.
- * A log range operates in logarithmic coordinates; linear axes remain linear.
- * Shift rather than squash when hitting a permitted boundary. */
-export function zoomAxisRange(lo,hi,anchor,factor,{logarithmic=false,min=-Infinity,max=Infinity}={}){
-  if(![lo,hi,anchor,factor].every(Number.isFinite)||hi<=lo||factor<=0||(logarithmic&&(lo<=0||anchor<=0)))return null;
-  const encode=x=>logarithmic?Math.log(x):x,decode=x=>logarithmic?Math.exp(x):x;
-  const low=encode(lo),high=encode(hi);
-  const boundLow=logarithmic&&!(min>0)?-Infinity:encode(min);
-  const boundHigh=logarithmic&&!(max>0)?Infinity:encode(max);
-  const pivot=Math.max(low,Math.min(high,encode(anchor)));
-  let span=(high-low)*factor;
-  const floor=logarithmic?.005:Math.max(Math.abs(pivot)*1e-10,1e-9);
-  span=Math.max(floor,Math.min(span,boundHigh-boundLow));
-  if(!Number.isFinite(span)||span<=0)return null;
-  const fraction=(pivot-low)/(high-low);
-  let a=pivot-span*fraction,b=a+span;
-  if(a<boundLow){a=boundLow;b=a+span;}
-  if(b>boundHigh){b=boundHigh;a=b-span;}
-  const result={min:Math.max(min,decode(a)),max:Math.min(max,decode(b))};
-  return Number.isFinite(result.min)&&Number.isFinite(result.max)&&result.min<result.max?result:null;
-}
-export function axisZoomHit(point,bounds){
-  if(!bounds||!Number.isFinite(point?.x)||!Number.isFinite(point?.y))return null;
-  const {l,t,innerW,innerH,w,h}=bounds;
-  if(point.y>=t+innerH&&point.y<=h&&point.x>=l&&point.x<=l+innerW)return 'x';
-  if(point.x>=0&&point.x<l&&point.y>=t&&point.y<=t+innerH)return 'y';
-  if(bounds.percentAxis&&point.x>l+innerW&&point.x<=w&&point.y>=t&&point.y<=t+innerH)return 'percent';
-  return null;
-}
 
 function niceStep(span, n) {
   const target=span/n;
@@ -196,14 +180,7 @@ function sampleStats(trace, start, end) {
 }
 const statsFor=(traces,start,end)=>traces.map(trace=>sampleStats(trace,start,end)).filter(Boolean);
 
-function autoTicks(low,high,targetTicks,step=niceStep(high-low,targetTicks)) {
-  if (!(step>0) || !isNum(step)) return [low,high];
-  const first=Math.ceil(low/step), last=Math.floor(high/step);
-  if (last<=first) return [low,high];
-  // Label round values inside the plot without letting tick rounding add
-  // needless whitespace or force a resize to change the axis bounds.
-  return Array.from({length:Math.min(12,last-first+1)},(_,i)=>(first+i)*step);
-}
+function autoTicks(low,high){return fixedVerticalTicks(low,high);}
 
 export function yAxis(traces, targetTicks, start, end) {
   const stats=statsFor(traces,start,end);
@@ -229,7 +206,8 @@ export function dbAxis(traces, targetTicks, start, end) {
   // Preserve the 50 dB baseline. Widen only as needed for peaks, dips
   // and overlays rather than silently clipping enabled curves.
   const high=peak>anchor?peak+1:anchor;
-  const low=quiet<anchor-50?quiet-1:anchor-50;
+  const naturalLow=quiet<anchor-50?quiet-1:anchor-50;
+  const low=high>0?Math.min(high-1,Math.max(0,naturalLow)):naturalLow;
   const step=Math.max(targetTicks<4?25:targetTicks<8?10:5,niceStep(high-low,targetTicks));
   return {low,high,ticks:autoTicks(low,high,targetTicks,step)};
 }
@@ -244,17 +222,7 @@ function applyManualAxis(automatic, limits, targetTicks) {
     else low=high-span;
   }
   if (!isNum(high-low) || !(high>low)) return automatic;
-  const step=niceStep(high-low,targetTicks);
-  const ticks=[low];
-  const margin=(high-low)*.095;
-  if (isNum(step)&&step>0) {
-    for (let i=Math.ceil(low/step), count=0;i*step<high && count<14;i++,count++) {
-      const tick=i*step;
-      if (tick>low+margin && tick<high-margin) ticks.push(tick);
-    }
-  }
-  ticks.push(high);
-  return {low,high,ticks};
+  return {low,high,ticks:fixedVerticalTicks(low,high)};
 }
 
 /** The secondary percentage axis must keep every visible efficiency sample in
@@ -277,34 +245,37 @@ function chartTraceLabel(panel, label) {
   return label.replace(/\s*\(\s*downstream of (?:the )?tap\s*\)/gi,'')
     .replace(/\s*(?:[·–—,:-]\s*)?downstream of (?:the )?tap\b/gi,'').trim() || label;
 }
-export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,onAxesChange,onMaximumOutputChange,modelTile,controlsHost}={}) {
-  const toolbar = html('div', 'hr-plot-toolbar');
-  toolbar.append(html('span', 'hr-plot-toolbar-label', 'Visible plots'));
-  toolbar.setAttribute('role', 'group');
-  toolbar.setAttribute('aria-label', 'Visible graphs');
+export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,initialOrder,onOrderChange,onAxesChange,onMaximumOutputChange,modelTile,settingsTrigger,getRemember,setRemember,getSyncTrace=()=>true,setSyncTrace,resetAxes,getRangeRules=()=>[],setRangeRules,getFrequencyLimits=()=>({min:10,max:40000}),getValueFormat=()=>'engineering',getGraphPrecision=()=>({})}={}) {
+  const fmt=(value,unit,panel,range)=>formatStandardGraphValue(value,unit,{panel,range,mode:getValueFormat(),precision:getGraphPrecision()});
   const grid = html('div', 'hr-plot-grid');
-  const emptyGrid = html('p', 'hr-visual-empty', 'All graphs are hidden. Select a graph above to show it.');
+  const emptyGrid = html('p', 'hr-visual-empty', 'All graphs are hidden. Open Graph settings to show one.');
   emptyGrid.hidden = true;
   container.classList.add('hr-plot-dashboard');
   container.replaceChildren(grid, emptyGrid);
-  if(controlsHost)controlsHost.replaceChildren(toolbar);
-  else container.prepend(toolbar);
+  let graphSettings=null;
+  if(!settingsTrigger){settingsTrigger=html('button','hr-graph-settings-trigger','Graph settings');settingsTrigger.type='button';container.prepend(settingsTrigger);}
   // System Model is a sibling section, not a graph or graph-toggle target.
   const workspace=container.closest?.('.chart-workspace');
+  let modelFootprint=DEFAULT_MODEL_FOOTPRINT,modelMenu=null;
   const charts = new Map();
-  const visibility = new Set(panels.map(([id]) => id).filter(id=>Array.isArray(initialVisibility)?initialVisibility.includes(id):id!=='maximum-spl'));
+  const visibility = new Set(normalizedGraphVisibility(initialVisibility));
+  let graphOrder=normalizedGraphOrder(initialOrder);
   const muted = new Set();
   const seenTraces = new Set();
+  const enabledOutlets=new Set();
+  const outletKey=t=>JSON.stringify([t.comparisonRecordId??null,t.outletMode]);
+  const visibilityKey=(panel,t)=>panel==='power'&&t.outletRole?'power:outlet:'+outletKey(t):panel+':'+t.id;
   const unitsByPanel = new Map();
   let result = null;
   let points = [];
-  let start = 0, end = -1, cursor = -1;
+  let start = 0, end = -1, cursor = -1,cursorOwner=null;
   let lo = 0, hi = 0;
   let axisConfig = {frequency:{min:null,max:null},vertical:{}};
+  const axisWheel=createAxisWheelController();
   let bandRestricted=false, phaseFlight=false,delayFlight=false;
   const maxLimits={voltageEnabled:true,voltageLimit:320,portCompressionEnabled:false,portCompressionMargin:0};
   let maximumOutputEnabled=false;
-  const maxModeTitle='Apply the enabled Xmax/Pmax constraints to SPL, excursion, velocity and watts at every frequency. Eg itself stays unchanged.';
+  const maxModeTitle='Applies limits to all curves; Eg is unchanged.';
   let maxModeCheck=null;
   function setMaximumOutputOptions(options={}){
     maximumOutputEnabled=!!options.enabled;
@@ -327,136 +298,113 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const chart = observedFigures.get(target);
       const w = Math.round(contentRect.width), h = Math.round(contentRect.height);
       if (!chart || !w || !h || (w === chart.size.w && h === chart.size.h)) continue;
-      if (chart.tile.dataset.panel==='velocity' && chart.menu.open) sizeVelocityMenu(chart.tile,chart.header);
       chart.size = {w,h};
       chart.paint?.();
     }
     setCursor(cursor);
   }) : null;
 
-  function sizeVelocityMenu(tile,header) {
-    tile.style.setProperty('--hr-velocity-menu-top',`${header.offsetHeight}px`);
-  }
   for (const [id, label] of panels) {
-    const toggle = html('button', 'hr-plot-toggle', label);
-    toggle.type = 'button';
-    toggle.title = `Show or hide the ${label.toLowerCase()} graph`;
-    toggle.setAttribute('aria-pressed', 'true');
-    toggle.addEventListener('click', () => setVisibility(id));
-    toolbar.append(toggle);
     const tile = html('section', 'hr-plot');
     tile.dataset.panel=id;
     tile.setAttribute('aria-label', label);
     const header = html('div', 'hr-plot-header');
     const heading = html('h3', 'hr-plot-heading', label);
-    if (id==='phase') heading.title='Phase relative to amplifier input for the selected Hornresp acoustic output, without room correction.';
-    if (id==='group-delay') heading.title='Group delay from the unwrapped acoustic phase, excluding common flight time by default.';
-    if (id==='maximum-spl') heading.title='Linear SPL ceiling from one-way excursion and rated thermal electrical power. Does not predict nonlinear compression.';
-    if (id==='acoustic-impedance') heading.title='Complex acoustic pressure / volume velocity at a modeled horn station; real resistance and imaginary reactance in SI acoustic ohms.';
-    if (id==='driver-power') heading.title='Electrical input watts (excluding amplifier resistance losses), acoustic output watts, and their ratio in percent';
-    if (id==='apparent-driver-power') heading.title='Apparent: watts into a resistive nominal load before frequency-dependent impedance, including Signal filters and Rg. Not apparent electrical power (VA). Driver power: real electrical watts delivered to all drivers, from complex voltage and current. Read-only records may lack the reference.';
+    if (id==='phase') heading.title='Phase relative to amplifier input; no room correction.';
+    if (id==='group-delay') heading.title='Unwrapped acoustic phase; excludes common flight time by default.';
+    if (id==='maximum-spl') heading.title='Linear ceiling from excursion and power; no nonlinear compression.';
+    if (id==='acoustic-impedance') heading.title='Pressure ÷ volume velocity at a horn station; complex acoustic ohms.';
+    if (id==='driver-power') heading.title='Electrical input excludes amplifier losses; efficiency is output ÷ input.';
+    if (id==='apparent-driver-power') heading.title='Apparent: nominal resistive-load watts, not VA. Driver: actual real watts delivered.';
     const readout = html('output', 'hr-plot-readout');
     readout.setAttribute('aria-live', 'off');
-    const unitSelect = html('select', 'hr-plot-units');
+    const unitSelect = html('select', 'hr-plot-units editor-select hr-format-control');
     unitSelect.setAttribute('aria-label', `${label} chart quantity`);
-    unitSelect.title = 'Select the quantity and units for this graph';
     unitSelect.addEventListener('change', () => {
       unitsByPanel.set(id, unitSelect.value);
-      redraw(id);
+      redraw(id);graphSettings?.refresh();
     });
-    const menu=html('details','hr-plot-menu');
-    const trigger=html('summary','hr-plot-menu-trigger','⋯');
-    trigger.setAttribute('aria-label','Options for '+label);
-    trigger.title='Graph options';
-    const options=html('div','hr-plot-menu-body');
-    const axisButton=html('button','hr-plot-menu-axes','Edit axes');
-    axisButton.type='button';
-    axisButton.title='Change this graph’s vertical axis or the shared frequency range';
-    const menuTraces=html('div','hr-plot-menu-curves');
-    options.append(axisButton);
+    const {menu,trigger,options,axisButton,menuTraces}=createPlotMenu(document,label,trigger=>{const chart=charts.get(id);if(typeof editAxes==='function')editAxes(id,chart?.unit,trigger);});
+    axisButton.hidden=true;menu.hidden=!['phase','group-delay','maximum-spl'].includes(id);
+    if(id==='power')options.append(menuTraces);
     if(id==='phase'){
-      const row=html('label','hr-plot-menu-curve');
-      const flight=html('input','');flight.type='checkbox';
-      row.title='Add a common 1 m time of flight. Relative outlet path delays are unchanged.';
-      row.append(flight,html('span','','Include 1 m flight time'));
-      flight.addEventListener('change',()=>{phaseFlight=flight.checked;redraw(id);});
+      const {row}=createTraceMenuRow(document,'Include 1 m flight time',phaseFlight,on=>{phaseFlight=on;redraw(id);});
+      row.title='Common 1 m travel time; relative outlet delays unchanged.';
       options.append(row);
     }
     const limitControls={};
     if(id==='maximum-spl'){
-      const applyRow=html('label','hr-plot-menu-curve');
-      maxModeCheck=html('input','');maxModeCheck.type='checkbox';
+      // Use the shared focus-safe menu row. A raw label text click can
+      // move focus outside <details>, closing the menu before the native
+      // label activation sends its change event.
+      const {row:applyRow,check:applyCheck}=createTraceMenuRow(document,'Apply maximum output to all graphs',maximumOutputEnabled,on=>updateMaxMode(on));
+      maxModeCheck=applyCheck;
       applyRow.title=maxModeTitle;
-      applyRow.append(maxModeCheck,html('span','','Apply maximum output to all graphs'));
-      maxModeCheck.addEventListener('change',()=>updateMaxMode(maxModeCheck.checked));
       options.append(applyRow);
       for(const [key,label] of [["xmaxEnabled","Apply Xmax (excursion) limit"],["pmaxEnabled","Apply Pmax (power) limit"]]){
-        const row=html('label','hr-plot-menu-curve'),check=html('input','');check.type='checkbox';
-        row.title='Apply this constraint to the maximum SPL envelope; display individual curves using the trace checkboxes below.';
-        row.append(check,html('span','',label));limitControls[key]=check;
-        check.addEventListener('change',()=>{maxLimits[key]=check.checked;updateMaxMode(maximumOutputEnabled);});
+        const {row,check}=createTraceMenuRow(document,label,maxLimits[key]??true,on=>{
+          maxLimits[key]=on;updateMaxMode(maximumOutputEnabled);
+        });
+        row.title='Limits maximum SPL; individual curves are optional.';
+        limitControls[key]=check;
         options.append(row);
       }
     }
     if(id==='group-delay'){
-      const row=html('label','hr-plot-menu-curve'), flight=html('input','');flight.type='checkbox';
-      row.title='Include common 1 m travel time for the selected output.';
-      row.append(flight,html('span','','Include 1 m flight time'));
-      flight.addEventListener('change',()=>{delayFlight=flight.checked;redraw(id);});
+      const {row}=createTraceMenuRow(document,'Include 1 m flight time',delayFlight,on=>{delayFlight=on;redraw(id);});
       options.append(row);
     }
-    options.append(menuTraces);
-    menu.append(trigger,options);
-    header.append(heading, readout, unitSelect, menu);
-    menu.addEventListener('keydown',event=>{
-      if (event.key==='Escape' && menu.open) {
-        event.preventDefault();
-        event.stopPropagation();
-        menu.open=false;
-        trigger.focus();
-      }
-    });
+    // Trace visibility is always available in the retained checkbox legend.
+    header.append(heading,readout,unitSelect,menu);
     menu.addEventListener('toggle',()=>{
       if (!menu.open) return;
-      if (id==='velocity') sizeVelocityMenu(tile,header);
       for (const c of charts.values()) if (c.menu!==menu) c.menu.open=false;
+      if(modelMenu)modelMenu.open=false;
     });
     const figure = html('div', 'hr-plot-figure');
-    const legend = html('div', 'hr-plot-legend');
+    const legend = html('div', 'hr-plot-legend hr-retained-trace-legend');
     legend.setAttribute('role', 'group');
     legend.setAttribute('aria-label', `${label} traces`);
     tile.append(header, figure, legend);
     grid.append(tile);
-    const chart = {label, toggle, tile, header, readout, unitSelect, figure, legend, traces:[], marks:[],
+    const chart = {label, tile, header, readout, unitSelect, figure, legend, traces:[], marks:[],
       menu, menuTraces, axisButton,limitControls,
       clipId:`hr-plot-clip-${++clipSerial}`,size:{...defaultChartSize}};
-    axisButton.addEventListener('click',()=>{
-      menu.open=false;
-      trigger.focus();
-      if (typeof editAxes==='function') editAxes(id,chart.unit,trigger);
-    });
     charts.set(id, chart);
     observedFigures.set(figure,chart);
     sizes?.observe(figure);
   }
 
-  function syncVisibility(){
+  function setGraphOrder(next,notify=true){
+    graphOrder=normalizedGraphOrder(next);
+    // Move the existing nodes, rather than recreate charts or change the
+    // sibling System Model. DOM/tab order matches visual ordering.
+    for(const id of graphOrder)grid.append(charts.get(id).tile);
+    graphSettings?.refresh();
+    if(notify)onOrderChange?.([...graphOrder]);
+  }
+  function syncVisibility(notify=true){
     for (const [key, chart] of charts) {
-      const available=graphAvailable(key,result);
-      const on=available&&visibility.has(key);
-      chart.toggle.hidden=!available;
-      chart.toggle.setAttribute('aria-pressed', String(on));
+      const on = graphAvailable(key,result)&&visibility.has(key);
       chart.tile.hidden = !on;
       if (!on) chart.menu.open=false;
     }
     updateGridCount();
+    graphSettings?.refresh();
+    if(notify)onVisibilityChange?.([...visibility]);
   }
   function setVisibility(id, show, notify=true) {
-    if (!charts.has(id)||!graphAvailable(id,result)) return;
+    if (!charts.has(id)) return;
     if (show ?? !visibility.has(id)) visibility.add(id);
     else visibility.delete(id);
+    syncVisibility(notify);
+    if(result&&getSyncTrace())refreshDomain(points[cursor]);
+  }
+  function restoreDefaults(){
+    visibility.clear();
+    for(const id of defaultGraphVisibility())visibility.add(id);
     syncVisibility();
-    if(notify)onVisibilityChange?.([...visibility]);
+    if(result&&getSyncTrace())refreshDomain(points[cursor]);
   }
   function updateGridCount(){
     const hasModel=!!modelTile&&!modelTile.hidden;
@@ -469,8 +417,12 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       workspace.dataset.modelVisible=String(hasModel);
       workspace.dataset.denseTiles=String(count>=6);
       workspace.dataset.manyTiles=String(count>=9);
-      workspace.style.setProperty('--hr-tile-rows-two',String(Math.max(1,Math.ceil(count/2))));
-      workspace.style.setProperty('--hr-tile-rows-three',String(Math.max(1,Math.ceil(count/3))));
+      const words=['one','two','three'];
+      const footprint=modelGridMetrics(visibleCount,hasModel,modelFootprint,2);
+      workspace.dataset.modelFootprint=modelFootprint;
+      workspace.style.setProperty('--hr-model-width',String(footprint.width));
+      workspace.style.setProperty('--hr-model-height',String(footprint.height));
+      for(const [index,word] of words.entries())workspace.style.setProperty('--hr-tile-rows-'+word,String(modelGridMetrics(visibleCount,hasModel,modelFootprint,index+1).rows));
     }
     grid.hidden=visibleCount===0;
     emptyGrid.hidden=visibleCount!==0;
@@ -479,20 +431,28 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     if(modelTile)modelTile.hidden=!show;
     updateGridCount();
   }
-  setVisibility('driver-power',visibility.has('driver-power'),false);
-  container.addEventListener('focusout',event=>{
-    for (const {menu} of charts.values()) if(menu.open && event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open=false;
+  if(modelTile){
+    modelMenu=setupModelCard(modelTile,{onFootprintChange:next=>{modelFootprint=next;updateGridCount();},onOpen:()=>{for(const c of charts.values())c.menu.open=false;}});
+  }
+  graphSettings=createGraphSettings({
+    trigger:settingsTrigger,definitions:graphSettingsOrder(),getVisibility:()=>[...visibility],
+    setVisible:setVisibility,restoreDefaults,getAxisConfig:()=>axisConfig,
+    getOrder:()=>[...graphOrder],moveGraph:(id,direction)=>setGraphOrder(moveGraphOrder(graphOrder,id,direction)),
+    resetOrder:()=>setGraphOrder(defaultGraphOrder()),
+    getGraphUnit:id=>charts.get(id)?.unit,editAxes,getRemember,setRemember,getSyncTrace,setSyncTrace,resetAxes,getRangeRules,setRangeRules
   });
-  document.addEventListener?.('pointerdown',event=>{
-    for (const {menu} of charts.values()) if(menu.open && !menu.contains(event.target)) menu.open=false;
-  });
-
-  function setCursor(idx) {
-    cursor = idx;
-    for (const chart of charts.values()) {
-      const active = chart.line && idx >= start && idx <= end;
-      const spl=chart.cursorSpl?.values?.[idx];
-      chart.readout.textContent = active ? `${pretty(points[idx],2)} Hz${isNum(spl)?' · '+fmt(spl,'dB'):''}` : '';
+  setGraphOrder(graphOrder,false);
+  syncVisibility(false);
+  function setCursor(idx,source=null) {
+    cursor = idx;cursorOwner=idx<0?null:source??cursorOwner;
+    for (const [id,chart] of charts) {
+      const resting=idx<0||(!getSyncTrace()&&id!==cursorOwner);
+      const active = !resting&&chart.line && idx >= (chart.domainStart??start) && idx <= (chart.domainEnd??end);
+      const primary=primaryGraphTrace(id,chart.marks.map(m=>m.trace),idx);
+      const value=primary?.values?.[idx],frequency=active?Math.round(points[idx])+' Hz':'';
+      const formatted=active&&isNum(value)?fmt(value,primary.unit,id,chart.marks.find(m=>m.trace===primary)?.axis):'';
+      chart.readout.textContent=active?frequency+(formatted?' · '+formatted:''):chart.marks.length&&resting?(chart.marks.find(x=>x.summary.label)?.summary.label??''):'';
+      chart.readout.title=formatted?frequency+' · '+chartTraceLabel(id,primary.label)+': '+formatted:resting&&chart.marks.length?(chart.marks.find(x=>x.summary.label)?.summary.title??''):'';
       if (chart.line) {
         chart.line.setAttribute('visibility', active ? 'visible' : 'hidden');
         if (active) {
@@ -501,13 +461,15 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
           chart.line.setAttribute('x2', x);
         }
       }
-      for (const {marker, trace, valueNode, y, axis} of chart.marks) {
+      for (const {marker, trace, valueNode, y, axis, summary} of chart.marks) {
+        const mean=summary.value;
         const n = trace.values?.[idx];
         const available = active && isNum(n);
-        const show = available && n>=axis.low && n<=axis.high;
+        const show = !!marker && available && n>=axis.low && n<=axis.high;
         const binding=trace.bindingConstraint?.[idx];
-        valueNode.textContent = available ? fmt(n, trace.unit)+(binding?' · '+(binding==='both'?'Xmax/Pmax':binding==='xmax'?'Xmax':binding==='pmax'?'Pmax':binding==='voltage'?'Voltage':binding==='port'?'Port compression (est.)':'Multiple limits'):'') : '';
-        marker.setAttribute('visibility', show ? 'visible' : 'hidden');
+        const bindingText=binding?(binding==='both'?'Xmax/Pmax':binding==='xmax'?'Xmax':binding==='pmax'?'Pmax':binding==='voltage'?'Voltage':binding==='port'?'Port compression (est.)':'Multiple limits'):'';
+        valueNode.textContent = available ? fmt(n,trace.unit,id,axis) : resting&&isNum(mean)?fmt(mean,trace.unit,id,axis):'';
+        valueNode.title=resting&&isNum(mean)?summary.title+': '+valueNode.textContent:valueNode.textContent+(available&&bindingText?' · '+bindingText:'');marker?.setAttribute('visibility', show ? 'visible' : 'hidden');
         if (show) {
           marker.setAttribute('cx', chart.xScale(points[idx]));
           marker.setAttribute('cy', y(n));
@@ -533,7 +495,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     }
   }
 
-  function redraw(id) {
+  function redraw(id,domain={lo,hi,start,end}) {
+    let {lo,hi,start,end}=domain;
     const chart = charts.get(id);
     chart.line = null;
     chart.marks = [];
@@ -542,11 +505,32 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.figure.replaceChildren();
     chart.legend.replaceChildren();
     chart.readout.textContent = '';
-    chart.cursorSpl=null;
     const traceMenuScroll=chart.menuTraces.scrollTop;
     chart.menuTraces.replaceChildren();
     let sources=result?.charts?.[id]??[];
-    if (id==='power') sources=sources.filter(t=>t.unit==='dB');
+    if (id==='power') {
+      sources=sources.filter(t=>t.unit==='dB');
+      const outlets=sources.filter(t=>t.outletRole==='individual'&&t.values?.some(isNum));
+      chart.menu.hidden=outlets.length===0;
+      if(!outlets.length)chart.menu.open=false;
+      if(outlets.length)chart.menuTraces.append(html('strong','hr-plot-menu-outlet-title','Individual outlets'));
+      for(const trace of outlets){
+        const key=outletKey(trace);
+        const {row}=createTraceMenuRow(document,trace.label,enabledOutlets.has(key),on=>{
+          if(on){
+            enabledOutlets.add(key);
+            // Enabling the outlet adds an already-visible trace to the legend.
+            muted.delete(visibilityKey(id,trace));seenTraces.add(visibilityKey(id,trace));
+          }else enabledOutlets.delete(key);
+          redraw(id);
+          const replacement=[...chart.menuTraces.children].find(n=>n.dataset.outletKey===key);
+          replacement?.querySelector('input')?.focus({preventScroll:true});
+        });
+        row.dataset.outletKey=key;
+        chart.menuTraces.append(row);
+      }
+      sources=sources.filter(t=>t.outletRole!=='individual'||enabledOutlets.has(outletKey(t)));
+    }
     if (id==='phase' && phaseFlight) sources=sources.map(t=>{
       const speed=isNum(t.phaseSpeed)&&t.phaseSpeed>0?t.phaseSpeed:344;
       return {...t,values:t.values.map((v,i)=>{
@@ -588,7 +572,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.unitSelect.hidden = dualPower || units.length < 2;
     chart.unitSelect.replaceChildren();
     const quantityNames = {
-      dB: id==='maximum-spl'?'Maximum SPL (dB)':'Power response (dB)', W: id==='apparent-driver-power'?'Apparent vs driver power (W)':'Input / output power (W)',
+      dB: id==='maximum-spl'?'Maximum SPL (dB)':'Power response (dB)', W: id==='apparent-driver-power'?'Driver power (W)':'Input / output power (W)',
       '°': 'Wrapped (°)', 'deg': 'Unwrapped (°)', 'm/s': 'Peak velocity (m/s)',
       mm: 'Peak excursion (mm)', 'Ω': 'Impedance magnitude (Ω)', ms:'Group delay (ms)', 'Pa·s/m³':'Acoustical impedance (Pa·s/m³)'
     };
@@ -601,6 +585,15 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.unit=unit;
     chart.axisButton.disabled=!unit || typeof editAxes!=='function';
     chart.traces = available.filter(t => dualPower ? ['W','%'].includes(t.unit) : (t.unit ?? '') === unit);
+    chart.zeroOnly=id==='velocity'?zeroOnlyVelocityTraceIds(chart.traces):new Set();
+    // A room profile or special stock model can leave the leading/trailing
+    // points undefined. Clip this tile to its actual acoustic data span;
+    // do not let it invent empty frequency extensions.
+    const validIndices=points.map((f,i)=>i).filter(i=>i>=start&&i<=end&&chart.traces.some(trace=>isNum(trace.values[i])));
+    const extent=validIndices.length?calculatedFrequencyDomain([points[validIndices[0]],points[validIndices.at(-1)]],lo,hi):null;
+    if(extent){lo=extent.lo;hi=extent.hi;start=points.findIndex(f=>f>=lo*(1-1e-12));end=points.findLastIndex(f=>f<=hi*(1+1e-12));}
+    else {start=-1;end=-1;}
+    chart.domainStart=start;chart.domainEnd=end;
     const bandContainsSamples=start>=0 && end>=start;
     const bandContainsValues=chart.traces.some(trace=>{
       for (let i=start;bandContainsSamples&&i<=end;i++) if (isNum(trace.values[i])) return true;
@@ -617,19 +610,16 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       return;
     }
     for (const trace of chart.traces) {
-      const key = `${id}:${trace.id}`;
-      if (!seenTraces.has(key) && trace.defaultVisible === false) muted.add(key);
+      const key = visibilityKey(id,trace);
+      if (!seenTraces.has(key) && trace.defaultVisible === false && trace.outletRole!=='individual') muted.add(key);
       seenTraces.add(key);
-    }
-    if (id==='power' && unit==='dB') {
-      chart.cursorSpl=chart.traces.find(t=>t.id==='spl' && !muted.has(`${id}:${t.id}`));
     }
     const visible = [];
     const draw = svg('svg', {class: 'hr-chart-svg', preserveAspectRatio:'none',
       tabindex:0, role:'group', 'aria-label': `${chart.label}. Use left and right arrows to read values at different frequencies.`});
     for (const [i, trace] of chart.traces.entries()) {
-      const key = `${id}:${trace.id}`;
-      const on = !muted.has(key);
+      const key = visibilityKey(id,trace);
+      const zeroOnly=chart.zeroOnly.has(trace.id);const on = !zeroOnly&&!muted.has(key);
       const compareIndex=Number.isInteger(trace.comparisonIndex) && trace.comparisonIndex>=0 ? trace.comparisonIndex : null;
       const paletteIndex = id==="maximum-spl"&&compareIndex===null&&(trace.sourceTraceId??trace.id)===MAXIMUM_SPL_ID?7:(compareIndex ?? i) % palette.length;
       const color = palette[paletteIndex];
@@ -638,46 +628,12 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const dash = id==="maximum-spl"?maximumSplDash(trace):compareIndex===null
         ? dashes[Math.floor(i / palette.length) % dashes.length] || dashes[i % dashes.length]
         : dashes[(within+compareIndex%3+Math.floor(compareIndex/palette.length))%dashes.length];
-      const button = html('button', 'hr-trace-toggle');
-      button.type = 'button';
-      button.dataset.traceId=trace.id;
       const label=chartTraceLabel(id,trace.label);
-      button.title = `${on ? 'Hide' : 'Show'} ${label} trace`;
-      button.setAttribute('aria-pressed', String(on));
-      const swatch = html('span', 'hr-trace-swatch');
-      swatch.style.color = color;
-      swatch.setAttribute('data-trace-color',traceColor['data-trace-color']);
-      swatch.classList.toggle('hr-dashed', Boolean(dash)&&id!=='maximum-spl');
-      swatch.classList.toggle('hr-dotted', Boolean(dash)&&id==='maximum-spl');
-      swatch.setAttribute('aria-hidden','true');
-      const traceLabel = html('span', 'hr-trace-label', label);
-      const valueNode = html('output','hr-trace-value');
-      valueNode.setAttribute('aria-live','off');
-      const close=html('span','hr-trace-close');
-      close.setAttribute('aria-hidden','true');
-      button.append(swatch, traceLabel, valueNode,close);
-      button.addEventListener('pointerenter',()=>highlightLegendTrace(chart,trace.id));
-      button.addEventListener('pointerleave',()=>highlightLegendTrace(chart,null));
-      button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))highlightLegendTrace(chart,trace.id);});
-      button.addEventListener('blur',()=>highlightLegendTrace(chart,null));
-      button.addEventListener('click', () => {
-        if (on) muted.add(key); else muted.delete(key);
-        redraw(id);
-        const replacement=[...chart.legend.querySelectorAll('button')].find(n=>n.dataset.traceId===trace.id);
-        (replacement||chart.menu.querySelector('summary'))?.focus({preventScroll:true});
-      });
-      if (on) chart.legend.append(button);
-      const row=html('label','hr-plot-menu-curve');
-      const check=html('input','');
-      check.type='checkbox';
-      check.checked=on;
-      row.append(check,html('span','',label));
-      check.addEventListener('change',()=>{
-        if (check.checked) muted.delete(key); else muted.add(key);
-        redraw(id);
-        chart.menuTraces.querySelectorAll('input')[i]?.focus({preventScroll:true});
-      });
-      chart.menuTraces.append(row);
+      const component=id==='acoustic-impedance'&&compareIndex===null?/^(S\d+) (resistance|reactance)$/i.exec(label):null;
+      const compactLabel=component?component[1]+' '+(component[2].toLowerCase()==='resistance'?'R':'X'):null;
+      const {button,valueNode}=createTraceToggle(document,{id:trace.id,label,compactLabel,on,color,paletteIndex:traceColor['data-trace-color'],checkbox:true,disabledReason:zeroOnly?'No particle velocity in the calculated range':null,dashed:Boolean(dash)&&id!=='maximum-spl',dotted:Boolean(dash)&&id==='maximum-spl',
+        onHighlight:id=>highlightLegendTrace(chart,id),onToggle:next=>{if(next)muted.delete(key);else muted.add(key);redraw(id);const replacement=[...chart.legend.querySelectorAll('[data-trace-id]')].find(n=>n.dataset.traceId===trace.id);(replacement?.querySelector('input')||replacement||chart.menu.querySelector('summary'))?.focus({preventScroll:true});}});
+      chart.legend.append(button);
       if (on) visible.push({trace,valueNode,color,dash,traceColor});
     }
 
@@ -685,20 +641,24 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
 
     // Match SVG coordinates to the real figure dimensions. A 12px label is
     // 12px in every tile, without letterboxing as the graph layout reflows.
-    chart.paint = () => {
+    chart.paint = () => perfTime("graph paint",()=>{
       const {w,h} = chart.size;
       const targetTicks=Math.max(3,Math.min(10,Math.floor((h-29)/31)));
-      const traces=visible.map(item=>item.trace).filter(t=>!dualPower||t.unit==='W');
-      const percentTraces=dualPower?visible.map(item=>item.trace).filter(t=>t.unit==='%'):[];
-      const percentAxis=percentTraces.length?efficiencyAxis(percentTraces,targetTicks,start,end,axisConfig.vertical[id]?.['%']):null;
-      const auto=['power','maximum-spl'].includes(id)&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
-        id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:targetTicks<5?[-180,0,180]:[-180,-90,0,90,180]} :
+      const traces=chart.traces.filter(t=>!chart.zeroOnly.has(t.id)&&(!dualPower||t.unit==='W'));
+      const percentTraces=dualPower?chart.traces.filter(t=>t.unit==='%'):[];
+      const percentAxis=percentTraces.length?applyManualAxis(centeredAutomaticAxis(id,'%',yAxis(percentTraces,targetTicks,start,end)),effectiveGraphRange(getRangeRules(),id,'%',axisConfig.vertical[id]?.['%']),targetTicks):null;
+      const baseAuto=['power','maximum-spl'].includes(id)&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
+        id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:fixedVerticalTicks(-180,180)} :
         yAxis(traces,targetTicks,start,end);
+      const auto=centeredAutomaticAxis(id,unit,baseAuto);
       const xmax=id==="excursion"&&unit==="mm"&&isNum(result?.xmaxMm)&&result.xmaxMm>0?result.xmaxMm:null;
       const xmech=id==="excursion"&&unit==="mm"&&isNum(result?.xmechMm)&&result.xmechMm>0?result.xmechMm:null;
-      const axis=applyManualAxis(auto,axisConfig.vertical[id]?.[unit],targetTicks);
-      const l = Math.max(34,Math.min(78,Math.max(...axis.ticks.map(n=>axisNumberLabel(n).length))*6 + 12));
-      const r = percentAxis ? Math.max(39,Math.min(78,Math.max(...percentAxis.ticks.map(n=>axisNumberLabel(n).length))*6+13)) : 12, t = 11, b = 23;
+      const axis=applyManualAxis(auto,effectiveGraphRange(getRangeRules(),id,unit,axisConfig.vertical[id]?.[unit]),targetTicks);
+      const l=GRAPH_STANDARD.plot.leftGutterPx;
+      // Linked cursors share plot gutters, including a common right gutter
+      // when the selected power/efficiency graph has a second Y axis.
+      const linkedDual=getSyncTrace()&&visibility.has('driver-power')&&graphAvailable('driver-power',result);
+      const r=percentAxis||linkedDual?GRAPH_STANDARD.plot.dualRightGutterPx:12,t=11,b=23;
       const innerW = Math.max(1,w-l-r), innerH = Math.max(1,h-t-b);
       const y = n => t + innerH * (axis.high-n)/(axis.high-axis.low);
       const percentY=n=>t+innerH*(percentAxis.high-n)/(percentAxis.high-percentAxis.low);
@@ -723,29 +683,18 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
           'data-frequency-tick':tick.value,'data-frequency-tier':tick.tier}));
         if(tick.label)draw.append(svg('text',{x:xx,y:h-6,'text-anchor':tick.anchor,class:'hr-chart-label','data-frequency-label':tick.value},tick.label));
       }
-      // Preserve the existing major Y-axis tick spacing. When the user
-      // specifies a vertical zoom range, show gray half-lines only where a
-      // half-step still has room. Default auto-axis density is unchanged.
-      const manualY=axisConfig.vertical[id]?.[unit];
-      if(Number.isFinite(manualY?.min)||Number.isFinite(manualY?.max))
-        for(let i=1;i<axis.ticks.length;i++){
-          const a=axis.ticks[i-1],b=axis.ticks[i],mid=(a+b)/2;
-          if(mid>axis.low&&mid<axis.high&&Math.abs(y(a)-y(b))>=30){
-            const yy=y(mid);draw.append(svg('line',{x1:l,x2:l+innerW,y1:yy,y2:yy,class:'hr-chart-gridline hr-chart-log-half','data-y-half-tick':mid}));
-          }
-        }
       for (const tick of axis.ticks) {
         if (tick < axis.low || tick > axis.high) continue;
         const yy=y(tick);
         addGrid(l,l+innerW,yy,yy,tick===0);
-        draw.append(svg('text',{x:l-5,y:yy+4,'text-anchor':'end',class:'hr-chart-label','data-y-tick':tick},axisNumberLabel(tick)));
+        draw.append(svg('text',{x:l-5,y:yy+4,'text-anchor':'end',class:'hr-chart-label','data-y-tick':tick},formatVerticalTick(tick,(axis.high-axis.low)/4,{sign:['°','deg','ms','Pa·s/m³'].includes(unit)})));
       }
       if(percentAxis){
         for(const tick of percentAxis.ticks){
           if(tick<percentAxis.low||tick>percentAxis.high)continue;
           const yy=percentY(tick);
           draw.append(svg('line',{x1:l+innerW,x2:l+innerW+4,y1:yy,y2:yy,class:'hr-chart-gridline hr-chart-major'}));
-          draw.append(svg('text',{x:l+innerW+7,y:yy+4,'text-anchor':'start',class:'hr-chart-label','data-percent-tick':tick},axisNumberLabel(tick)));
+          draw.append(svg('text',{x:l+innerW+7,y:yy+4,'text-anchor':'start',class:'hr-chart-label','data-percent-tick':tick},formatVerticalTick(tick,(percentAxis.high-percentAxis.low)/4)));
         }
         draw.append(svg('text',{x:w-4,y:h-6,'text-anchor':'end',class:'hr-chart-label hr-axis-unit'},'%'));
       }
@@ -812,39 +761,47 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
           traceNode.setAttribute('data-legend-trace',trace.id);
           traceLayer.append(traceNode);chart.legendTraceNodes.push({traceId:trace.id,node:traceNode});
         }
-        chart.marks.push({marker:svg('circle',{r:3.3,fill:color,class:'hr-chart-dot',visibility:'hidden',...traceColor}),
-          trace,valueNode,y:traceY,axis:traceAxis});
+        const markerKind=traceMarkerKind({dash,role:trace.semanticRole});
+        const marker=markerKind==='none'?null:svg('circle',{r:GRAPH_STANDARD.markers.radiusPx,fill:color,stroke:color,class:'hr-chart-dot hr-cursor-'+markerKind,'data-cursor-marker':markerKind,'data-cursor-trace':trace.id,visibility:'hidden',...traceColor});
+        const summary=restingGraphSummary(id,points,trace.values,start,end,{unit:trace.unit,circular:trace.unit==='°'});
+        // A fixed, data-derived readout slot is sized once on paint, not on
+        // pointer motion. Include extremes and representatives of each SI decade.
+        const slot=traceReadoutSlot(trace.values.slice(start,end+1),v=>fmt(v,trace.unit,id,traceAxis),summary.value);
+        valueNode.style.setProperty('--hr-trace-slot',slot+'ch');
+        chart.marks.push({marker,trace,valueNode,y:traceY,axis:traceAxis,summary});
       }
+      layoutTraceLegend(chart.legend);
       if(onAxesChange){
-        const xZone=svg('rect',{x:l,y:t+innerH,width:innerW,height:b,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-x','data-axis-zoom':'x'});
-        xZone.append(svg('title',{},'Scroll on frequency labels to zoom all graphs. Double-click to reset to 10 Hz–2 kHz.'));
-        const yZone=svg('rect',{x:0,y:t,width:l,height:innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'y'});
-        yZone.append(svg('title',{},'Scroll on Y-axis labels to zoom only this graph. Double-click to restore Auto.'));
+        const xZone=svg('rect',{x:l,y:t+innerH,width:innerW,height:b,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-x','data-axis-zoom':'x',tabindex:0,role:'button','aria-label':'Edit shared frequency axis'});
+        xZone.append(svg('title',{},'Wheel: shared upper frequency in clean steps. Shift-wheel: lower frequency. Double-click to edit.'));
+        const yZone=svg('rect',{x:0,y:0,width:l,height:t+innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'y',tabindex:0,role:'button','aria-label':'Edit '+chart.label+' vertical axis'});
+        yZone.append(svg('title',{},'Scroll on Y-axis labels to zoom only this graph. Double-click to edit vertical limits.'));
         draw.append(xZone,yZone);
-        if(percentAxis){const zone=svg('rect',{x:l+innerW,y:t,width:r,height:innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'percent'});zone.append(svg('title',{},'Scroll efficiency labels to adjust percentage-axis range; visible curves stay in view. Double-click to restore Auto.'));draw.append(zone);}
+        if(percentAxis){const zone=svg('rect',{x:l+innerW,y:0,width:r,height:t+innerH,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'percent',tabindex:0,role:'button','aria-label':'Edit efficiency axis'});zone.append(svg('title',{},'Scroll efficiency labels to zoom the percentage axis. Double-click to edit vertical limits.'));draw.append(zone);}
       }
       chart.line=svg('line',{y1:t,y2:t+innerH,class:'hr-chart-cursor',visibility:'hidden'});
-      clipped.append(chart.line,...chart.marks.map(item=>item.marker));
+      clipped.append(chart.line,...chart.marks.map(item=>item.marker).filter(Boolean));
       highlightLegendTrace(chart,chart.hoveredLegendTrace);
-    };
+    });
     draw.addEventListener('pointermove', event => {
       const matrix = draw.getScreenCTM();
       if (!matrix) return;
       const point = new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
       const {l,innerW}=chart.axisBounds;
       const fraction = Math.max(0, Math.min(1, (point.x-l)/innerW));
-      setCursor(nearestLog(points,start,end,Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*fraction)));
+      setCursor(nearestLog(points,start,end,Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*fraction)),id);
     });
+    draw.addEventListener('pointerleave',()=>setCursor(-1));
     draw.addEventListener('pointerdown', () => {
       draw.classList.add('hr-chart-pointer-focus');
       draw.focus({preventScroll:true});
     });
-    draw.addEventListener('blur', () => draw.classList.remove('hr-chart-pointer-focus'));
+    draw.addEventListener('blur', () => {draw.classList.remove('hr-chart-pointer-focus');setCursor(-1);});
     const axisPoint=event=>{
       const matrix=draw.getScreenCTM();
       return matrix?new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()):null;
     };
-    const changeAxis=(event,reset=false)=>{
+    const changeAxis=(event,edit=false)=>{
       if(!onAxesChange||event.ctrlKey||event.metaKey||!chart.axisBounds)return;
       const point=axisPoint(event),hit=axisZoomHit(point,chart.axisBounds);
       if(!hit)return; // Wheel over the actual plot body keeps normal page scrolling.
@@ -852,25 +809,19 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const {l,t,innerW,innerH}=chart.axisBounds;
       const {low,high}=hit==='percent'?chart.axisBounds.percentAxis:chart.axisBounds;
       const zoomUnit=hit==='percent'?'%':unit;
+      if(hit!=='x'&&graphRangeRule(getRangeRules(),id,zoomUnit))return;
       const next=structuredClone(axisConfig);
-      if(reset){
-        if(hit==='x')next.frequency={min:10,max:2000};
-        else if(next.vertical[id])delete next.vertical[id][zoomUnit];
-      }else{
-        const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?chart.size.h:1);
-        if(!delta)return;
-        const factor=Math.exp(Math.max(-1.3,Math.min(1.3,delta*.002)));
+      if(edit){editAxes?.(id,zoomUnit,draw,hit==='x'?'x':'y');return;}
+      else{
+        const lower=hit==='x'&&event.shiftKey,key=hit==='x'?'shared-x'+(lower?'-low':'-high'):id+':'+zoomUnit;
+        const direction=axisWheel.direction(key,event);
+        if(!direction)return;
         if(hit==='x'){
-          const anchor=Math.exp(Math.log(lo)+(Math.log(hi)-Math.log(lo))*(point.x-l)/innerW);
-          const range=zoomAxisRange(lo,hi,anchor,factor,{logarithmic:true,min:1,max:40000});
-          if(!range)return;
-          next.frequency=range;
+          const range=axisWheel.step(key,{min:axisConfig.frequency.min??lo,max:axisConfig.frequency.max??hi},direction,{kind:'x',lower,...getFrequencyLimits()});
+          if(!range)return;next.frequency=range;
         }else{
-          const anchor=high-(high-low)*(point.y-t)/innerH;
-          const signed=['dB','°','deg','ms','Pa·s/m³'].includes(zoomUnit);
-          const range=zoomAxisRange(low,high,anchor,factor,{min:signed?-Infinity:0});
-          if(!range)return;
-          (next.vertical[id]||={})[zoomUnit]=range;
+          const range=axisWheel.step(key,{min:low,max:high},direction,{kind:'y',panel:id,unit:zoomUnit});
+          if(!range)return;(next.vertical[id]||={})[zoomUnit]=range;
         }
       }
       onAxesChange(next);
@@ -878,15 +829,17 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     draw.addEventListener('wheel',changeAxis,{passive:false});
     draw.addEventListener('dblclick',event=>changeAxis(event,true));
     draw.addEventListener('keydown', event => {
+      const axis=event.target?.dataset?.axisZoom;
+      if(axis&&(event.key==='Enter'||event.key===' ')){event.preventDefault();event.stopPropagation();editAxes?.(id,axis==='percent'?'%':unit,draw,axis==='x'?'x':'y');return;}
       draw.classList.remove('hr-chart-pointer-focus');
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       event.preventDefault();
       const delta = event.key === 'ArrowRight' ? 1 : -1;
       setCursor(event.key === 'Home' ? start : event.key === 'End' ? end :
         cursor < start ? Math.round((end + start) / 2) :
-        Math.max(start, Math.min(end, cursor + delta * (event.shiftKey ? 10 : 1))));
-      const values = chart.marks.map(({trace}) => `${chartTraceLabel(id,trace.label)}: ${fmt(trace.values[cursor],trace.unit)}`);
-      chart.announcer.textContent = `${pretty(points[cursor])} Hz. ${values.join('; ')}`;
+        Math.max(start, Math.min(end, cursor + delta * (event.shiftKey ? 10 : 1))),id);
+      const values = chart.marks.map(({trace,axis}) => `${chartTraceLabel(id,trace.label)}: ${fmt(trace.values[cursor],trace.unit,id,axis)}`);
+      chart.announcer.textContent = `${points[cursor]<10?String(Math.round(points[cursor]*2)/2):pretty(points[cursor])} Hz. ${values.join('; ')}`;
     });
     chart.announcer = html('div','hr-visual-sr');
     chart.announcer.setAttribute('role','status');
@@ -901,12 +854,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     bandRestricted=min!==null||max!==null;
     const valid=n=>isNum(n)&&n>0;
     const rawLo=points.find(valid), rawHi=points.findLast(valid);
-    lo=min??rawLo;
-    hi=max??rawHi;
-    if (!bandRestricted && rawLo!==undefined && rawLo===rawHi) {
-      lo=rawLo/1.1;
-      hi=rawHi*1.1;
-    }
+    const domain=calculatedFrequencyDomain(points,min,max);
+    lo=domain?.lo??NaN;hi=domain?.hi??NaN;
     const tolerance=1e-12;
     const included=n=>valid(n) && n>=lo*(1-tolerance) && n<=hi*(1+tolerance);
     start=hi>lo?points.findIndex(included):-1;
@@ -916,6 +865,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       if(graphAvailable(id,result))redraw(id);
       else {const chart=charts.get(id);chart.traces=[];chart.line=null;chart.paint=null;chart.marks=[];chart.figure.replaceChildren();chart.legend.replaceChildren();chart.menuTraces.replaceChildren();}
     }
+    graphSettings?.refresh();
   }
 
   function render(next, message) {
@@ -934,7 +884,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const vertical={};
     for (const [panel] of panels) {
       vertical[panel]=Object.fromEntries(Object.entries(next?.vertical?.[panel]??{}).map(([unit,limits])=>{
-        return [unit,{min:isNum(limits?.min)?limits.min:null,max:isNum(limits?.max)?limits.max:null}];
+        return [unit,{min:isNum(limits?.min)?limits.min:null,max:isNum(limits?.max)?limits.max:null,...(limits?.manual===true?{manual:true}:{})}];
       }));
     }
     axisConfig={frequency:{min,max},vertical};
@@ -945,12 +895,12 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
   function contextFor(id) {
     const chart=charts.get(id);
     if(!chart||!graphAvailable(id,result))return null;
-    const traces=chart.traces.filter(t=>!muted.has(id+':'+t.id));
+    const traces=chart.traces.filter(t=>!chart.zeroOnly?.has(t.id)&&!muted.has(visibilityKey(id,t)));
     return {id,label:chart.label,unit:chart.unit,traces,frequencies:points,charts:result?.charts??null,
-      visibleRange:[start,end],canEditAxes:!chart.axisButton.disabled,
+      visibleRange:[chart.domainStart??start,chart.domainEnd??end],canEditAxes:!chart.axisButton.disabled,
       hasManualAxis:Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.min) || Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.max) || (id==='driver-power'&&Number.isFinite(axisConfig.vertical[id]?.['%']?.min))};
   }
-  return {render,toggle:setVisibility,setAxes,contextFor,setModelVisible,setMaximumOutputOptions,visibleGraphs:()=>[...visibility]};
+  return {render,toggle:setVisibility,setAxes,contextFor,setModelVisible,setMaximumOutputOptions,visibleGraphs:()=>[...visibility],graphOrder:()=>[...graphOrder],refreshReadouts:()=>setCursor(cursor)};
 }
 
 const countN = value => Math.max(0, Number(value) || 0);
@@ -1010,7 +960,8 @@ export function profileRadius(section, t) {
 }
 
 /** Draw a physical scale diagram from the current canonical input, not from output curves. */
-export function renderSchematic(container, state, template, units = 'metric', {autoLayout=false}={}) {
+const previousCabinets=new Map(),previousCabinetProjections=new Map(),lastFeasibleCabinets=new Map(),comparisonCabinets=createCabinetComparisonCache();
+export function renderSchematic(container, state, template, units = 'metric', {nativeCabinet=false,portRouter=null,autoLayout=false,autoDepth=false,layoutKey=null,acceptedAutoDepth=undefined,autoDepthFailure=null,compactCabinet=false,acousticView=false,routing={},fitMode="manual",onApplyRecommendation=null,showEndSections=true,compactFallback=false,freeLayout=false,optimizeSeriesRail=false,preferDriverDistance=false,preferInternalPorts=false,preferLabyrinthPorts=true,previewDepthLocks=[],compactRouting=compactCabinet}={}) {
   container.classList.add('hr-system-schematic');
   if (!state || !template) {
     container.replaceChildren(html('p','hr-visual-empty','Select an enclosure to see its schematic.'));
@@ -1029,22 +980,25 @@ export function renderSchematic(container, state, template, units = 'metric', {a
     return 0;
   };
   const groups = (template.sections ?? []).map(info => ({
-    id:info.group, label:info.label || info.group, parts:state.sections?.[info.group] ?? info.items ?? []
+    id:info.group, label:info.label || info.group, scope:pathScope(template,info.group), stationOffset:info.stationOffset??1, parts:state.sections?.[info.group] ?? info.items ?? []
   })).filter(g => g.parts.length);
   const seen = new Set(groups.map(g => g.id));
   for (const [id,parts] of Object.entries(state.sections ?? {})) {
-    if (!seen.has(id) && Array.isArray(parts) && parts.length) groups.push({id,label:id,parts});
+    if (!seen.has(id) && Array.isArray(parts) && parts.length) groups.push({id,label:id,scope:pathScope(template,id),stationOffset:1,parts});
   }
   const geometry = [];
   const chamber = (id, label, vol, depth, area) => {
     if (!(vol > 0)) return;
     if (!depth && area > 0) depth = vol * 1000 / area;
+    // The accurate acoustic view cannot invent a depth from volume alone.
+    // The fabrication preview's historical fallback is retained unchanged.
+    if (acousticView && !(depth>0)) return;
     if (!depth) depth = Math.cbrt(vol * 1000);
     if (!area) area = vol * 1000 / depth;
     geometry.push({id,label,volume:vol,depth,diam:getDiameter(area),kind:'chamber'});
   };
   const port = (id,label,area,length) => {
-    if (!(area > 0)) return;
+    if (!(area > 0) || (template.family==='horn'&&!(length>0))) return;
     geometry.push({id,label,area,depth:length,diam:getDiameter(area),kind:'port'});
   };
   const throatV = getValue('vtc','frontvolumecm3','throatvolumecm3','frontvolume');
@@ -1055,7 +1009,9 @@ export function renderSchematic(container, state, template, units = 'metric', {a
   if (state.values?.rear_kind!=='none') {
     const rearSize=getValue('vrc','rearvolumelitres','rearvolume');
     chamber('rearchamber','Rear chamber',rearSize,getValue('lrc','reardepthcm'));
-    if (template.mode!=='tapped' || rearSize>0)
+    // A hidden vent setting must not turn a sealed/lined horn chamber
+    // into a physical outside port. Tapped horns use Ap/Lpt as inline ducts.
+    if (template.mode==='tapped' ? rearSize>0 : (template.family==='direct'||state.values?.rear_kind==='vented'))
       port('rearport',template.mode==='tapped'?'Rear tap duct':'Rear port',getValue('ap','rearportareacm2'),getValue('lpt','rearportlengthcm'));
   }
   for (let i=1;i<=9;i++) {
@@ -1087,169 +1043,357 @@ export function renderSchematic(container, state, template, units = 'metric', {a
   const singleBox = ['sealed','bass-reflex','passive-radiator'].includes(template.id)
     ? visibleComponents.find(g=>g.id==='rearchamber') : null;
   const boxPort = singleBox ? visibleComponents.find(g=>g.id==='rearport') : null;
+  const driverOuter=countN(state.hornrespDriver?.dimensionsCm?.diameter)||getDiameter(driverArea)*1.2;
+  const driverDepth=countN(state.hornrespDriver?.dimensionsCm?.depth)||driverOuter*.45;
+  freeLayout=freeLayout&&template.family==='direct';
+  if(nativeCabinet&&template.family==='direct')autoLayout=false;
+  const compactOptions={autoLayout,compactCabinet,compactRouting,optimizeSeriesRail,preferDriverDistance,preferInternalPorts,preferLabyrinthPorts,previewDepthLocks};
+  if(freeLayout){autoLayout=false;compactCabinet=false;}
+  if(acousticView&&!freeLayout){
+    cancelFitRecommendation(container);
+    return drawAcousticModel(container,{template,state,groups:usable,geometry,driverArea,passiveArea,baffleArea,frontDepth,rearDepth,driverOuter,driverDepth,tapLabels,getValue,units,profileRadius,svg,html,lengthLabel,areaLabel,volumeLabel,componentKeys});
+  }
+  const tapChoice=tapLabels.length===1?tapLabels[0].pair:state.taps??template.taps??[];
+  const sharedTap=template.mode==='tapped'&&usable.length===1&&!geometry.length&&mounts.length<=1&&tapLabels[0]?.mount!=='isobaric'
+    ?sharedTapLayout(usable[0].parts,{radius:profileRadius,driverDiameter:driverOuter,driverDepth,taps:tapChoice,excursionCm:getValue('xmax')/10}):null;
+  const horn=sharedTap?{width:sharedTap.width,layouts:[{...sharedTap,id:usable[0].id,label:usable[0].label}]}
+    :usable.length?hornLayout(usable,{radius:profileRadius,driverDiameter:driverOuter,driverDepth,taps:[]}):null;
   const widths = usable.map(g => g.parts.reduce((acc,p) => acc+countN(p.l),0));
   const maxLength = Math.max(20,frontDepth+rearDepth,(singleBox?.depth??0)+(boxPort?.depth??0),
-    ...widths,...visibleComponents.map(g=>g.depth));
+    ...((horn?.layouts??[]).map(p=>p.bounds.maxX-p.bounds.minX+(p.sharedBaffle?0:driverDepth))),...visibleComponents.map(g=>g.depth));
   const diameters = usable.flatMap(g => g.parts.flatMap(s => [getDiameter(countN(s.a)),getDiameter(countN(s.b))]));
   const largestDiameter = Math.max(5,getDiameter(baffleArea),...diameters,...visibleComponents.map(g => g.diam),getDiameter(driverArea),getDiameter(passiveArea));
-  const physicalScale = Math.min((RIGHT-M-44)/maxLength,100/Math.max(5,largestDiameter),8);
+  const physicalScale = Math.min((RIGHT-M-(sharedTap?6:44))/maxLength,(horn?165:100)/Math.max(5,largestDiameter),8);
   const hScale = usable.length ? physicalScale
     : Math.min((RIGHT-M-44)/maxLength,100/Math.max(60,largestDiameter),8);
   const vScale = usable.length?hScale:Math.min(hScale,100/largestDiameter);
   const title = template.label || 'Enclosure';
-  const model = svg('svg',{viewBox:`0 0 ${W} 160`,role:'img',class:'hr-schematic-svg',
+  let model = svg('svg',{viewBox:`0 0 ${W} 160`,role:'img',class:'hr-schematic-svg hr-model-cutaway',
     'aria-label':`${title} acoustic schematic. ${usable.length} horn path groups and ${geometry.length} chamber or port elements.`});
-  model.append(svg('title',{},title+' size model'));
+  if(template.family!=='direct')model.append(svg('title',{},title+' size model'));
   let y0 = 19;
   if(usable.length)model.setAttribute('data-size-scale',String(physicalScale));
   const rows = [];
   const readouts = [];
   const addText = (x,y,text,cl='hr-schematic-text',anchor='start') =>
     model.append(svg('text',{x,y,class:cl,'text-anchor':anchor},text));
-  const grouping = group => (group.id + ' ' + group.label).toLowerCase();
-  const rearGroup = g => /rear|back horn/.test(grouping(g));
   const paths = new Map();
-  function hShape(x,y,dir,count,section) {
-    const upper=[],lower=[];
-    for (let i=0;i<=count;i++) {
-      const t=i/count, xx=x+dir*countN(section.l)*hScale*t;
-      const r=profileRadius(section,t)*vScale;
-      upper.push(`${xx.toFixed(2)},${(y-r).toFixed(2)}`);
-      lower.unshift(`${xx.toFixed(2)},${(y+r).toFixed(2)}`);
-    }
-    return `M${upper.join(' L')} L${lower.join(' L')} Z`;
-  }
-  const driverOuter=countN(state.hornrespDriver?.dimensionsCm?.diameter)||getDiameter(driverArea)*1.2;
-  const driverDepth=countN(state.hornrespDriver?.dimensionsCm?.depth)||driverOuter*.45;
-  const driverTip='Driver size '+(state.hornrespDriver?.dimensionsCm?.diameter?'':'estimated from Sd: ')+lengthLabel(driverOuter,units)+' diameter; '+lengthLabel(driverDepth,units)+' mounting depth';
+  const makeLine=(a,b,cls,attrs={})=>svg('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:cls,...attrs});
+  const linePath=pts=>pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(3)+','+p.y.toFixed(3)).join(' ');
   const hornTapRows=group=>{
     if(template.mode!=='tapped'||group!==usable[0])return [];
     const pair=state.taps??template.taps;
     const entries=tapLabels.length?tapLabels:[{pair,index:1,mount:'single'}];
     return entries.filter(item=>Array.isArray(item.pair)&&item.pair.length===2&&item.pair.every(n=>Number.isInteger(Number(n))&&n>=1&&n<=group.parts.length+1));
   };
-  function drawTapDriver(cx,cy,frontX,backX,frontY,backY,{pair,index,mount}){
+  const driverTip='Driver size '+(state.hornrespDriver?.dimensionsCm?.diameter?'':'estimated from Sd: ')+lengthLabel(driverOuter,units)+' diameter; '+lengthLabel(driverDepth,units)+' mounting depth';
+  function drawHornDriver(cx,cy,ports,{pair,index,mount},label,angle=0,{physical=false}={}){
     const r=driverOuter*physicalScale/2,depth=driverDepth*physicalScale;
     const a=cx-depth/2,b=cx+depth/2;
-    const item=svg('g',{'data-horn-driver':index,'data-tap-front':pair[0],'data-tap-rear':pair[1],
-      'aria-label':'Mount '+index+' · taps S'+pair[0]+' and S'+pair[1]+' (illustrative routing)'});
-    item.append(svg('title',{},driverTip+'; physical locations on the unfolded horn are accurate. Driver placement and connection paths are illustrative.'));
-    const routeY=cy+r+7;
-    item.append(svg('path',{d:`M${a},${cy} H${Math.min(a-4,frontX)} V${routeY} H${frontX} V${frontY}`,
-      class:'hr-horn-tap-route','data-connected-station':String(pair[0]),'data-tap-side':'front'}),
-      svg('path',{d:`M${b},${cy} H${Math.max(b+4,backX)} V${routeY+5} H${backX} V${backY}`,
-      class:'hr-horn-tap-route hr-horn-rear-route','data-connected-station':String(pair[1]),'data-tap-side':'rear'}));
-    const poly=(points,cls)=>svg('polygon',{points:points.map(([u,v])=>[a+u*depth,cy+v*r].join(',')).join(' '),class:cls});
-    item.append(poly([[0,-1],[.18,-.68],[.68,-.35],[1,-.35],[1,.35],[.68,.35],[.18,.68],[0,1],[0,.88],[.60,.18],[.60,-.18],[0,-.88]],'hr-direct-driver-basket'),
-      poly([[0,-.84],[.48,-.23],[.48,.23],[0,.84],[.1,.84],[.57,.23],[.57,-.23],[.1,-.84]],'hr-direct-cone'),
-      poly([[.68,-.43],[1,-.43],[1,.43],[.68,.43]],'hr-direct-motor'),
-      svg('line',{x1:a,x2:a,y1:cy-r,y2:cy-r*.86,class:'hr-direct-driver-rim'}),
-      svg('line',{x1:a,x2:a,y1:cy+r*.86,y2:cy+r,class:'hr-direct-driver-rim'}));
-    item.append(svg('text',{x:cx,y:cy-r-5,class:'hr-schematic-station','text-anchor':'middle'},'M'+index+(mount==='isobaric'?' · pair':'')+' · S'+pair[0]+' / S'+pair[1]));
+    const item=svg('g',{'data-horn-driver':index,'data-tap-front':pair?.[0]??'','data-tap-rear':pair?.[1]??'',
+      'aria-label':label});
+    item.append(svg('title',{},driverTip+(physical?'; rim mounted in the shared partition, both faces open into their actual horn passages.':'; unassembled acoustic connectivity only.')));
+    const glyph=svg('g',{transform:'rotate('+angle+' '+cx+' '+cy+')'});
+    drawDriverProfile(glyph,(u,v)=>[a+u*depth,cy+v*r],svg);
+    if(physical){
+      const attrs={'data-shared-baffle-mount':'true','data-front-station':String(pair?.[0]??''),'data-rear-station':String(pair?.[1]??'')};
+      for(const [key,value] of Object.entries(attrs))item.setAttribute(key,value);
+    }
+    for(const [i,port] of (physical?[]:ports).entries()){
+      const start=angle?{x:cx,y:cy+(angle===90?1:-1)*(i?depth/2:-depth/2)}:{x:i?b:a,y:cy};
+      const target=Math.hypot(port.upper.x-cx,port.upper.y-cy)<Math.hypot(port.lower.x-cx,port.lower.y-cy)?port.upper:port.lower;
+      const mid=cy+(target.y-cy)*.45;
+      item.append(svg('path',{d:linePath([start,{x:start.x,y:mid},{x:target.x,y:mid},target]),
+        class:'hr-horn-tap-route'+(i?' hr-horn-rear-route':''),'data-connected-station':String(port.station),'data-tap-side':i?'rear':'front',
+        'data-connected-group':port.group}));
+    }
+    item.append(glyph);
+    if(physical)item.setAttribute('data-illustrative-mount-fit','true');
     model.append(item);
   }
-  const colGap=16,colWidth=(RIGHT-M-colGap)/2;
-  const compactColumns=template.mode==='paraflex'&&usable.length>=3&&widths.every(w=>w*hScale<=colWidth-15);
+  const markerFor=(station,owners=[])=>{
+    if(!station)return;
+    const tip='S'+station.station+(owners.length?' · '+owners.join(', '):'');
+    const marker=svg('g',{'data-driver-station':String(station.station),'data-path-group':station.group,'aria-label':tip});
+    marker.append(svg('title',{},tip),makeLine(station.upper,station.lower,'hr-horn-station-plane'),
+      svg('circle',{cx:station.upper.x,cy:station.upper.y,r:2.3,class:'hr-fold-aperture'}));
+    model.append(marker);
+  };
+  const gap=14,colWidth=(RIGHT-M-gap)/2;
+  const compactColumns=template.mode==='paraflex'&&horn?.layouts.every(p=>(p.bounds.maxX-p.bounds.minX)*physicalScale<=colWidth-18);
+  if(horn){
+    // Assumed width and detailed assembly status are provided in the model
+    // note/summary, not as labels floating above the actual cabinet.
+    model.append(svg('desc',{},'Assumed internal width '+lengthLabel(horn.width,units)+(sharedTap?'. Verified illustrative shared partition; clearance checked.':'. Measured paths; no verified physical fit.')));
+    y0+=sharedTap?0:13;
+  }
   let rowBottom=y0;
-  for (const [groupIndex, group] of usable.entries()) {
+  for(const [groupIndex,group] of usable.entries()){
+    const layout=horn?.layouts.find(p=>p.id===group.id);if(!layout)continue;
+    const pairRows=hornTapRows(group),driverReserve=(template.mode==='tapped'&&groupIndex===0?Math.max(0,pairRows.length):template.mode==='paraflex'||template.mode==='compound'||group.id==='stub'?0:1);
+    const fittedMount=layout.sharedBaffle?layout.mount:null;
+    const reserve=0;
     const col=compactColumns?groupIndex%2:0;
-    const localM=M+col*(colWidth+colGap),localRight=compactColumns?localM+colWidth:RIGHT;
-    const diam=Math.max(1,...group.parts.flatMap(s=>[getDiameter(countN(s.a)),getDiameter(countN(s.b))]));
-    const pairRows=hornTapRows(group);
-    const tapHeight=Math.max(28,driverOuter*physicalScale+26);
-    const tapReserve=pairRows.length?tapHeight*pairRows.length+26:0;
-    const cy=y0+30+tapReserve+diam*vScale/2;
-    const dir=rearGroup(group) ? -1 : 1;
-    let x=dir===1 ? localM : localRight;
-    const positions=[x];
-    addText(localM,y0+10,compactColumns?group.label.replace(' path',''):group.label+' · unfolded');
-    if(pairRows.length)addText(localRight,y0+10,'Tap routes illustrative','hr-schematic-station','end');
-    const flowLine=svg('line',{x1:x,y1:cy,x2:x+dir*widths[groupIndex]*hScale,y2:cy,class:'hr-schematic-center'});
-    for (const [i,part] of group.parts.entries()) {
-      if (countN(part.l)>0) {
-        const node=svg('path',{d:hShape(x,cy,dir,24,part),class:`hr-schematic-horn hr-color-${i%2}`,'data-horn-segment':String(i+1),'data-length-cm':countN(part.l),'data-area-start-cm2':countN(part.a),'data-area-end-cm2':countN(part.b)});
-        node.append(svg('title',{},`S${i+1}–S${i+2} ${part.profile||'section'}: ${lengthLabel(countN(part.l),units)}, ${areaLabel(countN(part.a),units)} to ${areaLabel(countN(part.b),units)}`));
-        model.append(node);
+    const localM=M+col*(colWidth+gap),localRight=compactColumns?localM+colWidth:RIGHT;
+    const ox=localM-layout.bounds.minX*physicalScale,oy=y0+26+reserve-layout.bounds.minY*physicalScale;
+    const T=p=>({x:ox+p.x*physicalScale,y:oy+p.y*physicalScale});
+
+    const route=layout.route.map(T);
+    const bottom=oy+layout.bounds.maxY*physicalScale;
+    const layer=svg('g',{'data-path-group':group.id,'data-fold-count':layout.folds,'data-path-length-cm':layout.length,'data-assumed-width-cm':horn.width});
+    for(const poly of layout.polygons){
+      const part=group.parts[poly.index];
+      const node=svg('path',{d:linePath(poly.outline.map(T))+' Z',class:'hr-schematic-horn hr-fold-passage hr-color-'+(poly.index%2),
+        'data-horn-segment':String(poly.index+1),'data-length-cm':countN(part.l),'data-area-start-cm2':countN(part.a),'data-area-end-cm2':countN(part.b)});
+      node.append(svg('title',{},'S'+(poly.index+1)+'–S'+(poly.index+2)+' '+(part.profile||'section')+': '+lengthLabel(countN(part.l),units)+', '+areaLabel(countN(part.a),units)+' to '+areaLabel(countN(part.b),units)));
+      layer.append(node);
+      if(layout.sharedBaffle)layer.append(svg('path',{d:linePath(poly.points.map(p=>T(p.outer))),class:'hr-fold-wall',fill:'none'}));
+      else layer.append(svg('path',{d:linePath(poly.points.map(p=>T(p.upper))),class:'hr-fold-wall',fill:'none'}),
+        svg('path',{d:linePath(poly.points.map(p=>T(p.lower))),class:'hr-fold-wall',fill:'none'}));
+    }
+    layer.append(svg('path',{d:linePath(route),class:'hr-schematic-center',fill:'none','data-centerline':JSON.stringify(layout.route)}));
+    const stations=layout.stations.map(p=>({...T(p),upper:T(p.upper),lower:T(p.lower),s:p.s,station:p.station,group:group.id}));
+    for(const st of stations){
+      const isMount=layout.sharedBaffle&&tapChoice.includes(st.station);
+      layer.append(makeLine(st.upper,st.lower,'hr-fold-station',{'data-station':st.station,'data-distance-cm':st.s,
+        ...(isMount?{'stroke-opacity':0}:{})}));
+    }
+    const closedStart=template.mode==='tapped'||template.mode==='offset'||/^mainClosed|^loopClosed/.test(group.id)||
+      (template.mode==='compound'&&getValue(group.id+'entrystation')>1);
+    const isStub=group.id==='stub';
+    if(closedStart)layer.append(makeLine(stations[0].upper,stations[0].lower,'hr-fold-closed',{'data-end':'closed'}));
+    if(isStub)layer.append(makeLine(stations.at(-1).upper,stations.at(-1).lower,'hr-fold-closed',{'data-end':'closed'}));
+    if(!isStub&&(group.id==='main'||group.id==='front'||group.id==='rear'||group.id==='mainMouth')){
+      const end=stations.at(-1);layer.append(makeLine(end.upper,end.lower,'hr-fold-mouth',{'data-end':'mouth'}));
+    }
+    if(layout.sharedBaffle){
+      const b=layout.baffle;
+      const wall=(a,z)=>makeLine(T({x:a,y:b.y}),T({x:z,y:b.y}),'hr-fold-shared-baffle',{'data-shared-wall':'true'});
+      layer.append(wall(b.x1,b.hole1),wall(b.hole2,b.x2));
+    }
+    model.append(layer);
+    // Center each ID on its real cross-section plane; reserve the driver
+    // silhouette so a rear tap can move along the plane rather than overlap it.
+    const annotation=svg('g',{'data-station-annotations':group.id});
+    const marked=stations.filter((st,i)=>stations.length<=16||i===0||i===stations.length-1||tapChoice.includes(st.station)||i%Math.ceil(stations.length/14)===0);
+    const mount=layout.sharedBaffle?layout.mount:null;
+    const avoid=mount?(()=>{const q=T(mount),r=driverOuter*physicalScale/2,depth=driverDepth*physicalScale;
+      return [{l:q.x-r-3,r:q.x+r+3,t:q.y+(mount.angle===90?-3:-depth-3),b:q.y+(mount.angle===90?depth+3:3)}];
+    })():[];
+    annotateStations(annotation,marked.map(st=>({id:st.station,label:stationControlLabel(group.scope,(group.stationOffset??1)+st.station-1),outer:layout.sharedBaffle?st.upper:st.lower,inner:layout.sharedBaffle?st.lower:st.upper,
+      priority:tapChoice.includes(st.station)?3:(st.station===1||st.station===stations.length)?2:1})),svg,{width:W,avoid});
+    model.append(annotation);
+    paths.set(group.id,{stations,top:y0,bottom,layout});
+    if(fittedMount){
+      const item=pairRows[0]??{pair:tapChoice,index:1,mount:'single'};
+      const pos=T(fittedMount),cy=pos.y+(fittedMount.angle===90?1:-1)*driverDepth*physicalScale/2;
+      drawHornDriver(pos.x,cy,[],item,'M'+item.index+' · S'+tapChoice.join(' / S'),fittedMount.angle,{physical:true});
+
+    }else if(pairRows.length){
+      // A multi-mount or out-of-range record has no one verified shared
+      // partition. Show each actual selected station's connection to its
+      // real driver profile instead of invisible metadata or floating dots.
+      // The measured path stays separate from these illustrative connectors.
+      const multiple=pairRows.length>1;
+      if(multiple){
+        const cy=bottom+Math.max(35,driverOuter*physicalScale/2+18),step=(RIGHT-M)/pairRows.length;
+        for(const [i,item] of pairRows.entries()){
+          const fronts=item.pair.map(n=>stations[n-1]).filter(Boolean),cx=M+step*(i+.5);
+          if(fronts.length===2)drawHornDriver(cx,cy,fronts,item,'M'+item.index,0,{physical:false});
+        }
+        rowBottom=Math.max(rowBottom,cy+driverOuter*physicalScale/2+25);
+      }else{
+        // A valid single mount may be replaced with a connected projected
+        // cutaway below; retain raw identities for unsupported tap pairs.
+        for(const item of pairRows){const g=svg('g',{'data-horn-driver':item.index,'data-tap-front':item.pair[0],'data-tap-rear':item.pair[1],'data-unassembled':'true'});g.append(svg('title',{},'Actual tap selections; no shared-wall fit established.'));model.append(g);}
       }
-      x+=dir*countN(part.l)*hScale;
-      positions.push(x);
+    }else if(driverReserve&&template.mode!=='tapped'){
+      const st=stations[(getValue('entrystation','offsetstation','driverstation')||1)-1]||stations[0];
+
     }
-    model.append(flowLine);
-    for (const [i,pos] of positions.entries()) {
-      const step = Math.max(1,Math.ceil(positions.length/16));
-      const nonOverlapping = i===0 || i===positions.length-1 ||
-        ((Math.abs(pos-positions[0])>19) && (Math.abs(pos-positions.at(-1))>19) &&
-          i%step===0 && Math.abs(pos-positions[Math.max(0,i-step)])>25);
-      if (nonOverlapping) addText(pos,cy+diam*vScale/2+16,template.mode==='paraflex'?String(i+1):`S${i+1}`,'hr-schematic-station','middle');
-    }
-    const taps = groupIndex===0 ? (state.taps ?? template.taps ?? []) : [];
-    const sideEntry = rearGroup(group) ? getValue('rearentrystation') :
-      /front/.test(grouping(group)) ? getValue('frontentrystation') : 0;
-    const stations = new Map();
-    function mark(station, owner) {
-      if (!Number.isInteger(Number(station)) || !isNum(positions[station-1])) return;
-      if (!stations.has(station)) stations.set(station,[]);
-      if (owner) stations.get(station).push(owner);
-    }
-    if (groupIndex===0 && taps.length && mounts.length) {
-      for (const {pair,index,mount} of tapLabels) {
-        pair?.forEach(n=>mark(n,`Mount ${index}${mount==='isobaric'?' (isobaric)':''}`));
-      }
-    } else if (taps.length) taps.forEach(n=>mark(n));
-    else if (template.mode!=='paraflex'&&(groupIndex===0 || rearGroup(group)))
-      mark(sideEntry || getValue('entrystation','offsetstation','driverstation') || 1);
-    const stationRadius=station=>{
-      const before=group.parts[station-2],after=group.parts[station-1];
-      return Math.max(before?profileRadius(before,1):0,after?profileRadius(after,0):0)*physicalScale;
-    };
-    for (const [station,owners] of stations) {
-      const pos=positions[station-1],r=stationRadius(station);
-      const tip=owners.length?`S${station} · ${owners.join(', ')}`:`S${station}`;
-      const marker=svg('g',{'data-driver-station':String(station),'aria-label':tip});
-      marker.append(svg('title',{},tip),
-        svg('line',{x1:pos,x2:pos,y1:cy-r,y2:cy+r,class:'hr-horn-station-plane'}),
-        svg('line',{x1:pos-3,x2:pos+3,y1:cy-r,y2:cy-r,class:'hr-horn-tap-aperture'}));
-      if(!pairRows.length)marker.append(svg('text',{x:pos,y:cy-r-4,class:'hr-schematic-station','text-anchor':'middle'},'Feed S'+station));
-      model.append(marker);
-    }
-    for(const [i,entry] of pairRows.entries()){
-      const [a,b]=entry.pair.map(n=>positions[n-1]);
-      const frontY=cy-stationRadius(entry.pair[0]),backY=cy-stationRadius(entry.pair[1]);
-      const cx=Math.min(RIGHT-driverDepth*physicalScale/2,Math.max(M+driverDepth*physicalScale/2,(a+b)/2));
-      drawTapDriver(cx,y0+36+driverOuter*physicalScale/2+i*tapHeight,a,b,frontY,backY,entry);
-    }
-    readouts.push({
-      label:group.label,
-      measurements:[
-        ['Length',lengthLabel(widths[groupIndex],units)],
-        ['Throat',areaLabel(countN(group.parts[0]?.a),units)],
-        ['Mouth',areaLabel(countN(group.parts.at(-1)?.b),units)]
-      ]
-    });
-    paths.set(group.id,{positions,cy,top:y0+12,bottom:cy+diam*vScale/2});
-    rowBottom=Math.max(rowBottom,cy+diam*vScale/2+29);
+    readouts.push({label:group.label,measurements:[['Length',lengthLabel(layout.length,units)],['Throat',areaLabel(countN(group.parts[0]?.a),units)],['Mouth',areaLabel(countN(group.parts.at(-1)?.b),units)]]});
+    rowBottom=Math.max(rowBottom,bottom+30);
     if(!compactColumns||col===1||groupIndex===usable.length-1){y0=rowBottom;rowBottom=y0;}
   }
-  const stub = usable.find(g=>/stub/.test(grouping(g)));
-  const stubStation=getValue('stubstation','stubjunction');
-  if (stub && stubStation>0 && usable[0]!==stub) {
-    const main=paths.get(usable[0].id), branch=paths.get(stub.id);
-    const at=main?.positions[stubStation-1];
-    if (isNum(at) && branch) {
-      const x=branch.positions[0], y=branch.cy, elbow=branch.top-6;
-      model.append(svg('path',{d:`M${at},${main.cy} V${elbow} H${x} V${y}`,class:'hr-schematic-connector',fill:'none'}));
-      rows.push(`Stub joins S${stubStation}`);
+  const station=(id,i)=>paths.get(id)?.stations[i<0?paths.get(id).stations.length+i:i];
+  const connect=(a,b,label)=>{
+    if(!a||!b)return;
+    const route=svg('g',{'data-link-from':a.group+':'+a.station,'data-link-to':b.group+':'+b.station});
+    rows.push(label);
+    route.append(svg('title',{},label+' · connectivity only, no additional duct length'));model.append(route);
+  };
+  if(template.mode==='stubbed'){
+    const n=getValue('stubstation','stubjunction')||1;
+    connect(station('main',n-1),station('stub',0),'Closed stub joins S'+n);
+    rows.push('Stub joins S'+n);
+  }
+  if(template.mode==='compound'){
+    const f=station('front',(getValue('frontentrystation')||1)-1),r=station('rear',(getValue('rearentrystation')||1)-1);
+    
+  }
+  if(template.mode==='paraflex'){
+    const n=Number(template.id.slice(2))||1,left=n===1||n===3;
+    connect(station('mainClosed',-1),station('mainBetween',0),'Main path continues');
+    connect(station('mainBetween',-1),station('mainMouth',0),'Main path continues');
+    connect(station('loopClosed',-1),station('loopMiddle',0),'Loop path continues');
+    const mainFeed=left?station('mainClosed',-1):station('mainBetween',-1);
+    const mainReturn=left?station('mainBetween',-1):station('mainClosed',-1);
+    const loop=station('loopClosed',-1),exitIn=station('loopExit',0),exitOut=station('loopExit',-1),middleEnd=station('loopMiddle',-1);
+    let f=mainFeed,r=loop;
+    if(n<3){connect(middleEnd,exitIn,'Loop return H7');connect(exitOut,mainReturn,'Main return junction');}
+    else if(n===3){connect(middleEnd,mainReturn,'Main return H6');connect(exitOut,mainFeed,'Driver-to-main H7');f=exitIn;}
+    else{connect(middleEnd,mainReturn,'Main return H6');connect(loop,exitIn,'Loop-to-driver H7');r=exitOut;}
+    
+  }
+  routing=normalizePortRouting(routing);
+  const policyKey=routing.mouthClearance+":"+routing.bendRun+":"+String(preferLabyrinthPorts)+":"+previewDepthLocks.slice().sort().join(",");
+  const cacheKey=layoutKey?layoutKey+':'+template.id+':'+(autoDepth?'auto-depth':autoLayout?'preview-fit':'fixed')+':'+(freeLayout?'free-native':compactCabinet?'compact':'free')+':'+policyKey:null;
+  const previousLayout=cacheKey?previousCabinets.get(cacheKey):null;
+  const installedFit=autoDepth&&template.id==='bp6s'?(acceptedAutoDepth===undefined?proposeAutoDepth(state,template,previousLayout,routing,failure=>{autoDepthFailure=failure;}):acceptedAutoDepth):null;
+  const acousticOffsets=['bp4','bp6s','bp6p'].includes(template.id)?[1,2].map(i=>({
+    key:'Lo'+i,offset:getValue('lo'+i),depth:getValue('lc'+i),reverse:template.id==='bp6p'&&i===2
+  })):[];
+  const fitPolicy=installedFit?.layout?.routing;
+  const compatibleFit=installedFit&&fitPolicy?.mouthClearance===routing.mouthClearance&&fitPolicy?.bendRun===routing.bendRun;
+  const legacyPhysical=l=>l&&!l.offsetProjection&&!l.notes.length&&l.mounts.every(m=>m.apertureFits&&m.depthFits&&m.routeFits);
+  const directInputs={id:template.id,parts:geometry,driverArea,driverExcursionCm:getValue("xmax")/10,driverDimensions:state.hornrespDriver?.dimensionsCm,passiveArea,baffleArea,frontDepth,rearDepth,acousticOffsets,routing};
+  const paired=template.family==='direct'&&!usable.length&&(compactFallback||freeLayout);
+  const intent=paired?directIntent(template.id,state,nativeCabinet?geometry.filter(p=>p.kind==='chamber').map(p=>p.id):previewDepthLocks):null;
+  const comparisonKey=paired&&layoutKey&&!portRouter?JSON.stringify([layoutKey,nativeCabinet,intent,directInputs,compactOptions,autoDepth,compatibleFit?installedFit.layout:null]):null;
+  let comparison=comparisonKey?comparisonCabinets.get(layoutKey,comparisonKey):null;
+  const makeLayout=(free,relaxed=false)=>{
+    // A uniform section must admit both the frame and its axial
+    // reserve. Even granting all connected duct air gives an upper bound.
+    if(nativeCabinet&&!autoDepth&&intent?.single&&['bp6p','bp6s'].includes(intent.id)&&!intent.rooms.some(c=>c.offset)){
+      const impossible=intent.rooms.some(c=>{
+        const gross=c.volume*1000+intent.ports.filter(p=>p.ends.includes(c.id)).reduce((s,p)=>s+p.area*p.length,0);
+        const section=gross/c.depth;
+        const end=c.id==='chamber2'?intent.motor+intent.frame/2:intent.frame/2;
+        return c.depth<Math.min(end,intent.frame)||
+               section<intent.frame*Math.min(end,intent.frame);
+      });
+      if(impossible)return {chambers:[],mounts:[],notes:['Driver clearance exceeds this chamber section.']};
+    }
+    // Limit combinatorial retries on long couplings. Try the native
+    // projection before giving the exterior reference planner its turn.
+    const longBridge=nativeCabinet&&intent?.rooms.length===3&&intent.ports.some(p=>!p.ends.includes('air')&&
+      p.length>intent.rooms.filter(c=>p.ends.includes(c.id)).reduce((sum,c)=>sum+c.depth,0));
+    if(longBridge)return directSizeLayout({...directInputs,preserveChamberShape:true,firstSectionOnly:true});
+    const options=free?{autoLayout:false,compactCabinet:false,compactRouting:false,preserveChamberShape:!relaxed}:compactOptions;
+    const modeKey=layoutKey?layoutKey+':'+template.id+':'+(autoDepth?'auto-depth':options.autoLayout?'preview-fit':'fixed')+':'+(free?(relaxed?'free-relaxed':'free-native'):options.compactCabinet?'compact':'free')+':'+policyKey:null;
+    const prior=modeKey?previousCabinets.get(modeKey):null;
+    const baselineInstalled=compatibleFit&&!free?{...installedFit.layout,autoLayout:false,chambers:installedFit.layout.chambers.map(c=>({...c,part:{...c.part,enteredDepth:undefined}}))}:null;
+    const compactInstalled=baselineInstalled&&(options.compactCabinet||options.preferLabyrinthPorts===false)?directSizeLayout({...directInputs,parts:geometry.map(p=>{const c=baselineInstalled.chambers.find(c=>c.part.id===p.id);return c?{...p,depth:c.part.depth,diam:getDiameter(p.volume*1000/c.part.depth)}:p;}),previousLayout:baselineInstalled.preferLabyrinthPorts===options.preferLabyrinthPorts?baselineInstalled:null,compactCabinet:options.compactCabinet,compactRouting:options.compactRouting,preferDriverDistance:options.preferDriverDistance,preferLabyrinthPorts:options.preferLabyrinthPorts}):null;
+    return baselineInstalled?(compactInstalled&&!compactInstalled.notes.length?compactInstalled:baselineInstalled):directSizeLayout({...directInputs,...options,previousLayout:prior});
+  };
+  if(!comparison&&paired){
+    comparison=planCabinets(intent,makeLayout,{live:nativeCabinet&&!autoDepth,router:portRouter,routing,labyrinth:preferLabyrinthPorts,relax:compactOptions.compactCabinet||compactOptions.autoLayout});
+    if(comparisonKey)comparisonCabinets.remember(layoutKey,comparisonKey,comparison);
+  }
+  const directLayout=template.family==='direct'&&!usable.length?(comparison?comparison[freeLayout?'free':'compact']:makeLayout(freeLayout)):null;
+  if(cacheKey&&directLayout&&(!freeLayout||comparison?.freeKind==="native")&&!directLayout.offsetProjection&&directLayout.mounts.every(m=>m.type!=="port"||m.routeFits&&m.apertureFits)){previousCabinets.set(cacheKey,directLayout);if(previousCabinets.size>100)previousCabinets.delete(previousCabinets.keys().next().value);}
+  if(cacheKey&&directLayout?.offsetProjection)directLayout.offsetProjection.previousProjection=previousCabinetProjections.get(cacheKey);
+  const selected=comparison?.checks[freeLayout?'free':'compact'];
+  const physicallyFeasible=selected?.accepted??legacyPhysical(directLayout);
+  if(cacheKey&&physicallyFeasible){
+    lastFeasibleCabinets.set(cacheKey,directLayout);
+    if(lastFeasibleCabinets.size>100)lastFeasibleCabinets.delete(lastFeasibleCabinets.keys().next().value);
+  }
+  const autoFailed=(autoDepth||state.autoDepth===true)&&template.id==='bp6s'&&!compatibleFit;
+  const fallbackWanted=(compactFallback||freeLayout)&&template.family==='direct'&&!usable.length&&!physicallyFeasible;
+  // A failed Compact arrangement may still fit when the entered chamber
+  // proportions are preserved and the outer edges are not forced to align.
+  const freeCandidate=fallbackWanted&&!freeLayout?(comparison?.free??null):null;
+  const freeFallback=!!(freeCandidate&&comparison.checks.free.accepted);
+  // Never display previously fitted dimensions as though they were the
+  // current record when Compact cannot establish a feasible route.
+  const staleLayout=!fallbackWanted&&cacheKey&&directLayout&&!physicallyFeasible?lastFeasibleCabinets.get(cacheKey):null;
+  let fallbackModel=false,fallbackCaption=null,dimensionedFallback=false;
+  if(fallbackWanted&&!freeFallback){
+    const nativeGeometry=geometry.filter(p=>p.kind==='port'||(p.id==='rearchamber'?getValue('lrc'):getValue('lc'+p.id.slice(7)))>0);
+    const referenceOptions={template,state,portRouter,geometry:nativeGeometry,driverArea,driverOuter,driverDepth,passiveArea,svg,lengthLabel,areaLabel,volumeLabel,componentKeys,units,routing};
+    dimensionedFallback=drawFoldedSeriesReference(model,referenceOptions)||drawDimensionedDirectReference(model,referenceOptions);
+    fallbackModel=dimensionedFallback||drawStraightDirectFallback(model,referenceOptions);
+    if(!fallbackModel){
+      // Offset sources, independent mounts, or unusual assemblies retain the
+      // verified unfolded network, not a fabricated shared driver wall.
+      const holder=html('div','');
+      if(nativeGeometry.length&&nativeGeometry.length===geometry.length){
+        drawAcousticModel(holder,{template,state,groups:[],geometry:nativeGeometry,driverArea,passiveArea,baffleArea,frontDepth,rearDepth,driverOuter,driverDepth,tapLabels,getValue,units,profileRadius,svg,html,lengthLabel,areaLabel,volumeLabel,componentKeys});
+        const f=holder.children[0],candidate=f?.children[0];
+        if(candidate?.getAttribute?.('data-network-layout')==='true'){
+          model=candidate;fallbackCaption=f.children[1];fallbackModel=true;
+          model.setAttribute('data-schematic-fallback','acoustic-network');
+        }
+      }
+      if(!fallbackModel){
+        const diagram=getClassicTopologyDiagram(template,state);
+        if(diagram){
+          const figure=renderTopologyDiagram(diagram,{classic:true});
+          const candidate=figure.children[0]?.children[0];
+          if(candidate){
+            model=candidate;fallbackCaption=figure.children[1];fallbackModel=true;
+            model.setAttribute('class',(model.getAttribute('class')||'')+' hr-schematic-svg');
+            model.setAttribute('data-schematic-fallback','topology');
+          }
+        }
+      }
+      if(fallbackModel&&!dimensionedFallback){
+        model.setAttribute('data-schematic-not-to-scale','true');
+        model.removeAttribute?.('data-size-scale');
+        model.setAttribute('aria-label',title+' schematic fallback, not to scale · no '+(freeLayout?'free':'cabinet')+' fit');
+        model.append(svg('desc',{},'No verified compact fit. Acoustic junctions are shown for reference; no physical cabinet dimensions or placements are inferred.'));
+      }
     }
   }
-  const directLayout=template.family==='direct'&&!usable.length?directSizeLayout({
-    id:template.id,parts:geometry,autoLayout,driverArea,driverDimensions:state.hornrespDriver?.dimensionsCm,passiveArea,baffleArea,frontDepth,rearDepth
-  }):null;
-  if(directLayout && drawDirectSizeModel(model,directLayout,template.id,{
-    lengthLabel:n=>lengthLabel(n,units),areaLabel:n=>areaLabel(n,units),volumeLabel:n=>volumeLabel(n,units)
-  })){
+  let drawnLayout=fallbackModel?null:freeFallback?freeCandidate:staleLayout||directLayout;
+  const sameScale=drawnLayout&&!staleLayout&&comparison&&comparison.checks.compact.accepted&&comparison.checks.free.accepted;
+  if(sameScale){
+    // A common viewport and the smaller of BOTH fit scales give equal
+    // screen-space length per cm in either mode, even on a height-limited tile.
+    // Preserve the original layout's physical center; do not rescale geometry.
+    const pair=[comparison.compact,comparison.free];
+    const scale=Math.min(...pair.map(c=>c.scale));
+    // Keep the same label margins around the taller of the two drawings.
+    // A long exterior duct constrains width but should not reserve empty
+    // vertical space in both views.
+    const H=showEndSections?272:52+Math.max(...pair.map(c=>(c.H-52)*scale/c.scale));
+    const f=scale/drawnLayout.scale;
+    drawnLayout={...drawnLayout,scale,H,offsetX:250+(drawnLayout.offsetX-250)*f,offsetY:H/2+(drawnLayout.offsetY-drawnLayout.H/2)*f};
+  }
+  let directHeight=drawnLayout && drawDirectSizeModel(model,drawnLayout,template.id,{
+    lengthLabel:n=>lengthLabel(n,units),areaLabel:n=>areaLabel(n,units),volumeLabel:n=>volumeLabel(n,units),acousticOffsets,showEndSections,
+    projectionCacheKey:nativeCabinet&&layoutKey&&!portRouter?{recordId:layoutKey,display:JSON.stringify([units,showEndSections])}:null
+  });
+  if(sameScale){
+    directHeight=showEndSections?356:drawnLayout.H;model.setAttribute('data-comparison-scale','true');
+
+  }
+  if(intent){
+    if(drawnLayout?.generator)model.setAttribute('data-cabinet-generator',drawnLayout.generator);
+    model.setAttribute('data-driver-dimensions',intent.driverSource);
+    model.setAttribute('data-placement',fallbackModel?'reference':freeFallback?'free-fallback':physicallyFeasible?'projected':'unverified');
+    if(selected?.problems.length)model.setAttribute('data-placement-issues',selected.problems.join(', '));
+  }
+  if(drawnLayout?.seriesRailOptimized)model.setAttribute('data-series-rail-optimized','true');
+  if(freeFallback){model.setAttribute('data-schematic-fallback','free-layout');model.setAttribute('aria-label',title+' verified free layout; no cabinet fit.');}
+  if(freeLayout&&!fallbackModel){
+    model.setAttribute('data-free-layout','true');
+    if(comparison?.freeKind&&comparison.freeKind!=='native'){
+      model.setAttribute('data-free-fit',comparison.freeKind);
+      model.append(svg('desc',{},'Entered proportions could not accommodate all clearance constraints. Using a verified '+(comparison.freeKind==='fitted'?'fitted configuration':'alternative section at the entered axial depths')+' without changing acoustic dimensions.'));
+      if(comparison.freeKind==='fitted'&&drawnLayout?.autoLayout&&sameScale)model.append(svg('text',{x:470,y:directHeight-6,class:'hr-model-fit-label','text-anchor':'end'},'Fitted proportions'));
+    }
+  }
+  if(staleLayout){model.setAttribute('data-stale-layout','true');model.removeAttribute?.('data-size-scale');model.setAttribute('aria-label','Last feasible projected cabinet. Current dimensions do not fit.');}
+  if(cacheKey&&directLayout?.offsetProjection?.projectionView){
+    previousCabinetProjections.set(cacheKey,directLayout.offsetProjection.projectionView);
+    if(previousCabinetProjections.size>100)previousCabinetProjections.delete(previousCabinetProjections.keys().next().value);
+  }else if(cacheKey&&directLayout)previousCabinetProjections.delete(cacheKey);
+  if(directHeight||fallbackModel){
     const dims=[];
     if(driverArea>0)dims.push(['Sd',areaLabel(driverArea,units,"driver:Sd")]);
-    const driverMount=directLayout.mounts.find(m=>m.type==="driver");
+    const driverMount=(drawnLayout||directLayout)?.mounts.find(m=>m.type==="driver");
     if(driverMount)dims.push(['Diameter'+(state.hornrespDriver?.dimensionsCm?.diameter?'':' (est.)'),lengthLabel(driverMount.diam,units,"driver:diameter")],
       ['Mounting depth'+(state.hornrespDriver?.dimensionsCm?.depth?'':' (est.)'),lengthLabel(driverMount.length,units,"driver:depth")]);
     if(baffleArea>0)dims.push(['Baffle',areaLabel(baffleArea,units,"param:baffle_area")]);
@@ -1257,7 +1401,7 @@ export function renderSchematic(container, state, template, units = 'metric', {a
     if(frontDepth)dims.push(['Front depth',lengthLabel(frontDepth,units,"param:front_depth")]);
     if(dims.length)readouts.push({label:'Driver and baffle',measurements:dims});
     if(passiveArea>0)readouts.push({label:'Passive radiator',measurements:[['Area',areaLabel(passiveArea,units,"param:Sp1")]]});
-    y0=directLayout.H;
+    y0=directHeight||230;
   } else if (!usable.length && (driverArea>0 || baffleArea>0 || singleBox)) {
     const baffleHalf=getDiameter(baffleArea)*vScale/2;
     const chamberHalf=(singleBox?.diam??0)*vScale/2;
@@ -1311,8 +1455,7 @@ export function renderSchematic(container, state, template, units = 'metric', {a
     if (!directLayout && !usable.length && !singleBox && driverArea>0) y0+=9;
     let x=M,rowH=0;
     if(usable.length){
-      addText(M,y0+11,'Measured chamber / duct sections · layout not specified','hr-schematic-station');
-      y0+=21;
+      y0+=5;
     }
     for (const obj of geometry) {
       const effectiveWidth=usable.length?Math.max(0,obj.depth*hScale):Math.max(4,obj.depth*hScale);
@@ -1338,7 +1481,8 @@ export function renderSchematic(container, state, template, units = 'metric', {a
         const box=svg('rect',{x,y:y0,width:effectiveWidth,height:h,
           class:`hr-schematic-${obj.kind}`,'data-component':obj.id,'data-depth-cm':obj.depth,'data-diameter-cm':obj.diam});
         box.append(svg('title',{},obj.label+': '+detail));model.append(box);
-        addText(x,y0+h+13,obj.label,'hr-schematic-station');
+        const shortName=obj.id==='frontchamber'?'Vtc':obj.id==='rearchamber'?'Vrc':obj.id==='rearport'?'P':obj.id.replace('chamber','C').replace('port','P');
+        addText(x,y0+h+13,shortName,'hr-schematic-station');
         readouts.push({label:obj.label,measurements:obj.kind==='port'
           ? [['Area',areaLabel(obj.area,units,quantityKey)],['Length',lengthLabel(obj.depth,units,lengthKey)]]
           : [['Volume',volumeLabel(obj.volume,units,quantityKey)],['Depth',lengthLabel(obj.depth,units,lengthKey)]]});
@@ -1348,30 +1492,99 @@ export function renderSchematic(container, state, template, units = 'metric', {a
     }
     if (!directLayout) y0+=rowH+(usable.length?24:12);
   }
-  if (!rows.length && !readouts.length) {
+  if (!fallbackModel&&!rows.length && !readouts.length) {
     container.replaceChildren(html('p','hr-visual-empty','This topology has no dimensional geometry to draw yet.'));
     return;
   }
-  model.setAttribute('viewBox',`0 0 ${W} ${Math.max(90,y0)}`);
+  if(!fallbackModel)model.setAttribute('viewBox',`0 0 ${W} ${Math.max(90,y0)}`);
   const figure = html('figure','hr-schematic-figure');
   // Size the viewport by topology, not by the current dimensions. A numeric
   // edit must not change the height of the diagram above all editor fields.
   const singleLayout=['sealed','bass-reflex','passive-radiator'].includes(template.id);
   const componentSlots=(template.params||[]).filter(p=>/^(Vc\d+|Vrc|Ap\d*|Apt)$/.test(p.key)).length;
   figure.dataset.modelRows=String(Math.max(1,Math.min(3,(template.sections||[]).length||(singleLayout?1:Math.ceil(componentSlots/2)))));
+  const tappedIllustration=template.mode==="tapped"&&!sharedTap&&usable.length===1&&mounts.length<=1&&tapLabels[0]?.mount!=="isobaric"
+    &&drawTappedCutaway(model,usable[0].parts,tapChoice,svg,{radius:profileRadius,driverDiameter:driverOuter,driverDepth,components:geometry});
+  const connectedIllustration=tappedIllustration||(template.mode==="paraflex"?drawParaflexCutaway(model,template.id,groups,svg,{radius:profileRadius,driverDiameter:driverOuter,driverDepth}):!!horn&&!sharedTap&&(drawResponsiveConnectedHorn(model,template,state,groups,geometry,svg,{radius:profileRadius,driverDiameter:driverOuter,driverDepth})||drawConnectedHornExample(model,template,state)));
+  if(connectedIllustration){
+    model.removeAttribute("data-size-scale");
+    figure.dataset.modelRows="1";
+  }
   figure.append(model);
-  if(directLayout&&template.id==='bp6s')figure.append(html('p','hr-schematic-model-note','Series bandpass: P2 joins C2 and C1; P1 alone vents C1 to outside air. Ducts use the entered area and centreline length; mitred bends and minimum half-bore mouth clearance are layout assumptions.'));
-  if(directLayout?.autoLayout)figure.append(html('p','hr-schematic-model-note','Auto layout: preview-only chamber depths and driver placement. Modeled chamber depths and driver offsets remain unchanged. '+directLayout.chambers.map(c=>c.part.label+' '+lengthLabel(c.part.depth,units)+' deep').join(' · ')+'.'));
-  if(directLayout?.assumedWidth!==null&&directLayout?.assumedWidth!==undefined)
-    figure.append(html('p','hr-schematic-model-note','Rectangular chamber sections · assumed internal width '+lengthLabel(directLayout.assumedWidth,units)+(directLayout.autoLayout?'. Volumes are unchanged.':'. Volumes and depths are unchanged.')));
-  if(directLayout&&directLayout.assumedWidth===null&&directLayout.chambers.length)
-    figure.append(html('p','hr-schematic-model-note','Equivalent circular chamber sections · illustrative cabinet placement.'));
-  if(directLayout&&(!state.hornrespDriver?.dimensionsCm?.diameter||!state.hornrespDriver?.dimensionsCm?.depth))figure.append(html('p','hr-schematic-fit-warning','Driver size estimated; enter measured diameter and mounting depth to check fit. Cabinet thickness and displacement are excluded.'));
-  if(directLayout?.notes.length)figure.append(html('p','hr-schematic-fit-warning','Illustrative layout needs a different partition or duct route: '+directLayout.notes.join(' ')));
-  if(usable.length)figure.append(html('p','hr-schematic-model-note',template.mode==='paraflex'
-    ?'One physical scale. Section-local station numbers; use System Topology for the actual Paraflex connections. Cabinet folding is not specified.'
-    :'One physical scale for the unfolded horn and measured sections. Driver/tap routing and cabinet folding are not construction geometry.'));
-  if (readouts.length || mounts.length) {
+  // Normal schematic art contains control-point labels and useful dimensions,
+  // not routine explanations of the model assumptions. Keep those caveats as
+  // SVG descriptions; show only actionable fit and missing-measurement warnings.
+  if(!fallbackModel&&drawnLayout?.chambers.length)model.append(svg('desc',{},'Ducts retain entered area and centreline length; section width and clearance are modeled assumptions. '+(drawnLayout.grossVolumeAccounted?'Placed internal port air volume is included in the gross chamber envelope; native chamber volume remains net. ':'Gross port displacement has not been validated for this view. ')+'Wall thickness and driver displacement are excluded.'));
+  if(!fallbackModel&&autoDepth&&directLayout)model.append(svg('desc',{},'Auto depth uses actual modeled chamber depths; driver offsets are unchanged.'));
+  if(!fallbackModel&&drawnLayout?.autoLayout)model.append(svg('desc',{},'Compact fit adjusts preview proportions only. Acoustic chamber dimensions and driver offsets are unchanged.'));
+  const driverEstimated=directLayout&&(!state.hornrespDriver?.dimensionsCm?.diameter||!state.hornrespDriver?.dimensionsCm?.depth);
+  let fitReason="",fitDetails=[];
+  if(staleLayout||directLayout?.notes.length){
+    const notes=directLayout.notes||[];
+    const driverIssue=notes.some(n=>/Driver.*(clearance|mounting depth)/i.test(n)),portIssue=notes.some(n=>/port separation|separation from other ports|separated aperture/i.test(n));
+    const mouthIssue=notes.some(n=>/P2 mouth clearance|forward mouth clearance/i.test(n));
+    const splitIssue=notes.some(n=>/split the displayed air region|divide the displayed air|divide this 2D chamber/i.test(n));
+    fitReason=splitIssue?(driverIssue?"driver clearance and divided 2D chamber":"duct divides this 2D chamber"):mouthIssue?(driverIssue?"driver and port mouth clearance":"port mouth clearance"):driverIssue&&portIssue?"driver and port separation":driverIssue?"driver clearance":portIssue?"port separation":"duct or component clearance";
+    fitDetails=notes;
+  }
+  if(directLayout?.offsetProjection){
+    fitReason=/divide.*2D chamber|divided 2D chamber/i.test(fitReason)?fitReason:directLayout.offsetProjection.zeroSource?"port mouth clearance":"driver and port clearance at these offsets";
+    if(model.querySelector?.('[data-unplaced="true"]'))fitReason+="; unplaced port";
+  }
+  if(autoFailed){fitReason=autoDepthFailure?.reason||fitReason||"automatic depth";if(autoDepthFailure?.detail)fitDetails=[autoDepthFailure.detail,...fitDetails];}
+  const fallbackActive=fallbackModel||freeFallback;
+  if(fallbackActive&&!fitReason&&selected?.problems.length)fitDetails=selected.problems;
+  if(fallbackActive&&!fitReason)fitReason=freeLayout?"no feasible free assembly":"no feasible cabinet assembly";
+  if(!fitReason&&onApplyRecommendation)cancelFitRecommendation(container);
+  if(fitReason){
+    const badges=schematicFitBadges({layout:directLayout,stale:staleLayout||autoFailed,reason:fitReason,details:fitDetails});
+    let text=badges.length?"No clear 2D fit.":"No clear 2D fit: "+fitReason+".";
+    if(staleLayout&&autoFailed)text+=" Last layout and depths kept.";
+    else if(staleLayout)text+=" Last valid layout.";
+    else if(autoFailed)text+=" Last depths kept.";
+    const warning=html('p','hr-schematic-fit-warning'+(fallbackActive?'':' hr-fit-overlay'+(staleLayout?' hr-stale-fit-overlay':'')),text);
+    warning.setAttribute('role','status');
+    warning.dataset.summary=text.replace('No clear 2D fit.','No clear 2D fit: '+fitReason+'.');
+    warning.setAttribute('aria-label',[text,fitReason,...fitDetails,...(driverEstimated?["Driver size estimated; enter measured diameter and mounting depth to check fit."]:[])].join(" "));
+    if(fallbackActive){
+      if(intent?.driverSource.includes('estimated'))warning.append(html('span','hr-fit-driver-note',' Driver size estimated.'));
+      figure.dataset.schematicFallback="true";
+      const details=html('details','hr-schematic-fit-details');
+      if(!freeFallback&&!dimensionedFallback)details.dataset.notToScale='true';
+      const summaryText=freeFallback?'Free layout fallback · no cabinet fit':dimensionedFallback?'Dimensioned reference · no verified fit':'Not to scale · no '+(freeLayout?'free':'cabinet')+' fit';
+      const summary=html('summary','',summaryText);
+      summary.setAttribute('aria-label',summaryText+'. Expand for fit diagnostics and possible recommendation.');
+      details.append(summary,warning);figure.append(details);
+    }else figure.append(warning);
+    if(badges.length){const row=html('span','hr-fit-badges');for(const badge of badges){const item=html('span','hr-fit-badge');item.dataset.severity=badge.severity;const icon=html('span','hr-fit-badge-icon','!');icon.setAttribute('aria-hidden','true');item.append(icon,html('span','hr-fit-badge-label',badge.label));row.append(item);}warning.append(row);}
+    if(onApplyRecommendation&&directLayout&&template.family==='direct'){
+      const options={autoLayout,compactCabinet,routing,previewDepthLocks};
+      const signature=fitFingerprint(state,fitMode,options);
+      const job={state:structuredClone(state),template:structuredClone(template),mode:fitMode,reason:fitReason,details:fitDetails,
+        portDiagnostics:staleLayout?[]:directLayout.mounts.filter(m=>m.portPart).map(m=>({id:m.portPart.id,from:m.from,to:m.to,external:!!m.external,fits:!!(m.apertureFits&&m.depthFits&&m.routeFits)})),
+        input:{id:template.id,parts:geometry,autoLayout,driverArea,driverExcursionCm:getValue("xmax")/10,driverDimensions:state.hornrespDriver?.dimensionsCm,passiveArea,baffleArea,frontDepth,rearDepth,acousticOffsets,compactCabinet,routing,previewDepthLocks}};
+      const line=html('span','hr-fit-recommendation','Checking possible fit…');
+      warning.append(line);
+      requestFitRecommendation(container,signature,job,result=>{
+        if(!warning.isConnected&&!figure.contains(warning))return;
+        const r=result?.recommendation;
+        if(!r){line.textContent='No single-setting fix verified.';return;}
+        const display=r.kind==='volume'?volumeLabel(r.to,units,"param:"+r.key):r.kind==='length'?lengthLabel(r.to,units,"param:"+r.key):r.kind==='area'?areaLabel(r.to,units,"param:"+r.key):pretty(r.to,3);
+        line.textContent='Change '+r.label+' to '+display;
+        const apply=html('button','hr-fit-apply','Apply');
+        apply.type='button';apply.setAttribute('aria-label','Apply verified recommendation: '+line.textContent);
+        apply.addEventListener('click',()=>{apply.disabled=true;onApplyRecommendation(signature,r);});
+        line.append(apply);
+      });
+    }
+    if(staleLayout)figure.dataset.staleLayout='true';
+  }else if(driverEstimated){
+    const note=html('p','hr-schematic-fit-warning','Driver size estimated; enter dimensions to check fit.');
+    note.setAttribute('aria-label','Driver size estimated. Enter measured diameter and mounting depth to check fit.');
+    figure.append(note);
+  }
+  if(fallbackCaption)figure.append(fallbackCaption);
+  if ((!fallbackCaption&&readouts.length) || mounts.length) {
     const caption = html('figcaption','hr-schematic-readouts');
     for (const group of readouts) {
       const panel = html('div','hr-schematic-readout');
@@ -1381,7 +1594,7 @@ export function renderSchematic(container, state, template, units = 'metric', {a
       if (readouts.length>1) measures.setAttribute('aria-label',group.label);
       for (const [label,value] of group.measurements) {
         const measure = html('div','hr-schematic-measure');
-        const number=html('dd','',value);number.title=value;
+        const number=html('dd','',value);
         measure.append(html('dt','',label),number);
         measures.append(measure);
       }

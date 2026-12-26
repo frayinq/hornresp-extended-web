@@ -183,6 +183,18 @@ export function selectMaximumSplCurves(traces=[],options={}){
     if(enabled.voltage&&v)out.push(v);
     if(enabled.port&&port)out.push(port);
     out.push(envelope);
+    const gain=group.find(t=>t.roomTransfer)?.roomTransfer;
+    if(gain){
+      const adjusted=values.map((v,i)=>finite(v)&&finite(gain[i])?v+gain[i]:null);
+      if(adjusted.some(finite)){
+        const id="maximum-spl-room";
+        out.push({...envelope,id:key===null?id:JSON.stringify([key,MAXIMUM_SPL_PANEL,id,0]),
+          sourceTraceId:id,label:envelope.label+" + room",values:adjusted,
+          limitStates:adjusted.map(v=>finite(v)?"bounded":"unknown"),
+          bindingConstraint:bindingConstraint.map((v,i)=>finite(adjusted[i])?v:null),
+          comparisonTraceIndex:(envelope.comparisonTraceIndex??2)+1});
+      }
+    }
   }
   return out;
 }
@@ -196,8 +208,9 @@ export function updateMaximumSpl(record,result,options={}){
     // Keep both raw traces in the solver result even if one limit is
     // initially disabled; selection is a presentation-level operation.
     const raw=rawMaximumSpl(record,result);
-    const combined=selectMaximumSplCurves(raw,options).find(t=>t.id===MAXIMUM_SPL_ID);
-    result.charts[MAXIMUM_SPL_PANEL]=[...raw,...(combined?[combined]:[])];
+    if(result.roomTransfer)for(const t of raw)t.roomTransfer=result.roomTransfer;
+    const combined=selectMaximumSplCurves(raw,options).filter(t=>!raw.includes(t));
+    result.charts[MAXIMUM_SPL_PANEL]=[...raw,...combined];
     result.maximumSplLimits=maximumSplLimits(record,result);
   }
   return result;

@@ -2,8 +2,8 @@
 .hr-plot-dashboard,.hr-system-schematic{--hr-v-ink:var(--ink,#1e2930);--hr-v-line:var(--line,#bdc7ca);--hr-v-dim:var(--muted,#4e616a);--hr-v-paper:var(--paper,#fff);--hr-v-soft:var(--panel,#f3f6f7);min-width:0}
 .hr-plot-dashboard{display:flex;flex:1;flex-direction:column;gap:.3rem;container:hr-dashboard/inline-size}
 .hr-plot-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:.25rem;padding-block:.05rem}
-.hr-plot-toolbar-label{font-weight:600;margin-inline-end:.25rem;font-size:.875rem}
-.hr-plot-toggle,.hr-trace-toggle{font:inherit;font-size:.875rem;color:var(--hr-v-ink);background:var(--hr-v-paper);border:1px solid var(--hr-v-line);border-radius:3px;cursor:pointer;min-height:1.55rem;padding:.08rem .42rem}
+.hr-plot-toolbar-label{font-weight:var(--hr-format-weight-label);margin-inline-end:.25rem;font-size:var(--hr-format-size-label)}
+.hr-plot-toggle,.hr-trace-toggle{font:inherit;font-size:var(--hr-format-size-body);color:var(--hr-v-ink);background:var(--hr-v-paper);border:1px solid var(--hr-v-line);border-radius:3px;cursor:pointer;min-height:1.55rem;padding:.08rem .42rem}
 .hr-plot-toggle[aria-pressed=true]{background:#dcecf4;border-color:#86acbd;color:#123b51}
 .hr-plot-toggle[aria-pressed=false],.hr-trace-toggle[aria-pressed=false]{opacity:.72}
 .hr-plot-toggle:focus-visible,.hr-trace-toggle:focus-visible,.hr-chart-svg:focus-visible{outline:2px solid #00729b;outline-offset:2px}
@@ -13,9 +13,9 @@
 .hr-plot{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--hr-v-paper);border:1px solid var(--hr-v-line);border-radius:3px}
 .hr-plot[hidden],.hr-plot-grid[hidden],.hr-visual-empty[hidden],.hr-plot-units[hidden]{display:none!important}
 .hr-plot-header{display:flex;align-items:center;flex-wrap:wrap;gap:.18rem .45rem;padding:.13rem .35rem;border-bottom:1px solid var(--hr-v-line);background:var(--hr-v-soft)}
-.hr-plot-heading{font-size:.9rem;line-height:1.25;margin:0;margin-right:auto}
-.hr-plot-readout{font-size:.875rem;color:var(--hr-v-dim);font-variant-numeric:tabular-nums}
-.hr-plot-units{max-width:100%;min-height:1.48rem;font-size:.8rem;padding-top:0;padding-bottom:0}
+.hr-plot-heading{font-size:var(--hr-format-size-section);line-height:1.25;margin:0;margin-right:auto}
+.hr-plot-readout{font-size:var(--hr-format-size-body);color:var(--hr-v-dim);font-variant-numeric:tabular-nums}
+.hr-plot-units{max-width:100%;min-width:0}
 .hr-plot-figure{flex:1 1 0;display:grid;position:relative;place-items:center;min-width:0;min-height:8.5rem;overflow:hidden}
 .hr-chart-svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden}
 .hr-chart-svg:focus-visible{outline-offset:-2px}
@@ -29,16 +29,16 @@
 .hr-chart-box{stroke:#8d9da4;stroke-width:1;vector-effect:non-scaling-stroke}
 .hr-chart-cursor{stroke:#324e60;stroke-width:1.15;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
 .hr-chart-dot{stroke:var(--hr-v-paper);stroke-width:1.3;vector-effect:non-scaling-stroke}
-.hr-plot-notice{position:absolute;inset:auto 0;text-align:center;color:var(--hr-v-dim);font-size:.875rem;pointer-events:none}
+.hr-plot-notice{position:absolute;inset:auto 0;text-align:center;color:var(--hr-v-dim);font-size:var(--hr-format-size-body);pointer-events:none}
 .hr-plot-legend{display:flex;flex-wrap:wrap;gap:.1rem .22rem;padding:.08rem .3rem .16rem}
 .hr-plot-legend:empty{display:none}
-.hr-trace-toggle{display:inline-flex;align-items:center;gap:.25rem;font-size:.8rem;line-height:1.15;max-width:100%;min-height:1.32rem;padding:.06rem .28rem;border-color:transparent}
+.hr-trace-toggle{display:inline-flex;align-items:center;gap:.25rem;font-size:var(--hr-format-size-label);line-height:1.15;max-width:100%;min-height:1.32rem;padding:.06rem .28rem;border-color:transparent}
 .hr-trace-swatch{width:.85rem;flex:none;border-top:2px solid currentColor}
 .hr-trace-swatch.hr-dashed{border-top-style:dashed}
 .hr-trace-swatch.hr-dotted{border-top-style:dotted}
-.hr-trace-value{font-variant-numeric:tabular-nums;font-size:.8rem;white-space:nowrap;color:var(--hr-v-dim)}
+.hr-trace-value{font-variant-numeric:tabular-nums;font-size:var(--hr-format-size-body);white-space:nowrap;color:var(--hr-v-dim)}
 .hr-trace-value:empty{display:none}
-.hr-visual-empty{font-size:.92rem;color:var(--hr-v-dim,#4e616a);padding:.65rem;text-align:center;margin:0}
+.hr-visual-empty{font-size:var(--hr-format-size-section);color:var(--hr-v-dim,#4e616a);padding:.65rem;text-align:center;margin:0}
 .hr-schematic-svg{width:100%;height:clamp(8rem,32cqw,15rem);display:block;overflow:visible}
 .hr-schematic-figure{container-type:inline-size}
 .hr-schematic-figure[data-model-rows="2"] .hr-schematic-svg{height:clamp(12rem,58cqw,24rem)}
@@ -46,8 +46,8 @@
 .hr-schematic-figure{margin:0}
 /* Dimensions are real HTML text, separated from the station ticks in the drawing. */
 .hr-schematic-readouts{display:grid;gap:.35rem;margin-top:.6rem;padding:.42rem .15rem .08rem;border-top:1px solid var(--hr-v-line)}
-.hr-schematic-readout-path{margin:0 0 .14rem;color:var(--hr-v-dim);font-size:.75rem;font-weight:600}
-.hr-schematic-measures{display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem .8rem;margin:0;font-variant-numeric:tabular-nums;font-size:.8rem;line-height:1.45}
+.hr-schematic-readout-path{margin:0 0 .14rem;color:var(--hr-v-dim);font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-label)}
+.hr-schematic-measures{display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem .8rem;margin:0;font-variant-numeric:tabular-nums;font-size:var(--hr-format-size-label);line-height:1.45}
 .hr-schematic-measures[data-measure-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hr-schematic-measures[data-measure-count="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 .hr-schematic-measures[data-measure-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -55,7 +55,7 @@
 .hr-schematic-measure dd{overflow:hidden;text-overflow:ellipsis;min-width:0}
 @container (max-width:25rem){.hr-schematic-measure{display:grid;gap:.08rem;grid-template-columns:minmax(0,1fr)}}
 .hr-schematic-measure dt{color:var(--hr-v-dim)}
-.hr-schematic-measure dd{margin:0;color:var(--hr-v-ink);font-weight:600}
+.hr-schematic-measure dd{margin:0;color:var(--hr-v-ink);font-weight:var(--hr-format-weight-label)}
 .hr-schematic-text{font-weight:600;font-size:13px}
 .hr-schematic-station{font-size:11.5px}
 .hr-schematic-horn{fill:#d7eaf4;stroke:#1c566f;stroke-width:1.1;vector-effect:non-scaling-stroke}
@@ -70,7 +70,7 @@
 @container hr-dashboard (max-width:565px){.hr-plot-grid{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-contrast:more){.hr-chart-label,.hr-schematic-station{font-weight:600}.hr-plot-toggle,.hr-plot{border-color:currentColor}}
 @container hr-dashboard (max-width:430px){.hr-plot-toggle,.hr-trace-toggle{min-height:1.9rem}}
-.hr-schematic-driver-taps{display:flex;flex-wrap:wrap;gap:.15rem .75rem;margin:.15rem 0 0;padding:0;list-style:none;color:var(--hr-v-dim);font-size:.77rem}
+.hr-schematic-driver-taps{display:flex;flex-wrap:wrap;gap:.15rem .75rem;margin:.15rem 0 0;padding:0;list-style:none;color:var(--hr-v-dim);font-size:var(--hr-format-size-caption)}
 /* Keep long multi-mount legends from displacing the plotting surface. */
 .hr-plot-legend:has(.hr-trace-toggle:nth-child(9)){max-block-size:4.6rem;overflow-y:auto;align-content:flex-start;scrollbar-gutter:stable}
 
@@ -78,33 +78,25 @@
 .hr-plot-readout{white-space:nowrap;margin-left:auto}
 .hr-plot-menu{flex:none}
 .hr-plot-menu[open]{position:relative;z-index:4}
+.hr-plot-menu-outlet-title{font-size:var(--hr-format-size-caption);color:var(--hr-v-dim);display:block;margin:.15rem .15rem .3rem}
 .hr-plot-menu-trigger{display:grid;place-items:center;list-style:none;min-width:1.65rem;min-height:1.55rem;padding:0 .25rem;border:1px solid transparent;border-radius:3px;font-size:1rem;line-height:1;cursor:pointer;color:var(--hr-v-dim)}
 .hr-plot-menu-trigger::-webkit-details-marker{display:none}
 .hr-plot-menu-body{position:absolute;inset-inline-end:0;top:calc(100% + .2rem);width:max-content;max-width:min(14rem,calc(100vw - 2rem));padding:.4rem;border:1px solid var(--hr-v-line);border-radius:3px;background:var(--hr-v-paper);color:var(--hr-v-ink);box-shadow:0 .25rem 1rem #0003}
 .hr-plot-menu-axes{width:100%;text-align:start}
 .hr-plot-menu-curves{display:grid;gap:.1rem;max-block-size:9rem;overflow:auto}
 .hr-plot-menu-curves:not(:empty){margin-top:.3rem}
-.hr-plot-menu-curve{display:flex;align-items:center;gap:.35rem;padding:.15rem;font-size:.8rem;cursor:pointer}
+.hr-plot-menu-curve{display:flex;align-items:center;gap:.35rem;padding:.15rem;font-size:var(--hr-format-size-label);cursor:pointer}
 .hr-plot-menu-curve:hover{background:var(--hr-v-soft)}
 .hr-plot-menu-curve input{accent-color:var(--accent)}
 @media(any-pointer:coarse){.hr-plot-menu-trigger{min-width:2.1rem;min-height:2rem}}
 
-/* Let the station list use its whole plot rather than a short fixed popup. */
-.hr-plot[data-panel=velocity]{position:relative}
-.hr-plot[data-panel=velocity]:has(.hr-plot-menu[open]){z-index:5}
-.hr-plot[data-panel=velocity] :is(.hr-plot-header,.hr-plot-menu[open]){position:static}
-.hr-plot[data-panel=velocity] .hr-plot-menu-body{
-  inset-block:var(--hr-velocity-menu-top,2rem) .22rem;
-  inset-inline-end:.22rem;
-  box-sizing:border-box;width:min(12.5rem,calc(100% - .44rem));max-width:none;
-  display:flex;flex-direction:column;gap:.35rem;
-}
-.hr-plot[data-panel=velocity] .hr-plot-menu-axes{flex:none}
-.hr-plot[data-panel=velocity] .hr-plot-menu-curves{
-  flex:1;align-content:start;min-block-size:0;max-block-size:none;margin-top:0;
-  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable
-}
-.hr-plot[data-panel=velocity] .hr-plot-menu-curve span{overflow-wrap:anywhere}
+/* Every graph menu is anchored by the shared menu surface. The menu owns
+   overflow, not the plotted figure; no graph gets its own popup geometry. */
+.hr-plot-menu-body.hr-menu-surface{max-width:min(20rem,calc(100vw - 1rem))}
+.hr-plot-menu-body.hr-menu-surface .hr-plot-menu-curves{max-block-size:inherit}
+.hr-plot-menu-body.hr-menu-surface .hr-plot-menu-curve{min-height:var(--hr-control-height);padding:var(--hr-space-xs) var(--hr-space-sm);font-size:var(--hr-format-size-label);border-radius:var(--hr-control-radius)}
+.hr-plot-menu-body.hr-menu-surface .hr-plot-menu-curve span{overflow-wrap:anywhere}
+
 
 .hr-chart-xmax{stroke:#bc6400;stroke-width:1.6;stroke-dasharray:6 3;vector-effect:non-scaling-stroke}
 .hr-chart-xmax-label{fill:#bc6400;font-size:11px;font-weight:600}
@@ -132,7 +124,18 @@ html[data-theme="dark"] .hr-chart-xmech-label{fill:#ff5252}
 .hr-direct-cone{fill:var(--cabinet-cone,#5d6771);stroke:var(--cabinet-edge,#536a72);stroke-width:.7;vector-effect:non-scaling-stroke}
 .hr-direct-motor{fill:var(--cabinet-metal,#9aa3ac);stroke:var(--cabinet-edge,#536a72);stroke-width:.9;vector-effect:non-scaling-stroke}
 .hr-direct-driver-rim{stroke:var(--cabinet-metal,#9aa3ac);stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.hr-schematic-fit-warning{margin:.25rem 0;font-size:.75rem;color:var(--muted);line-height:1.35}
+.hr-schematic-fit-warning{margin:.25rem 0;font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary);line-height:1.35}
+/* Failed compact routing shows a current schematic, not a stale cabinet or
+   an opaque overlay. Detailed fit reasoning and Apply remain accessible. */
+.hr-schematic-fit-details{flex:0 0 auto;min-width:0;margin:0 .35rem .15rem;color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption);line-height:1.25}
+.hr-schematic-fit-details>summary{cursor:pointer;width:fit-content;max-width:100%;color:var(--warning,var(--hr-v-ink));padding:.15rem .25rem}
+.hr-model-fit-label{fill:var(--hr-v-dim);font:10px system-ui,sans-serif}
+.hr-schematic-fit-details[data-not-to-scale=true]>summary{font-weight:var(--hr-format-weight-label);border:1px solid var(--warning,var(--line));border-radius:var(--hr-control-radius,4px)}
+.hr-schematic-fit-details[open]>.hr-schematic-fit-warning{max-height:5rem!important;overflow:auto!important;margin:.05rem .2rem .15rem!important;padding:.3rem .35rem;border:1px solid var(--line);border-radius:var(--hr-control-radius,4px)}
+.hr-schematic-fit-details .hr-fit-apply{pointer-events:auto}
+.hr-schematic-svg[data-schematic-fallback] .hr-schematic-station{font-size:11px}
+.hr-schematic-svg[data-schematic-fallback] .hr-direct-port-label{font-size:10px}
+
 
 /* Unfolded path dimensions are physical; tap routing is an explicitly
    schematic connection to actual station planes, never an invented fold. */
@@ -140,7 +143,7 @@ html[data-theme="dark"] .hr-chart-xmech-label{fill:#ff5252}
 .hr-horn-tap-aperture{stroke:var(--cabinet-edge,var(--hr-v-ink));stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .hr-horn-tap-route{stroke:var(--accent,var(--hr-v-ink));stroke-width:1.5;stroke-dasharray:4 3;fill:none;vector-effect:non-scaling-stroke}
 .hr-horn-tap-route.hr-horn-rear-route{stroke-dasharray:2 3}
-.hr-schematic-model-note{margin:.25rem 0;font-size:.72rem;color:var(--muted);line-height:1.35}
+.hr-schematic-model-note{margin:.25rem 0;font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary);line-height:1.35}
 .hr-direct-mount-unfitted{opacity:.65}
 .hr-direct-mount-unfitted :is(.hr-direct-wall,.hr-direct-driver-basket,.hr-direct-driver-rim,.hr-direct-cone,.hr-direct-motor){
   stroke:#d8664c;stroke-dasharray:3 3
@@ -160,6 +163,195 @@ html[data-theme="dark"] .hr-chart-xmech-label{fill:#ff5252}
 .hr-chart-axis-zoom-y{cursor:ns-resize}
 .hr-direct-duct-outline{stroke:var(--cabinet-edge,var(--hr-v-ink))}
 .hr-direct-duct-air{stroke:color-mix(in srgb,var(--paper) 87%,#b89454)}
+.hr-fold-station{stroke:var(--hr-v-ink,#204b61);stroke-width:.8;stroke-dasharray:2 3;opacity:.65;vector-effect:non-scaling-stroke}
+.hr-fold-closed{stroke:var(--hr-v-ink,#204b61);stroke-width:3;vector-effect:non-scaling-stroke}
+.hr-fold-mouth{stroke:var(--accent,#00729b);stroke-width:1.1;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}
+.hr-fold-aperture{fill:var(--accent,#00729b);stroke:var(--hr-v-ink,#204b61);stroke-width:.5;vector-effect:non-scaling-stroke}
+.hr-schematic-horn.hr-fold-passage{stroke:none}
+.hr-fold-wall{stroke:var(--cabinet-edge,var(--hr-v-ink));stroke-width:1.5;stroke-linejoin:miter;vector-effect:non-scaling-stroke}
+.hr-fold-shared-baffle{stroke:var(--cabinet-edge,var(--hr-v-ink));stroke-width:2.5;stroke-linecap:butt;vector-effect:non-scaling-stroke}
+.hr-shared-tap-label{fill:var(--hr-v-ink);font:600 10.5px system-ui,sans-serif;paint-order:stroke;stroke:var(--paper);stroke-width:1.5;stroke-linejoin:round}
+/* Graph settings: the ordered visibility list is a single working surface;
+   settings that affect the graphs as a whole have their own rail. */
+.hr-graph-settings{width:min(46rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:auto;box-sizing:border-box}
+.hr-graph-settings-header{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--hr-space-lg)}
+.hr-graph-settings-header h2,.hr-graph-settings-section h3,.hr-graph-settings-list-header h3{margin:0}
+.hr-graph-settings-header p{margin:var(--hr-space-xs) 0 0}
+.hr-graph-settings-content{display:grid;grid-template-columns:minmax(15rem,1.2fr) minmax(13.5rem,1fr);gap:var(--hr-space-xl);padding-block-start:var(--hr-space-lg);align-items:start}
+.hr-graph-settings-layout,.hr-graph-settings-sidebar{min-width:0}
+.hr-graph-settings .hr-graph-settings-list-header{display:flex;flex-direction:row;justify-content:space-between;align-items:baseline;gap:var(--hr-space-sm);margin-block-end:var(--hr-space-sm)}
+.hr-graph-settings-count{font-variant-numeric:tabular-nums;white-space:nowrap}
+.hr-graph-settings-list{border:1px solid var(--hr-format-divider);border-radius:var(--hr-surface-radius);overflow:hidden}
+.hr-graph-settings .hr-graph-settings-list .hr-graph-settings-row{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:var(--hr-space-sm);align-items:center;min-height:var(--hr-format-row-height);padding:var(--hr-space-xs) var(--hr-space-sm);position:relative}
+.hr-graph-settings-row+.hr-graph-settings-row{border-top:1px solid var(--hr-format-divider)}
+.hr-graph-settings-row:has(.hr-graph-settings-check:hover){background:var(--hr-format-command-hover)}
+.hr-graph-settings-check{display:flex;align-items:center;gap:var(--hr-space-sm);cursor:pointer;min-width:0;min-height:var(--hr-control-height)}
+.hr-graph-settings-check input,.hr-graph-settings-remember input{accent-color:var(--accent);inline-size:.92rem;block-size:.92rem;flex:none}
+.hr-graph-settings-check span{overflow-wrap:anywhere}
+.hr-graph-settings-row:has(.hr-graph-settings-check input:not(:checked)) .hr-graph-settings-check span{color:var(--hr-format-secondary)}
+.hr-graph-settings-layout-actions,.hr-graph-settings-axis-actions{display:flex;flex-wrap:wrap;gap:var(--hr-space-xs);margin-block-start:var(--hr-space-md)}
+.hr-graph-settings-sidebar{display:grid;gap:var(--hr-space-xl);border-inline-start:1px solid var(--hr-format-divider);padding-inline-start:var(--hr-space-xl)}
+.hr-graph-settings-section{display:grid;gap:var(--hr-space-md)}
+.hr-graph-settings-section+.hr-graph-settings-section{border-block-start:1px solid var(--hr-format-divider);padding-block-start:var(--hr-space-lg)}
+.hr-graph-settings-shared{display:grid;gap:var(--hr-space-xs);min-width:0}
+.hr-graph-settings-axis-status{font-size:var(--hr-format-size-body);font-weight:var(--hr-format-weight-label);font-variant-numeric:tabular-nums;color:var(--hr-format-text)}
+.hr-graph-settings-axis-actions{margin-block-start:0}
+.hr-graph-settings-remember{display:flex;align-items:flex-start;gap:var(--hr-space-sm);cursor:pointer;min-width:0;padding-block:var(--hr-space-xs)}
+.hr-graph-settings-remember input{margin-block-start:.08rem}
+.hr-graph-settings-remember small{display:block;margin-block-start:var(--hr-space-2xs)}
+.hr-graph-settings-error{margin:0;color:var(--hr-format-risk);font-size:var(--hr-format-size-caption)}
+.hr-graph-settings :is(section,label,button)[hidden]{display:none!important}
+@media(max-width:650px){
+ .hr-graph-settings-content{grid-template-columns:minmax(0,1fr);gap:var(--hr-space-lg)}
+ .hr-graph-settings-sidebar{border-inline-start:0;padding-inline-start:0;border-block-start:1px solid var(--hr-format-divider);padding-block-start:var(--hr-space-lg);gap:var(--hr-space-lg)}
+}
+
+/* Experimental cutaway artwork is a neutral technical section, scoped to
+   the new-size rendering. One wall stroke, distinct air/material values,
+   precisely mounted cone/rim/basket/motor; Classic stays untouched. */
+.hr-model-cutaway{
+  --cabinet-edge:color-mix(in srgb,var(--ink) 82%,var(--paper));
+  --cabinet-interior:color-mix(in srgb,var(--paper) 91%,var(--ink));
+  --cabinet-duct:color-mix(in srgb,var(--paper) 77%,var(--ink));
+  --driver-edge:color-mix(in srgb,var(--ink) 94%,var(--paper));
+  --driver-frame:color-mix(in srgb,var(--ink) 72%,var(--paper));
+  --driver-cone:color-mix(in srgb,var(--ink) 47%,var(--paper));
+  --driver-magnet:color-mix(in srgb,var(--ink) 36%,var(--paper));
+  --driver-plate:color-mix(in srgb,var(--ink) 67%,var(--paper));
+  --driver-surround:color-mix(in srgb,var(--ink) 23%,var(--paper))
+}
+.hr-model-cutaway .hr-direct-chamber{fill:var(--cabinet-interior)}
+.hr-model-cutaway .hr-direct-port-air{fill:var(--cabinet-duct)}
+.hr-model-cutaway .hr-direct-duct-air{stroke:var(--cabinet-duct)}
+.hr-model-cutaway :is(.hr-direct-wall,.hr-fold-wall,.hr-fold-shared-baffle,.hr-fold-closed,.hr-schematic-baffle){stroke:var(--cabinet-edge);stroke-width:2.1;stroke-linecap:square;stroke-linejoin:miter;vector-effect:non-scaling-stroke}
+.hr-model-cutaway .hr-fold-shared-baffle{stroke-linecap:butt}
+.hr-model-cutaway .hr-fold-mouth{stroke:var(--cabinet-edge);stroke-width:1;stroke-dasharray:3 2}
+.hr-model-cutaway .hr-fold-station{stroke:var(--cabinet-edge);stroke-width:.7;stroke-opacity:.55}
+.hr-model-cutaway .hr-schematic-center{stroke:var(--cabinet-edge);stroke-width:.7;stroke-opacity:.42}
+html[data-theme] .hr-model-cutaway .hr-schematic-horn.hr-fold-passage,html[data-theme] .hr-model-cutaway .hr-schematic-horn.hr-fold-passage.hr-color-1{fill:var(--cabinet-interior);stroke:none}
+html[data-theme] .hr-model-cutaway .hr-schematic-chamber{fill:var(--cabinet-interior);stroke:var(--cabinet-edge)}
+html[data-theme] .hr-model-cutaway .hr-schematic-port{fill:var(--cabinet-duct);stroke:var(--cabinet-edge)}
+.hr-model-cutaway .hr-driver-profile path{stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke:var(--driver-edge);stroke-width:.8}
+.hr-model-cutaway .hr-driver-profile .hr-direct-driver-basket{fill:var(--driver-frame)}
+.hr-model-cutaway .hr-driver-profile .hr-direct-cone{fill:var(--driver-cone);stroke-width:.7}
+.hr-schematic-svg.hr-model-cutaway .hr-driver-profile .hr-driver-cone-silhouette{fill:color-mix(in srgb,var(--driver-cone) 68%,var(--cabinet-interior));stroke:color-mix(in srgb,var(--driver-edge) 60%,var(--driver-cone))}
+.hr-schematic-svg.hr-model-cutaway .hr-driver-profile .hr-driver-basket-spoke{fill:var(--driver-frame);stroke-width:.65}
+.hr-model-cutaway .hr-driver-profile .hr-driver-magnet{fill:var(--driver-magnet)}
+.hr-model-cutaway .hr-driver-profile .hr-driver-plate{fill:var(--driver-plate)}
+.hr-model-cutaway .hr-driver-profile .hr-driver-surround{fill:var(--driver-surround);stroke-width:.65}
+.hr-model-cutaway .hr-driver-profile .hr-driver-coil{fill:var(--driver-plate);stroke-width:.65}
+.hr-model-cutaway .hr-driver-profile .hr-driver-motor-detail{fill:none;stroke-width:.6;stroke-opacity:.7}
+.hr-model-cutaway .hr-driver-profile .hr-direct-driver-rim{fill:none;stroke:color-mix(in srgb,var(--cabinet-edge) 73%,var(--driver-edge));stroke-width:1.35;stroke-linecap:butt}
+.hr-model-cutaway .hr-direct-mount-unfitted{opacity:1}
+.hr-model-cutaway .hr-direct-mount-unfitted .hr-driver-profile path{stroke-dasharray:none}
+.hr-model-cutaway .hr-direct-mount-unfitted .hr-direct-wall{stroke:var(--cabinet-edge);stroke-dasharray:3 2}
+.hr-model-cutaway .hr-direct-chamber-label{fill:var(--hr-v-ink);font:600 14px system-ui,sans-serif;paint-order:stroke;stroke:var(--cabinet-interior);stroke-width:1.5;stroke-linejoin:round}
+.hr-model-cutaway .hr-direct-port-label{fill:var(--hr-v-ink);font:600 var(--port-label-size,13px) system-ui,sans-serif;paint-order:stroke;stroke:var(--cabinet-duct);stroke-width:1.1;stroke-linejoin:round}
+.hr-model-cutaway .hr-schematic-station{fill:var(--hr-v-ink);font-size:12px}
+.hr-model-cutaway .hr-shared-tap-label{font-size:var(--hr-format-size-label)}
+.hr-model-cutaway .hr-direct-label-leader{fill:none;stroke:var(--cabinet-edge);stroke-width:.85;vector-effect:non-scaling-stroke;stroke-linecap:butt}
+.hr-model-cutaway .hr-direct-external-label{stroke:var(--paper)}
+@media(prefers-contrast:more){.hr-model-cutaway .hr-direct-chamber-label,.hr-model-cutaway .hr-direct-port-label{font-weight:var(--hr-format-weight-title)}}
+
+/* The complete projected mounting flange has a continuous flat face. */
+.hr-model-cutaway .hr-driver-profile .hr-driver-flange{
+  fill:var(--driver-plate);stroke:var(--driver-edge);stroke-width:.9;stroke-linejoin:miter;stroke-linecap:butt
+}
+/* Labels centered on the actual control plane use no tick or leader. */
+.hr-model-cutaway .hr-station-leader{stroke:var(--hr-v-ink);stroke-width:.75;stroke-opacity:.72;vector-effect:non-scaling-stroke}
+.hr-model-cutaway .hr-station-label{font-size:12px;font-weight:550;paint-order:stroke;stroke:var(--paper);stroke-width:2.3;stroke-linejoin:round}
+.hr-model-cutaway .hr-schematic-center{stroke-opacity:.25;stroke-dasharray:2 5}
+
+/* Acoustic lining and stuffing use the same neutral palette as every cutaway. */
+.hr-model-cutaway .hr-horn-lining{fill:color-mix(in srgb,var(--cabinet-interior) 78%,var(--ink));stroke:none;opacity:.8}
+
+
+/* Supplemental direct-chamber dimensions, not a second cabinet layout. */
+.hr-model-cutaway .hr-direct-inset-label{fill:var(--hr-v-ink);font:500 11px system-ui,sans-serif}
+.hr-model-cutaway .hr-direct-inset-section{fill:var(--cabinet-interior);stroke:var(--cabinet-edge);stroke-width:1.1;vector-effect:non-scaling-stroke}
+.hr-model-cutaway .hr-direct-inset-axis{stroke:var(--cabinet-edge);stroke-width:.7;stroke-opacity:.5;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}
+.hr-model-cutaway .hr-direct-reference-plane{stroke:var(--hr-v-ink);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.hr-model-cutaway .hr-direct-reference-dimension{stroke:var(--cabinet-edge);stroke-width:1.1;vector-effect:non-scaling-stroke}
+/* One technical cutaway palette for every topology; no geometry affected.
+   Base colors follow the actual application surface and ink, not accent hue. */
+html .hr-schematic-svg.hr-model-cutaway{
+  --cutaway-bg:var(--paper);
+  --cutaway-ink:var(--hr-theme-model-ink,var(--ink));
+  --cabinet-edge:color-mix(in srgb,var(--cutaway-ink) 74%,var(--cutaway-bg));
+  --cabinet-interior:color-mix(in srgb,var(--cutaway-ink) 9%,var(--cutaway-bg));
+  --cabinet-duct:color-mix(in srgb,var(--cutaway-ink) 21%,var(--cutaway-bg));
+  --cabinet-board:color-mix(in srgb,var(--cutaway-ink) 39%,var(--cutaway-bg));
+  --cabinet-finish:color-mix(in srgb,var(--cutaway-ink) 29%,var(--cutaway-bg));
+  --cabinet-air:var(--cutaway-bg);
+  --driver-edge:color-mix(in srgb,var(--cutaway-ink) 84%,var(--cutaway-bg));
+  --driver-frame:color-mix(in srgb,var(--cutaway-ink) 44%,var(--cutaway-bg));
+  --driver-cone:color-mix(in srgb,var(--cutaway-ink) 28%,var(--cutaway-bg));
+  --driver-magnet:color-mix(in srgb,var(--cutaway-ink) 33%,var(--cutaway-bg));
+  --driver-plate:color-mix(in srgb,var(--cutaway-ink) 57%,var(--cutaway-bg));
+  --driver-surround:color-mix(in srgb,var(--cutaway-ink) 36%,var(--cutaway-bg));
+  --cabinet-cone:var(--driver-cone);
+  --cabinet-metal:var(--driver-plate);
+  --hr-v-ink:var(--cutaway-ink);
+}
+.hr-schematic-svg.hr-model-cutaway :is(.hr-direct-chamber,.hr-schematic-horn,.hr-schematic-horn.hr-color-1,.hr-cabinet-airway){fill:var(--cabinet-interior);stroke:none}
+.hr-schematic-svg.hr-model-cutaway :is(.hr-direct-port-air,.hr-schematic-port){fill:var(--cabinet-duct)}
+.hr-schematic-svg.hr-model-cutaway .hr-direct-duct-air{stroke:var(--cabinet-duct)}
+.hr-schematic-svg.hr-model-cutaway :is(.hr-schematic-chamber,.hr-schematic-port){stroke:var(--cabinet-edge);stroke-width:1.8;vector-effect:non-scaling-stroke}
+.hr-schematic-svg.hr-model-cutaway .hr-schematic-chamber{fill:var(--cabinet-interior)}
+/* Keep optional chamber and port boundaries readable; the dynamic renderer
+   owns their actual openings and shared wall geometry. */
+.hr-schematic-svg.hr-model-cutaway :is(.hr-direct-wall,.hr-fold-wall,.hr-fold-closed,.hr-fold-shared-baffle,.hr-schematic-baffle){
+ stroke:var(--cabinet-edge);stroke-width:1.8;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:3;vector-effect:non-scaling-stroke
+}
+.hr-schematic-svg.hr-model-cutaway .hr-fold-shared-baffle{stroke-linecap:butt}
+.hr-schematic-svg.hr-model-cutaway .hr-fold-mouth{stroke:var(--cabinet-edge);stroke-width:.9;stroke-dasharray:3 2;stroke-opacity:.64}
+.hr-schematic-svg.hr-model-cutaway :is(.hr-fold-station,.hr-horn-station-plane){stroke:var(--cabinet-edge);stroke-width:.8;stroke-dasharray:2 3;opacity:.72;stroke-opacity:1}
+.hr-schematic-svg.hr-model-cutaway .hr-schematic-center{stroke:var(--cabinet-edge);stroke-width:.65;stroke-opacity:.30;stroke-dasharray:3 4}
+.hr-schematic-svg.hr-model-cutaway .hr-fold-aperture{fill:var(--cabinet-interior);stroke:var(--cabinet-edge);stroke-width:1}
+.hr-schematic-svg.hr-model-cutaway .hr-horn-lining{fill:color-mix(in srgb,var(--cabinet-interior) 72%,var(--cutaway-ink));stroke:none;opacity:.72}
+.hr-schematic-svg.hr-model-cutaway .hr-driver-profile path{stroke:var(--driver-edge);stroke-width:.85;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.hr-schematic-svg.hr-model-cutaway .hr-driver-profile .hr-direct-cone{stroke-width:1.05}
+.hr-schematic-svg.hr-model-cutaway .hr-driver-profile .hr-driver-surround{stroke-width:.95}
+.hr-schematic-svg.hr-model-cutaway .hr-driver-profile .hr-driver-flange{stroke-width:.9;stroke-linejoin:miter;stroke-linecap:butt}
+.hr-schematic-svg.hr-model-cutaway .hr-driver-profile .hr-driver-coil{stroke-width:.65}
+.hr-schematic-svg.hr-model-cutaway .hr-driver-profile .hr-driver-motor-detail{stroke-width:.65;stroke-opacity:.7}
+.hr-schematic-svg.hr-model-cutaway .hr-direct-driver-rim{fill:none;stroke:color-mix(in srgb,var(--cabinet-edge) 73%,var(--driver-edge));stroke-width:1.35;stroke-linecap:butt;vector-effect:non-scaling-stroke}
+.hr-schematic-svg.hr-model-cutaway .hr-direct-mount-unfitted .hr-direct-wall{stroke-dasharray:3 2}
+.hr-schematic-svg.hr-model-cutaway :is(.hr-direct-chamber-label,.hr-direct-port-label,.hr-station-label,.hr-schematic-station,.hr-shared-tap-label,.hr-direct-inset-label){
+ fill:var(--cutaway-ink);font-family:system-ui,sans-serif;font-weight:600;font-size:12px;paint-order:stroke;stroke:var(--cabinet-interior);stroke-width:1.8;stroke-linejoin:round
+}
+.hr-schematic-svg.hr-model-cutaway .hr-direct-port-label{font-size:var(--port-label-size,12px);stroke:var(--cabinet-duct)}
+.hr-schematic-svg.hr-model-cutaway :is(.hr-station-label,.hr-direct-external-label,.hr-direct-inset-label){stroke:var(--cutaway-bg)}
+.hr-schematic-svg.hr-model-cutaway .hr-direct-inset-label{font-size:11px;stroke-width:1.1}
+.hr-schematic-svg.hr-model-cutaway :is(.hr-station-leader,.hr-direct-label-leader){fill:none;stroke:var(--cabinet-edge);stroke-width:.75;stroke-opacity:.85;stroke-linecap:butt;vector-effect:non-scaling-stroke}
+.hr-schematic-svg.hr-model-cutaway .hr-direct-inset-section{fill:var(--cabinet-interior);stroke:var(--cabinet-edge);stroke-width:1;vector-effect:non-scaling-stroke}
+.hr-schematic-svg.hr-model-cutaway .hr-direct-inset-axis{stroke:var(--cabinet-edge);stroke-width:.65;stroke-opacity:.55}
+.hr-schematic-svg.hr-model-cutaway .hr-direct-reference-plane{stroke:var(--cutaway-ink);stroke-width:1.35}
+.hr-schematic-svg.hr-model-cutaway .hr-direct-reference-dimension{stroke:var(--cabinet-edge);stroke-width:.9}
+
+.hr-schematic-figure[data-stale-layout="true"] .hr-schematic-svg{opacity:.72}
+.hr-schematic-figure:has(.hr-fit-overlay){position:relative}
+.hr-schematic-figure>.hr-fit-overlay{position:absolute;z-index:2;left:.35rem;right:.35rem;bottom:.25rem;margin:0!important;background:var(--panel,var(--paper));border:1px solid var(--line);border-radius:.15rem;padding:.25rem .4rem;text-align:center;color:var(--warning,#e1ae68);line-height:1.25;pointer-events:none;max-height:none!important;overflow:visible!important}
+
+/* An impossible duct is an outline, not a physical air partition. */
+.hr-schematic-svg [data-unfitted-duct-outline=true] .hr-direct-port-air{fill:none;stroke:none}
+.hr-schematic-svg [data-unfitted-duct-outline=true] .hr-direct-duct-air{stroke:none;fill:none}
+
+/* A quiet inline fit panel; only a verified action receives a button. */
+.hr-schematic-figure>.hr-fit-overlay{background:var(--panel,var(--paper));border:1px solid var(--line);border-left:2px solid var(--warning,#e1ae68);color:var(--hr-v-ink);text-align:left;pointer-events:none}
+.hr-fit-recommendation{display:flex;align-items:center;justify-content:space-between;gap:.4rem;margin-top:.18rem;font-weight:var(--hr-format-weight-label)}
+.hr-fit-apply{pointer-events:auto;font:inherit;padding:.14rem .55rem;min-width:0;border:1px solid var(--line);border-radius:.15rem;background:var(--panel,var(--paper));color:var(--hr-v-ink);cursor:pointer}
+.hr-fit-apply:disabled{opacity:var(--hr-format-disabled-opacity);cursor:default}
+.hr-fit-badges{display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.25rem}
+.hr-fit-badge{display:inline-flex;align-items:center;gap:.3rem;font-size:var(--hr-format-size-caption);font-weight:var(--hr-format-weight-label);border:1px solid currentColor;border-radius:.2rem;padding:.12rem .3rem;color:var(--warning,#ad681f)}
+.hr-fit-badge[data-severity=error]{color:var(--error,#b23b3b)}
+.hr-fit-badge-icon{border:1px solid currentColor;border-radius:50%;width:.8rem;height:.8rem;display:inline-grid;place-items:center;font-size:.62rem;line-height:1}
+/* Reserve the exact measured panel height inside the schematic, rather than
+   using guessed bottom padding that can overlap artwork when badges wrap. */
+.hr-schematic-figure>.hr-fit-overlay{position:relative;inset:auto;flex:0 0 auto;align-self:stretch;margin:0 .35rem .25rem!important}
+
+.hr-schematic-svg.hr-acoustic-model .hr-acoustic-link{stroke:var(--cabinet-edge);stroke-width:1.1;stroke-dasharray:2 3;stroke-opacity:.72;vector-effect:non-scaling-stroke}
+.hr-schematic-svg.hr-acoustic-model .hr-acoustic-junction{fill:var(--cabinet-edge)}
 
 /* Match the red maximum-SPL curve to its legend in the default dark theme. */
 html[data-theme="dark"] .hr-plot .hr-trace-swatch[data-trace-color="8"]{border-top-color:var(--desk-trace-8,#ff777f)}
@@ -184,3 +376,19 @@ html .hr-plot .hr-trace-toggle:hover:not(:disabled){
 .hr-chart-trace-layer path.hr-legend-trace-emphasized{stroke-width:2.8}
 .hr-chart-trace-layer circle.hr-legend-trace-emphasized{r:4}
 @media(prefers-reduced-motion:no-preference){.hr-chart-trace-layer > *{transition:opacity 90ms ease}}
+
+/* A non-solid curve is represented by an open, trace-colored ring. */
+.hr-chart-dot.hr-cursor-hollow{fill:var(--hr-v-paper);stroke-width:1.7;vector-effect:non-scaling-stroke}
+.hr-graph-settings-drag[hidden]{display:none}
+.hr-graph-settings-drag:hover,.hr-graph-settings-drag:focus-visible{border-color:var(--line);color:var(--hr-format-text)}
+.hr-graph-settings-drag:active{cursor:grabbing}
+.hr-graph-drop-before::before,.hr-graph-drop-after::after{content:"";position:absolute;left:0;right:0;height:2px;background:var(--accent);z-index:2;pointer-events:none}
+.hr-graph-drop-before::before{top:-1px}
+.hr-graph-drop-after::after{bottom:-1px}
+.hr-graph-order-ghost{position:fixed;z-index:9999;display:flex;align-items:center;padding:.3rem .55rem;box-sizing:border-box;background:var(--panel);border:1px solid var(--accent);border-radius:4px;color:var(--hr-format-text);opacity:.94;pointer-events:none;box-shadow:0 4px 10px #0004}
+
+/* These labels occupy reserved space in the reference drawing. Keep their
+   contrast over shared rails and let the diagnostic summary use flex space. */
+.hr-schematic-svg[data-folded-series-reference=true] :is(.hr-direct-chamber-label,.hr-direct-port-label){
+ font-size:16px;stroke-width:2px
+}

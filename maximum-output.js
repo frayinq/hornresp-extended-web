@@ -37,7 +37,8 @@ export function maximumOutputView(result,options={},record){
   if(port?.trace)raw.push(port.trace);
   const limitCurves=selectMaximumSplCurves(raw,options);
   const ceiling=limitCurves.find(t=>t.id===MAXIMUM_SPL_ID);
-  const maxPanel=[...raw.filter(t=>t.id!==MAXIMUM_SPL_ID),...(ceiling?[ceiling]:[])];
+  const maxPanel=[...raw.filter(t=>![MAXIMUM_SPL_ID,"maximum-spl-room"].includes(t.id)),
+    ...limitCurves.filter(t=>[MAXIMUM_SPL_ID,"maximum-spl-room"].includes(t.id))];
   if(!options.enabled)return {...result,charts:{...result.charts,"maximum-spl":maxPanel}};
   const baseline=result.charts.power?.find(t=>t.id==="spl"&&t.unit==="dB");
   const delta=f.map((_,i)=>{

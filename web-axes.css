@@ -9,16 +9,15 @@
   color:var(--ink,#142332);
   background:var(--paper,#fff);
 }
-.hr-axis-dialog::backdrop{background:rgba(16,26,38,.42);}
 .hr-axis-form{margin:0;}
-.hr-axis-title{margin:0 0 .6rem;font-size:1.08rem;}
+.hr-axis-title{margin:0 0 .6rem;font-size:var(--hr-format-size-title);}
 .hr-axis-description,.hr-axis-auto-explainer{
   margin:0 0 .53rem;
   color:var(--ink,#142332);
-  font-size:.9rem;
+  font-size:var(--hr-format-size-caption);
   line-height:1.34;
 }
-.hr-axis-auto-explainer{color:var(--muted,#526477);font-size:.83rem;}
+.hr-axis-auto-explainer{color:var(--muted,#526477);font-size:var(--hr-format-size-label);}
 .hr-axis-grid{margin:.7rem 0;}
 .hr-axis-row{
   display:grid;
@@ -28,8 +27,8 @@
   padding:.32rem .28rem;
 }
 .hr-axis-row+.hr-axis-row{border-top:1px solid var(--line,#dce5ee);}
-.hr-axis-head{font-weight:650;color:var(--muted,#526477);}
-.hr-axis-row-name,.hr-axis-head span{font-size:.86rem;overflow-wrap:anywhere;}
+.hr-axis-head{font-weight:var(--hr-format-weight-title);color:var(--muted,#526477);}
+.hr-axis-row-name,.hr-axis-head span{font-size:var(--hr-format-size-body);overflow-wrap:anywhere;}
 .hr-axis-field{min-width:0;margin:0;}
 .hr-axis-dialog input.hr-axis-bound{
   box-sizing:border-box;
@@ -43,20 +42,20 @@
   color:var(--ink,#142332);
   background:var(--paper,#fff);
   font:inherit;
-  font-size:.86rem;
+  font-size:var(--hr-format-size-body);
   font-variant-numeric:tabular-nums;
 }
 .hr-axis-bound::placeholder{color:var(--muted,#526477);opacity:.86;}
 .hr-axis-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:.4rem;margin:.8rem 0 0;}
 .hr-axis-reset{margin-right:auto;}
 .hr-axis-button{min-width:4rem;}
-.hr-axis-apply{font-weight:650;}
+.hr-axis-apply{font-weight:var(--hr-format-weight-title);}
 .hr-axis-error{
   margin:.3rem 0 0;
   color:var(--ink,#142332);
   border-left:3px solid #ad5056;
   padding:.3rem .4rem;
-  font-size:.86rem;
+  font-size:var(--hr-format-size-body);
 }
 .hr-axis-dialog input.hr-axis-bound[aria-invalid=true]{border-color:#ad5056;}
 .hr-axis-sr{
