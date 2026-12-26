@@ -53,5 +53,14 @@ test('magnitude-only profiles retain gain but omit unavailable room phase and de
  assert.deepEqual(wet.charts.power[0].values,[null,95,96,null,null]);
  assert.ok(wet.charts.phase.every(p=>p.values.every(v=>v===null)));
  assert.deepEqual(wet.charts['group-delay'],[]);
- assert.match(wet.warnings.join(' '),/no usable phase data/);
+ assert.doesNotMatch(wet.warnings.join(' '),/no usable phase data|only shown within/);
+});
+
+test("room summary identifies whether a selected profile is applied without modifying it",async()=>{
+  const {roomProfileSummary}=await import("../room-response.js");
+  const profile={name:"Cabin profile",freq:[10,100],gainDb:[5,2],enabled:false};
+  assert.deepEqual(roomProfileSummary(profile),{loaded:true,enabled:false,name:"Cabin profile",text:"Room response off · Cabin profile"});
+  assert.equal(roomProfileSummary({...profile,enabled:true}).text,"Room response on · Cabin profile");
+  assert.equal(roomProfileSummary(null).text,"Room response off · No profile");
+  assert.equal(profile.enabled,false);
 });

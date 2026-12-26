@@ -29,7 +29,13 @@ export function validateRoomProfile(p){
   const validGrid=p.freq.length>=2&&p.freq.every((f,i)=>f>0&&(!i||f>p.freq[i-1]));
   if(!validGrid&&!records)return null;
   const phase=validGrid&&Array.isArray(p.phaseDeg)&&p.phaseDeg.length===p.freq.length&&p.phaseDeg.every(x=>x==null||finite(x))&&p.phaseDeg.some(finite)?p.phaseDeg:null;
-  return {name:String(p.name||'Room gain').slice(0,180),enabled:p.enabled!==false,freq:p.freq,gainDb:p.gainDb,...(records?{records}:{}),...(phase?{phaseDeg:phase}:{})};
+  return {name:String(p.name||'Room gain').slice(0,180),enabled:p.enabled!==false,freq:p.freq,gainDb:p.gainDb,...(records?{records}:{}),...(phase?{phaseDeg:phase}:{}),...(typeof p.libraryId==="string"?{libraryId:p.libraryId.slice(0,180)}:{}),...(typeof p.category==="string"?{category:p.category.slice(0,40)}:{}),...(typeof p.notes==="string"?{notes:p.notes.slice(0,2000)}:{}),...(typeof p.source==="string"?{source:p.source.slice(0,180)}:{})};
+}
+/** A room profile belongs to a record, not to the driver database entry. */
+export function roomProfileSummary(raw){
+  const p=validateRoomProfile(raw);
+  return p?{loaded:true,enabled:p.enabled,name:p.name,text:"Room response "+(p.enabled?"on":"off")+" · "+p.name}
+    :{loaded:false,enabled:false,name:"",text:"Room response off · No profile"};
 }
 export function roomResponseView(result,profile){
   if(!profile||profile.enabled===false||!result?.charts)return result;
@@ -58,8 +64,8 @@ export function roomResponseView(result,profile){
   });
   const warnings=[...(result.warnings??[])];
   if(!gain.some(finite))warnings.push('The room profile has no usable overlap with this frequency sweep.');
-  else if(gain.some(v=>!finite(v)))warnings.push('In-room acoustic curves are only shown within the imported profile’s frequency range.');
-  if(!profile.phaseDeg||!phase.some(finite))warnings.push('The room profile has no usable phase data. Re-import both REW measurements with phase to show in-room phase and group delay, or switch In-room response off.');
+  // Profile capabilities are indicated in the room library. Missing phase
+  // and intentional range masking are not run-time simulation errors.
   const out={...result,charts,warnings,roomResponse:{enabled:true,name:profile.name}};
   updateGroupDelay(out);
   return out;

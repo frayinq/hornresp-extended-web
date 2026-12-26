@@ -16,7 +16,7 @@ export function rewCurves(graph){
   const {id,charts,traces=[]}=graph;
   let options=[];
   if(id==='power'){
-    options=traces.filter(t=>splUnit(t.unit)).map(m=>({m,p:traceId(m)==='spl'?dryPhase(charts,m):null}));
+    options=traces.filter(t=>splUnit(t.unit)).map(m=>({m,p:graph.rewGraph&&Array.isArray(m.phaseValues)?{values:m.phaseValues}:traceId(m)==='spl'?dryPhase(charts,m):null}));
   }else if(id==='impedance'){
     options=traces.filter(t=>impedanceUnit(t.unit)).map(m=>({m,isImpedance:true}));
   }else if(id==='phase'){
