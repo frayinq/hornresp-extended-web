@@ -4,38 +4,43 @@
 
 [Open Hornresp Extended](https://frayinq.github.io/hornresp-extended-web/) · [Fray preview](https://frayinq.github.io/hornresp-extended-web/preview/fray/) · [Aaron preview](https://frayinq.github.io/hornresp-extended-web/preview/aaron/)
 
-Hornresp Extended builds on the familiar Hornresp approach to acoustic modeling while expanding the geometry, controls, and ways to examine your design. Explore more complex enclosures without losing sight of the relationship between their dimensions, driver, and response.
+Hornresp Extended brings the familiar Hornresp approach to an editable, graph-driven workspace. Build around your driver and enclosure, see how their parameters affect the response, and compare complete designs without leaving the simulator.
 
-## Design around the enclosure
+## Design and model
 
-- Model sealed, vented, and bandpass systems, multi-section and tapped horns, compound horns, and Paraflex arrangements.
-- Start from a built-in sixth-order series bandpass or tapped-horn example, or choose a topology in **File → New**.
-- Switch between the classic acoustic schematic and the experimental dimensional enclosure view.
-- Work with driver, enclosure, and signal settings in separate tabs. Configure supported multiple-driver and isobaric arrangements, filters, EQ, and delay.
+- Start with **File → New record** or the included sixth-order series bandpass and tapped-horn examples. The topology catalog covers sealed, vented, passive-radiator, bandpass, transmission-line, horn, Paraflex, and baffle arrangements.
+- Edit **Driver**, **Enclosure**, and **Signal & Power** in dedicated parameter tabs. Supported systems can use multiple driver mounts, isobaric pairs, and independent amplifier channels.
+- Keep the **System model** visible alongside the response. Choose **Classic** for the acoustic schematic or **Experimental** for dimensional geometry, with **Cabinet layout** and **Free layout** views, port routing and enclosure fit diagnostics.
+- Configure drive, repeatable EQ and pass filters, delay, and output limits. Complete semi-inductance (SLE) measurements are recognized when applying a compatible driver.
 
-The goal is to make enclosure experimentation feel connected: change a parameter, understand how the geometry relates to it, and see the effects across the response graphs. Familiar Hornresp terminology stays useful while extended designs and controls give you more room to experiment.
+Experimental geometry is a modeling aid, not a construction plan. Output limits are predicted linear performance, not a guarantee of real-world output; port compression is a highly experimental estimate.
 
-## Understand the response
+## Response and comparison
 
-Compare SPL, excursion, electrical impedance, particle velocity, nominal-load power estimates, real electrical input, radiated acoustic power, efficiency, acoustic phase, group delay, and acoustical impedance. Maximum SPL estimates show where driver excursion, rated power, or amplifier voltage limits the predicted linear output.
+Explore **Power response**, **Excursion**, **Impedance**, **Particle velocity**, **Driver power**, **Power & efficiency**, **Acoustic phase**, **Acoustical impedance**, **Group delay**, and **Maximum SPL**.
 
-Use **Compare** to overlay open records, adjust drive limits under **Signal & Power**, and export supported response data as CSV for further analysis.
+- **Graph settings** controls visibility, order, the shared frequency range, and synchronized trace cursors. Individual Y axes can be edited directly, and axis limits can be reset.
+- Trace readouts use the graph's own units and precision. Idle summaries describe the visible frequency range; the underlying calculated data remains intact.
+- Enable **Compare** on the record strip and select the open records to overlay. Each record keeps its own driver, enclosure, signal settings, and room response.
+- Adjust **Maximum SPL** using limits for Xmax, Pmax, amplifier voltage, and supported experimental port compression.
 
-## Drivers and records
+## Libraries and workspaces
 
-Open **Driver → Paste Driver from Database** to browse 95 bundled presets. Import Hornresp driver text files, create local presets, and check the parameters against your actual driver and wiring.
+- **Libraries → Driver library:** browse 95 bundled measurement sets and your local drivers. Group by brand/series, select the exact revision, size, coil and measurement wiring, or browse individual sets. Inspect T/S parameters, ratings, SLE availability, and source information. Import supported local driver files or clipboard data, save new measurements, and explicitly **Use selected** to apply one.
+- **Libraries → Record library:** browse saved designs, inspect their driver and room profile, and open or save complete records.
+- **Libraries → Room profile library:** build reusable room or cabin transfer functions. Use **Import profile** for an existing transfer file, calculate one from two response files, or import measurements from REW in the **Transfer Function Studio**. Compare and smooth responses, match levels, choose frequency bounds, and save the result. Applying a profile stores a snapshot with the record so later library edits do not silently alter your design. Phase-dependent in-room curves require usable phase data.
 
-Save complete designs with **File → Save As** as `.hrgui.json` projects. Stock Hornresp text records can be exchanged when the layout and settings are representable in that format; project JSON preserves extended geometry and signal settings.
+Name and switch between independent browser workspaces using **File → Workspaces** or the workspace control. **File → Save** and **Save As** preserve local-library records; **Recover drafts** can recover recent unsaved work where available. Manage autosave, display units, precision presets, theme, keyboard shortcuts and experimental features in **Settings**.
 
-Local records, presets, and preferences are stored in your browser and separately for each site address. Export anything you want to keep before clearing site data.
+## File exchange and REW
 
-## Release and previews
+Use **File → Open record file** to open `.hrgui.json` projects. **File → Export → Export current record** downloads the complete project without changing the local library entry.
 
-Main is the published release. Fray and Aaron are separate development previews. Aaron currently includes semi-inductance simulation with automatic activation for compatible driver data and SLE database badges, plus an optional experimental port-compression limit. Main and Fray preserve semi-inductance parameters during file exchange. Preview features and terminology may differ from the published release.
+**File → Import Hornresp record** and the **Stock Hornresp record** and **AkAbak script** export commands support compatible legacy formats. They cannot represent every extended feature, so use project JSON to retain the complete design. Export response data as CSV or response files as ZIP for external analysis.
 
-## Room EQ Wizard
+Right-click a supported response graph and choose **Open in REW**. The local integration requires [REW 5.40 or newer](https://www.roomeqwizard.com/help/help/html/api.html), with its HTTP API enabled in Preferences on port 4735. Allow local network access if your browser asks.
 
-Right-click a supported SPL, acoustic phase, or electrical impedance graph and choose **Open in REW**. Use [REW 5.40 or newer](https://www.roomeqwizard.com/help/help/html/api.html) with its API enabled on local port 4735. Allow local network access if prompted. Acoustic phase is paired with simulated SPL.
+Records, driver presets, room profiles, workspaces and preferences are stored in your browser, separately for each site address. Export the records you want to keep before clearing site data. Main is the published release; Fray and Aaron are development previews whose features may differ.
 
 ## Run locally
 
@@ -47,21 +52,19 @@ python -m http.server 8000 --bind 127.0.0.1
 
 On Windows, use `py` instead of `python` if needed. Open [http://localhost:8000](http://localhost:8000). The application must be served over HTTP.
 
-The bundled Python solver runs locally in a browser worker through Pyodide 0.27.7. The web build loads the runtime from jsDelivr; a complete `vendor/` bundle can be used offline. Designs and driver presets are not sent to a simulation server.
+The Python solver runs in a browser worker through Pyodide 0.27.7. The web build loads the runtime from jsDelivr; a complete `vendor/` bundle can be used offline. Designs and driver presets are not sent to a simulation server.
 
 ## Development
 
-Run `npm test` with Node.js 22 or newer. Solver-archive regression tests are in `scripts/*.test.py`. To regenerate the bundled driver catalog from Hornresp driver text files:
+Run `npm test` with Node.js 22 or newer. Solver-archive regression tests are in `scripts/*.test.py`.
 
-```sh
-node scripts/build-driver-catalog.mjs ./path/to/base-drivers ./path/to/additional-drivers
-```
-
-The optional early-start editor catalog is generated from the solver archive. After replacing `solver.zip`, run `python scripts/generate-solver-catalog.py` (or `py` on Windows) and include the resulting `solver-catalog.js`. The browser verifies its archive fingerprint and falls back to the live Python catalog if it is missing or stale. Use `--check` to verify the snapshot before release.
+- [Formatting contract](FORMAT-SYSTEM.md) and the [component catalog](format-catalog.html) define shared interface presentation. [Graph standard](graph-standard.js) defines graph formatting and behavior.
+- Regenerate the bundled driver catalog from Hornresp driver text files with `node scripts/build-driver-catalog.mjs ./path/to/base-drivers ./path/to/additional-drivers`.
+- After changing `solver.zip`, run `python scripts/generate-solver-catalog.py` and include the resulting `solver-catalog.js`. The browser checks the archive fingerprint and falls back to the live solver catalog if the snapshot is missing or stale. Use `--check` to verify it before release.
 
 ### Commit descriptions
 
-Use a specific subject and short, consistent fields for each logical change, so the review feed can display clear, useful summaries on either contributor branch:
+Use a specific subject and short, consistent fields so the review feed can display useful summaries on either contributor branch:
 
 ```text
 Add group delay to response graphs
@@ -70,8 +73,9 @@ What: Plot group delay from unwrapped phase.
 Why: Make timing differences easier to compare.
 How to test: Open a horn record and enable Group delay.
 Testing: Describe the tests actually run.
+Significance: Medium
 ```
 
-Keep each field to one useful sentence. Include Testing or Evidence only when verified; leave implementation detail in the code or a longer commit explanation when necessary. Do not rewrite published commits solely to change their descriptions.
+Keep each field concise. Include Testing or Evidence only when verified. Use Significance: Low for routine tested changes, or Medium/High for changes requiring review. Do not rewrite published commits solely to change descriptions.
 
-Based on [Robin Christ's Python reconstruction of Hornresp](https://github.com/robinchrist/hornresp). This is an unofficial project, not affiliated with the original Hornresp author. The Pyodide license is available in [`vendor/LICENSE`](vendor/LICENSE).
+Based on [Robin Christ's Python reconstruction of Hornresp](https://github.com/robinchrist/hornresp). This is an unofficial project, not affiliated with the original Hornresp author. See **Help → Credits** for further references and [the Pyodide license](vendor/LICENSE).
