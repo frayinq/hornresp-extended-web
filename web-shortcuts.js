@@ -25,6 +25,9 @@ const FIXED_GROUPS = [
     ["Move through app menus",[["↑"],["↓"],["←"],["→"]]],
     ["Open a menu or choose a menu item",[["Enter"],["Space"]]],
     ["Close a menu or dialog",[["Esc"]]],
+    ["Open a context menu",[["Shift","F10"],["Context menu"]]],
+    ["Rename a focused record tab",[["F2"]]],
+    ["Close a focused record tab",[["Delete"]]],
   ]},
   {title:"Editing & graphs",subtitle:"While the control is focused or hovered",rows:[
     ["Adjust a focused slider",[["←"],["→"]]],

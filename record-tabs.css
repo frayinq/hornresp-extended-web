@@ -30,25 +30,14 @@ html .hr-record-tabstrip .hr-record-tab:hover:not(:disabled){background:transpar
 .hr-record-tabstrip :is(.hr-record-tab,.hr-record-tab-close,.hr-record-tab-new):focus-visible{outline-offset:-2px}
 .hr-record-tab{
   display:flex;align-items:center;gap:.4rem;text-align:left;min-width:0;max-width:100%;
-  padding:.22rem .55rem
+  padding:.22rem .55rem;line-height:var(--hr-format-leading-tight,1.25)
 }
-.hr-record-tab-item[data-selected=true] .hr-record-tab{font-weight:680}
+.hr-record-tab-item[data-selected=true] .hr-record-tab{font-weight:var(--hr-format-weight-title)}
 .hr-record-tab-caption{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hr-record-tab-dirty{color:var(--accent,#165a9d);font-size:.56rem;flex:none}
 .hr-record-tab-close,.hr-record-tab-new{
   position:relative;align-self:center;flex:none;box-sizing:border-box;width:1.85rem;height:1.8rem;
-  padding:0;font-size:0;line-height:0
-}
-/* Draw both icons about the exact centre of their hitboxes, independent of font metrics. */
-.hr-record-tab-close::before,.hr-record-tab-new::before{
-  content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;width:.75rem;height:.75rem;pointer-events:none;
-  background:linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,
-    linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat
-}
-/* Use a symmetric X path instead of rotating a rasterised plus. */
-.hr-record-tab-close::before{
-  background:currentColor;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3L13 13M13 3L3 13' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;
+  display:grid;place-items:center;padding:0;line-height:1
 }
 .hr-record-tabstrip .hr-record-tab-close{width:1.65rem;height:1.55rem;min-height:1.55rem;margin-inline-end:.13rem}
 .hr-record-tab-new{margin-inline-start:.15rem}
@@ -57,11 +46,11 @@ html .hr-record-tabstrip .hr-record-tab:hover:not(:disabled){background:transpar
   display:grid;gap:.24rem;padding:.45rem .55rem;border:1px solid var(--line,#b8c4d2);background:var(--paper,#fff);
   min-width:0
 }
-.hr-record-info-heading{font-size:.91rem;margin:0 0 .14rem}
-.hr-record-info-label{font-size:.85rem;font-weight:580}
+.hr-record-info-heading{font-size:var(--hr-format-size-section);margin:0 0 .14rem}
+.hr-record-info-label{font-size:var(--hr-format-size-label);font-weight:var(--hr-format-weight-label)}
 .hr-record-info :is(input,textarea){
   box-sizing:border-box;width:100%;min-width:0;padding:.27rem .4rem;border:1px solid var(--line-strong,#899cb1);
-  border-radius:.18rem;background:var(--hr-theme-input,var(--desk-input,#fff));color:var(--hr-theme-input-text,var(--ink,#172333));font:inherit;font-size:.875rem
+  border-radius:.18rem;background:var(--hr-theme-input,var(--desk-input,#fff));color:var(--hr-theme-input-text,var(--ink,#172333));font:inherit;font-size:var(--hr-format-size-body)
 }
 .hr-record-info-comments{resize:vertical;min-height:3.7rem;line-height:1.38;white-space:pre-wrap}
 @media(min-width:1001px) and (min-height:650px){.hr-record-tabs-host{flex:none}}
@@ -71,26 +60,57 @@ html .hr-record-tabstrip .hr-record-tab:hover:not(:disabled){background:transpar
   display:inline-flex;position:relative;align-items:center;justify-content:center;gap:.36rem;flex:none;align-self:center;
   margin:0 .24rem 0 0;padding:.22rem .59rem;min-height:2rem;line-height:normal;
   border:1px solid transparent;border-radius:.28rem;background:none;
-  color:var(--ink,#1e2938);font:inherit;font-size:.87rem;font-weight:400;cursor:pointer;
+  color:var(--ink,#1e2938);font:inherit;font-size:var(--hr-format-size-body);font-weight:var(--hr-format-weight-normal);cursor:pointer;
 }
-.hr-record-tabstrip > .hr-record-compare-mode::before{
-  content:"";flex:none;width:1rem;height:1rem;background:currentColor;
-  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h9v11H4zM7 7h9v11H7'/%3E%3C/svg%3E");
-  mask-repeat:no-repeat;mask-size:contain;
-}
+
 html .hr-record-tabstrip > .hr-record-compare-mode:is(:hover:not(:disabled),[aria-pressed=true]){
   background:color-mix(in srgb,var(--accent,#1b5797) 16%,var(--paper,#fff));border-color:var(--line,#b9c6d4)
 }
 .hr-record-tabstrip > .hr-record-compare-mode:focus-visible{outline:2px solid var(--accent,#1b5797);outline-offset:-2px}
-.hr-record-tabstrip .hr-record-tab[aria-pressed]{align-self:stretch;cursor:pointer}
 .hr-record-tabstrip .hr-record-tab-include{
+  appearance:none;-webkit-appearance:none;
   box-sizing:border-box;display:grid;place-items:center;flex:none;width:.91rem;height:.91rem;
+  min-width:.91rem;min-height:.91rem;padding:0;margin:0 0 0 .55rem;
   border:1px solid var(--line-strong,#899cb1);border-radius:.14rem;background:var(--paper,#fff);
+  color:var(--paper,#fff);cursor:pointer;
 }
 .hr-record-tabstrip .hr-record-tab-include[hidden]{display:none}
-.hr-record-tabstrip .hr-record-tab-include[data-checked=true]{
-  border-color:var(--accent,#165a9d);background:var(--accent,#165a9d);color:var(--paper,#fff);
+.hr-record-tabstrip .hr-record-tab-include:not([hidden]) + .hr-record-tab{padding-inline-start:.4rem}
+.hr-record-tabstrip .hr-record-tab-include:checked{
+  border-color:var(--accent,#165a9d);background:var(--accent,#165a9d);
 }
-.hr-record-tabstrip .hr-record-tab-include[data-checked=true]::after{
+.hr-record-tabstrip .hr-record-tab-include:checked::after{
   content:"";width:.25rem;height:.45rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-.05rem) rotate(45deg);
 }
+.hr-record-tabstrip .hr-record-tab-include:focus-visible{outline:1px solid var(--accent,#165a9d);outline-offset:2px}
+
+/* Inline rename replaces the name button, never nests an input inside it. */
+.hr-record-tabstrip .hr-record-tab[hidden]{display:none!important}
+.hr-record-tab-item[data-renaming=true]{max-width:min(23rem,82vw)}
+.hr-record-tab-rename{
+  width:clamp(7rem,16vw,14rem);min-width:0;margin:.15rem .3rem;
+  padding:.24rem .35rem;font:inherit;font-size:var(--hr-format-size-label);
+  color:var(--hr-format-text);background:var(--hr-theme-input,var(--paper));
+  border:1px solid var(--accent);border-radius:.17rem;
+}
+
+
+
+/* Workspace switcher is a studio-style list with stable header/footer and
+   noninteractive current/active status rows rather than disabled commands. */
+.hr-workspace-switcher{width:min(32rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 1.5rem);padding:var(--hr-space-lg,1rem)}
+.hr-workspace-switcher[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.6rem}
+.hr-workspace-switcher h2{margin:0}
+.hr-workspace-switch-list{display:grid;gap:.3rem;max-height:50vh;overflow:auto;scrollbar-gutter:stable}
+.hr-workspace-switch-row{display:flex;align-items:center;justify-content:space-between;gap:.7rem;text-align:left;min-width:0;padding:.5rem .6rem;text-decoration:none}
+.hr-workspace-switch-row[data-workspace-state]:not(button){border:1px solid var(--line);border-radius:var(--hr-control-radius);background:var(--paper);color:var(--hr-format-text)}
+.hr-workspace-switch-row[data-workspace-state=current]:not(button){
+ border-color:var(--accent);box-shadow:inset 4px 0 var(--accent);
+ background:color-mix(in srgb,var(--accent) 19%,var(--paper));
+}
+.hr-workspace-switch-row[data-workspace-state=current] .hr-workspace-switch-heading>span:first-child{font-weight:var(--hr-format-weight-title)}
+.hr-workspace-switch-heading{display:flex;align-items:center;gap:.35rem;width:100%}
+.hr-workspace-switch-heading>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--hr-format-weight-label)}
+.hr-workspace-switch-heading>.hr-badge{flex:none;font-size:var(--hr-format-size-caption);color:var(--hr-format-secondary)}
+.hr-workspace-switch-row small{color:var(--hr-format-secondary);font-size:var(--hr-format-size-caption)}
+.hr-workspace-switcher footer>p:empty{display:none}

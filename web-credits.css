@@ -2,6 +2,12 @@
 #web-credits h2{margin:0 0 .55rem}
 .hr-credit-list{display:grid;gap:.55rem;list-style:none;padding:0;margin:1rem 0}
 .hr-credit-list li{padding:.55rem .75rem;border:1px solid var(--line);border-radius:.3rem;background:var(--paper)}
-.hr-credit-list li a{font-weight:650}
-.hr-credit-list li p{margin:.22rem 0 0;color:var(--muted)}
-.hr-credits-foot{margin:.85rem 0;color:var(--muted)}
+.hr-credit-list li a{font-weight:var(--hr-format-weight-title)}
+.hr-credit-list li p{margin:.22rem 0 0;color:var(--hr-format-secondary)}
+.hr-credits-foot{margin:.85rem 0;color:var(--hr-format-secondary)}
+.hr-credit-research summary{font-weight:var(--hr-format-weight-title);cursor:pointer;line-height:1.4}
+.hr-credit-research summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.hr-credit-research details[open] summary{margin-bottom:.45rem}
+.hr-credit-research dl{display:grid;gap:.15rem;margin:.65rem 0 0}
+.hr-credit-research dt{margin-top:.4rem}
+.hr-credit-research dd{margin:0;color:var(--hr-format-secondary)}

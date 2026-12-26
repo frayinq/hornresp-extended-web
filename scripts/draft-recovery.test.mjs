@@ -116,3 +116,19 @@ test("Closed records survive the thirty-day boundary, then expire",()=>{
  assert.equal(listDraftSnapshots(local,{now:at+CLOSED_RECORD_RETENTION_MS}).length,1);
  assert.equal(listDraftSnapshots(local,{now:at+CLOSED_RECORD_RETENTION_MS+1}).length,0);
 });
+
+test('recovery groups by local days across multiple snapshots, keeping exact individual record identity',async()=>{
+  const {draftRecoveryGroups}=await import('../draft-recovery.js');
+  const today=new Date(2026,11,25,14).getTime(),at=(day,hour)=>new Date(2026,11,day,hour).getTime(),r={id:'same-id',name:'Identical title',record:{id:'sealed',values:{},sections:{}}};
+  const groups=draftRecoveryGroups([
+    {id:'before',updated:at(15,19),records:[r],closed:true},
+    {id:'today1',updated:at(25,12),records:[r],closed:true,kind:'closed-record'},
+    {id:'yesterday',updated:at(24,23),records:[r],closed:true},
+    {id:'week',updated:at(20,19),records:[r],closed:true},
+    {id:'today2',updated:at(25,10),records:[r,{...r,id:'other'}],closed:false}
+  ],today);
+  assert.deepEqual(groups.map(g=>g.label),['Today','Yesterday','Last 7 days','Older']);
+  assert.deepEqual(groups.map(g=>g.rows.length),[3,1,1,1]);
+  assert.equal(new Set(groups.flatMap(g=>g.rows.map(r=>r.key))).size,6);
+  assert.equal(groups[0].rows[0].snapshot.id,'today1');
+});

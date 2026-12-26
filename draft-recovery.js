@@ -123,3 +123,15 @@ export function consumeRecoveredDrafts(storage,snapshot,recordIds,{now=Date.now(
     return true;
   }catch{return false;}
 }
+
+// Group by the viewer's local calendar rather than elapsed 24-hour buckets.
+// Each row retains its exact snapshot ID and record ID; no title-based dedupe.
+export function draftRecoveryGroups(snapshots,now=Date.now()){
+  const localDay=t=>{const d=new Date(t);return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;};
+  const today=localDay(now),labels=['Today','Yesterday','Last 7 days','Older'],groups=labels.map(label=>({label,rows:[]}));
+  for(const snapshot of [...snapshots].sort((a,b)=>b.updated-a.updated)){
+    const age=today-localDay(snapshot.updated),index=age<=0?0:age===1?1:age<7?2:3;
+    for(const item of snapshot.records)groups[index].rows.push({snapshot,item,key:JSON.stringify([snapshot.id,item.id])});
+  }
+  return groups.filter(g=>g.rows.length);
+}
