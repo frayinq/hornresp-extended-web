@@ -13,9 +13,30 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {newEditorRecord} from './editor.js';
 import {supportsSteppedSegments,serialAreaPairs,createHornAreaModel,setAllowSteppedSegments,allowSteppedSegments,normalizeSteppedSegments} from './horn-area-links.js';
-const templates=JSON.parse(readFileSync(0,'utf8')).templates, out=[];
+const templates=JSON.parse(readFileSync(0,'utf8')).templates, out=[],lines=[];
 let pairs=0;
 for(const model of templates){
+  if(model.lineType){
+    for(const unit of ['metric','imperial']){
+      const original=newEditorRecord(model,unit),ml=model.lineType==='mass-loaded-transmission-line';
+      const areas=original.sections.main.map(r=>[r.a,r.b]);
+      assert.equal(allowSteppedSegments(model,original),ml);
+      assert.ok(areas.every(([a,b])=>a===b));
+      if(ml)assert.ok(areas.at(-1)[0]<areas.at(-2)[0]);
+      const reopened=JSON.parse(JSON.stringify(original));normalizeSteppedSegments(model,reopened);
+      assert.deepEqual(reopened.sections,original.sections);
+      const changed=structuredClone(reopened);setAllowSteppedSegments(model,changed,true);
+      const graph=createHornAreaModel(model,changed);const last=changed.sections.main.length-1;
+      graph.set(graph.get('main',last,'a'),changed.sections.main[last].a*1.08);
+      assert.equal(changed.sections.main[last].a,changed.sections.main[last].b);
+      assert.notEqual(changed.sections.main[last].a,original.sections.main[last].a);
+      const normalized=structuredClone(changed);assert.ok(setAllowSteppedSegments(model,normalized,false));
+      assert.ok(normalized.sections.main.every(r=>r.a===r.b));
+      assert.equal(allowSteppedSegments(model,normalized),false);
+      lines.push({id:model.id,unit,original,reopened,changed,normalized});
+    }
+    continue;
+  }
   if(!supportsSteppedSegments(model)){assert.equal(model.family,'direct');continue;}
   for(const unit of ['metric','imperial']){
     const smooth=newEditorRecord(model,unit);
@@ -61,7 +82,7 @@ for(const model of templates){
     out.push({id:model.id,unit,smooth,stepped,changed,unequal,normalized,hasPair:!!first});
   }
 }
-console.log(JSON.stringify({cases:out,types:templates.length,pairs}));
+console.log(JSON.stringify({cases:out,lines,types:templates.length,pairs}));
 """
 class NativeAreaLinks(unittest.TestCase):
     def test_all_horn_models_preserve_native_geometry_and_response(self):
@@ -74,7 +95,7 @@ class NativeAreaLinks(unittest.TestCase):
                 from desktop_exchange import _flat_signature
                 native=_templates()
                 data=json.loads(subprocess.check_output(['node','--input-type=module','-e',JS],cwd=ROOT,input=catalog_json().encode()))
-                self.assertEqual(data['types'],37)
+                self.assertEqual(data['types'],39)
                 self.assertEqual(len(data['cases']),38)
                 self.assertGreaterEqual(data['pairs'],190)
                 for c in data['cases']:
@@ -87,6 +108,15 @@ class NativeAreaLinks(unittest.TestCase):
                             self.assertNotEqual(result(c['smooth']),result(c['changed']))
                             self.assertNotEqual(result(c['smooth']),result(c['unequal']))
                             self.assertEqual(len(result(c['normalized'])),3)
+                self.assertEqual(len(data['lines']),4)
+                for c in data['lines']:
+                    with self.subTest(id=c['id'],unit=c['unit']):
+                        def line_result(state):
+                            model=_build(*native[c['id']],state)
+                            return [tuple(_flat_signature(model.at(f))) for f in [25.,50.,90.]]
+                        self.assertEqual(line_result(c['original']),line_result(c['reopened']))
+                        self.assertNotEqual(line_result(c['original']),line_result(c['changed']))
+                        self.assertEqual(len(line_result(c['normalized'])),3)
             finally:
                 sys.path.remove(work)
 if __name__=='__main__':unittest.main()

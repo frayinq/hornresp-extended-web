@@ -32,11 +32,11 @@ class NativeEnclosureControlTests(unittest.TestCase):
                 from hr_gui_bridge import catalog_json
                 raw=subprocess.run(['node','--input-type=module','-e',JS],cwd=SOURCE,input=catalog_json(),text=True,capture_output=True,check=True)
                 results=json.loads(raw.stdout)
-                self.assertEqual(len(results),37)
-                self.assertEqual(sum(r['count'] for r in results),382)
+                self.assertEqual(len(results),39)
+                self.assertEqual(sum(r['count'] for r in results),390)
                 self.assertTrue(all(len(r['basic'])+len(r['advanced'])==r['count'] for r in results))
                 for r in results:
-                    if r['id'] in ('bp4','bp6s','bp6p'):self.assertIn('Lo1',r['advanced'])
+                    if r['id'] in ('bp4','bp6s','bp6p'):self.assertIn('Lo1',r['basic'])
                     if r['id']=='bpb':self.assertIn('Ap3',r['basic']);self.assertNotIn('Ap2',r['basic'])
                     if r['id']=='passive-radiator':self.assertIn('Rmp',r['basic'])
             finally:sys.path.remove(work)

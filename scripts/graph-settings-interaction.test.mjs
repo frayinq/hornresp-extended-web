@@ -44,3 +44,20 @@ test('Graph settings entry presents scoped controls and retains visibility, reor
  btn(side,'Reset axis limits').click();assert.deepEqual(axes.frequency,{min:10,max:2000});assert.equal(visible.size,order.length);
  btn(ui.dialog,'Close').click();assert(!ui.dialog.open);assert.equal(doc.activeElement,trigger);
 });
+
+test('Unavailable graph is hidden and not counted; restoring availability retains preference and order',()=>{
+ const doc={createElement(tag){return new Element(this,tag)},querySelector(){return null}};
+ doc.body=doc.createElement('body');
+ const trigger=doc.createElement('button'),hidden='acoustic-impedance';
+ let order=['power',hidden,'excursion',...GRAPH_CATALOG.map(g=>g.id).filter(id=>!['power',hidden,'excursion'].includes(id))],available=false;
+ let visible=new Set(order);
+ const ui=createGraphSettings({document:doc,trigger,definitions:GRAPH_CATALOG,getVisibility:()=>[...visible],isAvailable:id=>id!==hidden||available,
+   setVisible:(id,show)=>show?visible.add(id):visible.delete(id),restoreDefaults:()=>{},getAxisConfig:()=>({}),getOrder:()=>order,moveGraph:(id,delta)=>order=moveGraphOrder(order,id,delta)});
+ const list=cls(ui.dialog,'hr-graph-settings-list'),entry=list.children.find(n=>n.dataset.graphId===hidden);
+ assert.equal(entry.hidden,true);assert.equal(cls(ui.dialog,'hr-graph-settings-count').textContent,'9 of 9');assert(visible.has(hidden));
+ const first=list.children.find(n=>n.dataset.graphId==='power');
+ cls(first,'hr-graph-settings-drag').dispatch('keydown',{key:'ArrowDown'});
+ assert.equal(order.indexOf('power'),2);assert(visible.has(hidden));
+ available=true;ui.refresh();assert.equal(entry.hidden,false);assert.equal(cls(ui.dialog,'hr-graph-settings-count').textContent,'10 of 10');
+ available=false;ui.refresh();assert.equal(entry.hidden,true);assert(visible.has(hidden));
+});

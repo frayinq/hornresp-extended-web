@@ -592,3 +592,17 @@ test("Studio Tune and nested help fit the modal, preserve values and dismiss in 
  trigger.dispatch("click");trigger.dispatch("click");assert(!api.isOpen());
  trigger.dispatch("click");question.dispatch("click");dialog.dispatch("close");assert(!api.isOpen());assert(!child.isOpen());assert.equal(input.value,"42");
 });
+
+test('explicit unwrapped local phase survives import, A/B and saved Studio re-edit',async()=>{
+ const {prepareDirectLocalRoomProfile,validateRewEditSession,prepareRewRoomPreview}=await import('../rew-room-gain.js');
+ const a={name:'unwrapped.csv',text:'Frequency (Hz), Gain (dB), Unwrapped phase (deg)\n20,0,-360\n40,0,-720\n60,0,-1080'};
+ const b={name:'reference.csv',text:'Frequency (Hz), Gain (dB), Unwrapped phase (deg)\n20,0,0\n40,0,0\n60,0,0'};
+ const raw=prepareLocalRoomData(a);
+ const {profile}=prepareDirectLocalRoomProfile(raw);
+ assert.deepEqual(profile.phaseDeg,[-360,-720,-1080]);
+ const saved=validateRewEditSession(JSON.parse(JSON.stringify(profile.rewEdit)));
+ assert.deepEqual(prepareRewRoomPreview(saved.raw).profile.phaseDeg,profile.phaseDeg);
+ assert.deepEqual(prepareRewRoomPreview(prepareLocalRoomData(a,b)).profile.phaseDeg,profile.phaseDeg);
+ const wrapped={name:'wrapped.csv',text:'Frequency (Hz), Gain (dB), Wrapped phase (deg)\n20,0,170\n40,0,-170\n60,0,-150'};
+ assert.deepEqual(prepareRewRoomPreview(prepareLocalRoomData(wrapped)).profile.phaseDeg,[170,190,210]);
+});

@@ -57,7 +57,7 @@ class SchematicClutter(unittest.TestCase):
                 from hr_gui_bridge import catalog_json
                 result=json.loads(subprocess.check_output(['node','--input-type=module','-e',JS],cwd=ROOT,input=catalog_json().encode()))
                 self.assertEqual(result['models'],39)
-                self.assertEqual(result['cases'],148)
+                self.assertEqual(result['cases'],156)
                 self.assertGreater(result['warnings'],0)
                 self.assertGreater(result['interfaces'],0)
                 print("Native schematic clutter:",result)

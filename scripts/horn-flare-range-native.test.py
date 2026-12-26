@@ -30,7 +30,7 @@ class NativeRange(unittest.TestCase):
     from hornresp_profiles import profile_area
     catalog=_templates()
     cases=json.loads(subprocess.check_output(['node','--input-type=module','-e',JS],cwd=ROOT,input=catalog_json().encode()))
-    self.assertEqual(len({c['id'] for c in cases}),19)
+    self.assertEqual(len({c['id'] for c in cases}),21)
     for c in cases:
      with self.subTest(id=c['id'],group=c['group'],profile=c['profile']):
       rows=c['state']['sections'][c['group']];total=sum(r['l'] for r in rows);done=0

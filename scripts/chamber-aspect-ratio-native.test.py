@@ -39,7 +39,7 @@ class NativeChamberRatioTests(unittest.TestCase):
                 from hr_gui_bridge import _templates,_build,catalog_json
                 native=_templates()
                 data=json.loads(subprocess.check_output(['node','--input-type=module','-e',JS],cwd=ROOT,input=catalog_json().encode()))
-                self.assertEqual(data['count'],37)
+                self.assertEqual(data['count'],39)
                 self.assertEqual(len(data['cases']),112)
                 self.assertIn('Atc',{c['key'] for c in data['cases']})
                 self.assertIn('Lrc',{c['key'] for c in data['cases']})

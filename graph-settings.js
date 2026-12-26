@@ -6,7 +6,7 @@ const el=(doc,tag,cls,text)=>{
 /** A dedicated picker, not another graph toolbar. Existing axis editors are
  * opened sequentially (not as nested modals), then return to this panel. */
 export function createGraphSettings({
-  trigger,definitions,getVisibility,setVisible,restoreDefaults,getAxisConfig,getGraphUnit,editAxes,
+  trigger,definitions,getVisibility,isAvailable=()=>true,setVisible,restoreDefaults,getAxisConfig,getGraphUnit,editAxes,
   getRemember,setRemember,getSyncTrace,setSyncTrace,resetAxes,getOrder,moveGraph,resetOrder,getRangeRules=()=>[],setRangeRules,document:doc=globalThis.document
 }){
   const id='graph-settings-dialog';
@@ -36,6 +36,13 @@ export function createGraphSettings({
   const layoutActions=el(doc,'div','hr-graph-settings-layout-actions hr-format-action-row');
   layoutActions.append(defaults,orderDefaults);layout.append(layoutActions);
   const rows=new Map();
+  const fullOrder=()=>getOrder?.()??[...rows.keys()];
+  const availableOrder=()=>fullOrder().filter(id=>rows.has(id)&&isAvailable(id));
+  function moveAvailable(id,target){
+    const order=fullOrder(),available=availableOrder(),from=available.indexOf(id);
+    if(from<0||target<0||target>=available.length||target===from)return;
+    moveGraph?.(id,order.indexOf(available[target])-order.indexOf(id));
+  }
 
   const sidebar=el(doc,'div','hr-graph-settings-sidebar');content.append(sidebar);
   const axisSection=el(doc,'section','hr-graph-settings-section');
@@ -92,7 +99,7 @@ export function createGraphSettings({
     if(dialog.open)return;
     if(doc.querySelector('dialog[open]'))return;
     refresh();issue.hidden=true;dialog.showModal();
-    (focus??rows.values().next().value?.check??close).focus({preventScroll:true});
+    (focus??rows.get(availableOrder()[0])?.check??close).focus({preventScroll:true});
   }
   function openAxes(panel,unit,button,axisOnly){
     if(typeof editAxes!=='function')return;
@@ -116,10 +123,10 @@ export function createGraphSettings({
     handle.setAttribute('aria-label','Reorder '+def.label);
     handle.hidden=typeof moveGraph!=='function';row.append(handle);
     handle.addEventListener('keydown',event=>{
-      const order=getOrder?.()??[...rows.keys()],i=order.indexOf(def.id);
+      const order=availableOrder(),i=order.indexOf(def.id);
       const delta=event.key==='ArrowUp'?-1:event.key==='ArrowDown'?1:event.key==='Home'?-i:event.key==='End'?order.length-1-i:null;
       if(delta===null)return;
-      event.preventDefault();if(delta){moveGraph?.(def.id,delta);refresh();}handle.focus({preventScroll:true});
+      event.preventDefault();if(delta){moveAvailable(def.id,i+delta);refresh();}handle.focus({preventScroll:true});
     });
     let drag=null;
     const clearDrag=()=>{
@@ -130,7 +137,7 @@ export function createGraphSettings({
     };
     const preview=event=>{
       if(!drag)return;
-      const other=[...list.children].filter(n=>n!==row);
+      const other=[...list.children].filter(n=>n!==row&&!n.hidden);
       const index=other.findIndex(n=>event.clientY<n.getBoundingClientRect().top+n.getBoundingClientRect().height/2);
       drag.to=index<0?other.length:index;
       for(const n of other)n.classList.remove('hr-graph-drop-before','hr-graph-drop-after');
@@ -141,7 +148,7 @@ export function createGraphSettings({
     handle.addEventListener('pointerdown',event=>{
       if(event.button!==0||typeof moveGraph!=='function')return;
       event.preventDefault();handle.focus({preventScroll:true});
-      const order=getOrder?.()??[...rows.keys()],from=order.indexOf(def.id),r=row.getBoundingClientRect();
+      const order=availableOrder(),from=order.indexOf(def.id),r=row.getBoundingClientRect();
       drag={from,to:from,offset:event.clientY-r.top,ghost:null,start:event.clientY};
       handle.setPointerCapture(event.pointerId);
     });
@@ -158,8 +165,8 @@ export function createGraphSettings({
     handle.addEventListener('pointerup',event=>{
       if(!drag)return;
       if(drag.ghost)preview(event);
-      const delta=drag.to-drag.from;clearDrag();
-      if(delta){moveGraph?.(def.id,delta);refresh();}
+      const target=drag.to,delta=target-drag.from;clearDrag();
+      if(delta){moveAvailable(def.id,target);refresh();}
       handle.focus({preventScroll:true});
     });
     handle.addEventListener('pointercancel',clearDrag);
@@ -169,7 +176,7 @@ export function createGraphSettings({
   function refresh(){
     refreshRules();
     const visible=new Set(getVisibility());
-    for(const [id,{check}] of rows)check.checked=visible.has(id);
+    for(const [id,{check,row}] of rows){check.checked=visible.has(id);row.hidden=!isAvailable(id);}
     const order=getOrder?.()??[...rows.keys()];
     // Avoid unnecessary node moves on visibility updates and preserve focus.
     for(const [index,id] of order.entries()){
@@ -179,7 +186,8 @@ export function createGraphSettings({
     }
     const frequency=getAxisConfig()?.frequency??{};
     axesSummary.textContent=Number.isFinite(frequency.min)&&Number.isFinite(frequency.max)?hz(frequency.min)+' – '+hz(frequency.max):'Automatic';
-    count.textContent=visible.size+' of '+rows.size;
+    const available=availableOrder();
+    count.textContent=available.filter(id=>visible.has(id)).length+' of '+available.length;
     remember.checked=!!getRemember?.();syncCheck.checked=getSyncTrace?.()!==false;
   }
   dialog.addEventListener('close',()=>{

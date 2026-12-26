@@ -64,7 +64,7 @@ function encodeLocalFloat32(values){
 }
 export function parseLocalRoomTrace(text,filename='Measurement.txt'){
   if(typeof text!=='string'||text.includes('\0'))throw new Error(filename+': choose a plain text TXT, FRD, CSV or DAT response.');
-  const rows=[];let kind='unknown',phaseRadians=false,frequencyScale=1;
+  const rows=[];let kind='unknown',phaseRadians=false,phaseConvention=null,frequencyScale=1;
   const fail=(line,message)=>{throw new Error(filename+' · line '+line+': '+message);};
   const readNumber=token=>Number(token.replace(',','.'));
   const tokenValue=token=>token.trim().replace(/^"(.*)"$/,'$1').trim();
@@ -78,6 +78,8 @@ export function parseLocalRoomTrace(text,filename='Measurement.txt'){
       if(/\bkhz\b/.test(h))frequencyScale=1000;
     }
     if(/phase.*\b(?:rad|radians)\b/.test(h))phaseRadians=true;
+    if(/\bunwrapped\b.*\bphase\b|\bphase\b.*\bunwrapped\b/.test(h))phaseConvention='unwrapped';
+    else if(/\bwrapped\b.*\bphase\b|\bphase\b.*\bwrapped\b/.test(h))phaseConvention='wrapped';
   };
   for(const [i,original] of text.replace(/^\uFEFF/,'').split(/\r?\n/).entries()){
     const n=i+1,line=original.trim();if(!line)continue;
@@ -101,7 +103,7 @@ export function parseLocalRoomTrace(text,filename='Measurement.txt'){
   }
   if(rows.filter(([f])=>f>=1&&f<=20000).length<2)throw new Error(filename+': at least two usable measured points from 1 Hz to 20 kHz are required.');
   return {kind,trace:{unit:kind==='spl'?'SPL':'dB',startFreq:rows[0][0],frequencies:rows.map(r=>r[0]),magnitude:encodeLocalFloat32(rows.map(r=>r[1])),
-    ...(rows.some(r=>finite(r[2]))?{phase:encodeLocalFloat32(rows.map(r=>r[2]))}:{})}};
+    ...(rows.some(r=>finite(r[2]))?{phase:encodeLocalFloat32(rows.map(r=>r[2])),...(phaseConvention?{phaseConvention}:{})}:{})}};
 }
 export function prepareLocalRoomData(a,b=null){
   const first=parseLocalRoomTrace(a.text,a.name),second=b?parseLocalRoomTrace(b.text,b.name):null;
@@ -172,7 +174,8 @@ function responsePhase(response,grid){
     const bytes=Uint8Array.from(atob(response.phase),c=>c.charCodeAt(0));
     if(bytes.length!==grid.length*4)return null;
     const view=new DataView(bytes.buffer);
-    return unwrapDegrees(grid.map((_,i)=>view.getFloat32(i*4,false)));
+    const samples=grid.map((_,i)=>view.getFloat32(i*4,false));
+    return response.phaseConvention==='unwrapped'?samples.map(v=>finite(v)?v:null):unwrapDegrees(samples);
   }catch{return null;}
 }
 export function roomGainFromResponses(room,anechoic,{name='REW room gain'}={}){
@@ -607,7 +610,7 @@ const copyRewTrace=r=>{
     try{decodeRewMagnitude(r);}catch{return null;}}
   else if(!(Number(r.ppo)>0)&&!(Number(r.freqStep)>0))return null;
   return {unit:r.unit,startFreq:r.startFreq,magnitude:r.magnitude,...(custom?{frequencies:[...r.frequencies]}:Number(r.ppo)>0?{ppo:Number(r.ppo)}:{ppo:0,freqStep:Number(r.freqStep)}),
-    ...(typeof r.phase==='string'&&r.phase.length<=533336?{phase:r.phase}:{}),...(typeof r.smoothing==='string'?{smoothing:r.smoothing.slice(0,40)}:{})};
+    ...(typeof r.phase==='string'&&r.phase.length<=533336?{phase:r.phase,...(['wrapped','unwrapped'].includes(r.phaseConvention)?{phaseConvention:r.phaseConvention}:{})}:{}),...(typeof r.smoothing==='string'?{smoothing:r.smoothing.slice(0,40)}:{})};
 };
 const dataName=(d,fallback)=>String(d?.title??fallback).slice(0,120);
 const smoothingValue=v=>v==='smart'?'smart':finite(Number(v))&&Number(v)>=0&&Number(v)<=1?String(Number(v)):'0';

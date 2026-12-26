@@ -435,7 +435,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     modelMenu=setupModelCard(modelTile,{onFootprintChange:next=>{modelFootprint=next;updateGridCount();},onOpen:()=>{for(const c of charts.values())c.menu.open=false;}});
   }
   graphSettings=createGraphSettings({
-    trigger:settingsTrigger,definitions:graphSettingsOrder(),getVisibility:()=>[...visibility],
+    trigger:settingsTrigger,definitions:graphSettingsOrder(),getVisibility:()=>[...visibility],isAvailable:id=>graphAvailable(id,result),
     setVisible:setVisibility,restoreDefaults,getAxisConfig:()=>axisConfig,
     getOrder:()=>[...graphOrder],moveGraph:(id,direction)=>setGraphOrder(moveGraphOrder(graphOrder,id,direction)),
     resetOrder:()=>setGraphOrder(defaultGraphOrder()),

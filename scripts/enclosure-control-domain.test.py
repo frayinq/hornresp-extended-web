@@ -85,17 +85,25 @@ with tempfile.TemporaryDirectory() as directory:
                             rows = changed['sections'][group]
                             old = row[key]
                             value = old*1.1 if old else .1
-                            rows[i][key] = value
-                            if key == 'a' and i and sections[i-1]['b'] == old:
-                                rows[i-1]['b'] = value
-                            if key == 'b' and i < len(rows)-1 and sections[i+1]['a'] == old:
-                                rows[i+1]['a'] = value
-                            if row['profile'] == 'Cyl' and key in ('a', 'b'):
-                                rows[i]['a'] = rows[i]['b'] = value
-                                if i and sections[i-1]['b'] == old:
-                                    rows[i-1]['b'] = value
-                                if i < len(rows)-1 and sections[i+1]['a'] == old:
-                                    rows[i+1]['a'] = value
+                            if key not in ('a', 'b'):
+                                rows[i][key] = value
+                            else:
+                                # Follow genuine equal-area junctions and both
+                                # ends of cylinders, without changing a step.
+                                pending = [(i, key)]
+                                seen = set()
+                                while pending:
+                                    j, side = pending.pop()
+                                    if (j, side) in seen:
+                                        continue
+                                    seen.add((j, side))
+                                    rows[j][side] = value
+                                    if sections[j]['profile'] == 'Cyl':
+                                        pending.append((j, 'b' if side == 'a' else 'a'))
+                                    if side == 'a' and j and sections[j-1]['b'] == sections[j]['a']:
+                                        pending.append((j-1, 'b'))
+                                    if side == 'b' and j+1 < len(rows) and sections[j+1]['a'] == sections[j]['b']:
+                                        pending.append((j+1, 'a'))
                             with self.subTest(id=id, group=group, segment=i, param=key):
                                 self.assertNotEqual(previous, response(changed))
 
