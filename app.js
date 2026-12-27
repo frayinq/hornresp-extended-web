@@ -8,6 +8,7 @@ const {hasUnsavedRecords,saveRecordThenClose,discardRecordThenClose,createWorksp
 const {openRoomLibrary,saveImportedRoomProfile,saveRoomProfile,ROOM_LIBRARY_KEY}=await import(moduleUrl('room-library.js'));
 const {GRAPH_CATALOG}=await import(moduleUrl('graph-catalog.js'));
 const {graphImageResponseKey,isGraphImageResponseReady}=await import(moduleUrl('graph-image-export.js'));
+const {createDeferredModelRender}=await import(moduleUrl('deferred-model-render.js'));
 const {auditInspectorFormat}=await import(moduleUrl("format-audit.js"));
 const {RANGE_RULES_KEY,normalizeGraphRangeRules}=await import(moduleUrl('graph-range-rules.js'));
 const {GRAPH_STANDARD,normalizePrecision,graphQuantity,clampGraphAxis,anchoredAxisBounds}=await import(moduleUrl('graph-standard.js'));
@@ -462,7 +463,36 @@ const openSpecSummary=createSpecSummaryDialog({
   diagramSource:()=>document.querySelector(modelView==='topology'?'#schematic-topology svg':'#schematic svg')
 });
 $('spec-summary-button').addEventListener('click',openSpecSummary);
-function updateSchematic(){return perfTime("schematic",updateSchematicImpl);}
+const deferredModel=createDeferredModelRender({isResponseBusy:()=>$('calculation-indicator').dataset.active==='true'});
+function cancelDeferredModel(){
+  deferredModel.cancel();$('schematic').removeAttribute('aria-busy');
+  cancelFitRecommendation($('schematic'));
+}
+function updateSchematic(){
+  if(!current||current.stockReadOnly||!renderSchematic){cancelDeferredModel();return;}
+  if(modelView!=="geometry"){
+    cancelDeferredModel();return perfTime("schematic",updateSchematicImpl);
+  }
+  // Do not display the previous enclosure while the current one is waiting.
+  const schematic=$('schematic'),recordId=activeTab()?.id;
+  cancelFitRecommendation(schematic);
+  schematic.hidden=false;$('schematic-topology').hidden=true;
+  $('model-topology').setAttribute('aria-pressed','false');$('model-geometry').setAttribute('aria-pressed','true');
+  $('experimental-views').hidden=false;$('model-reference-warning').hidden=false;
+  $('model-prefer-labyrinth-ports').hidden=experimentalView==='acoustic';
+  $('model-prefer-labyrinth-ports').setAttribute('aria-checked',String(preferLabyrinthPorts));
+  $('model-compact').setAttribute('aria-pressed',String(experimentalView==='compact'));
+  $('model-acoustic').setAttribute('aria-pressed',String(experimentalView==='acoustic'));
+  schematic.setAttribute('aria-busy','true');
+  const placeholder=document.createElement('p');placeholder.className='hr-visual-empty';placeholder.textContent='Preparing experimental model…';
+  schematic.replaceChildren(placeholder);
+  deferredModel.request(()=>{
+    if(!current||current.stockReadOnly||modelView!=="geometry"||activeTab()?.id!==recordId){schematic.removeAttribute('aria-busy');return;}
+    try{perfTime("schematic",updateSchematicImpl);}
+    catch(error){placeholder.textContent='Experimental model could not be displayed.';schematic.replaceChildren(placeholder);console.warn('Experimental model rendering failed:',error);}
+    finally{schematic.removeAttribute('aria-busy');}
+  });
+}
 function updateSchematicImpl() {
   if(!current || current.stockReadOnly || !renderSchematic) return;
   const template=chooseTemplate(current);
@@ -883,6 +913,7 @@ function selectRecordTab(id){
   if(!tab||activeTabId===id) return;
   checkpointTab();
   ++compareVersion;clearTimeout(inlineCompareTimer);
+  cancelDeferredModel();
   activeTabId=id;
   if(tab.kind==='comparison'){
     inlineCompare.hasPlot=false;stopWaiting();current=null;roomGain=null;
@@ -935,7 +966,7 @@ function finishCloseRecordTab(tab,archived=false){
   for(const t of tabs) if(t.kind==='comparison')t.selectedIds=selectionFor(t.selectedIds);
   if(id===activeTabId){
     ++compareVersion;
-    activeTabId=null;current=null;roomGain=null;
+    cancelDeferredModel();activeTabId=null;current=null;roomGain=null;
     const next=tabs[Math.min(i,tabs.length-1)];
     if(next)selectRecordTab(next.id);
     else {
@@ -1084,6 +1115,7 @@ function changedImpl(state,{estimateOnly=false,autoDepthFit=null,autoDepthFailur
 function showCalculating(active) {
   $('calculation-indicator').dataset.active=String(active);
   plots?.refreshImageExportButtons();
+  if(!active)deferredModel.wake();
 }
 function queueSimulation() {
   if (!current) return;
