@@ -83,6 +83,9 @@
 .hr-plot-menu-trigger::-webkit-details-marker{display:none}
 .hr-plot-menu-body{position:absolute;inset-inline-end:0;top:calc(100% + .2rem);width:max-content;max-width:min(14rem,calc(100vw - 2rem));padding:.4rem;border:1px solid var(--hr-v-line);border-radius:3px;background:var(--hr-v-paper);color:var(--hr-v-ink);box-shadow:0 .25rem 1rem #0003}
 .hr-plot-menu-axes{width:100%;text-align:start}
+.hr-plot-image-options{display:grid;gap:.1rem}
+.hr-plot-image-options>button{width:100%;text-align:start}
+.hr-plot-menu-body .hr-plot-menu-curves[hidden],.hr-plot-menu-body .hr-plot-menu-curve[hidden],#web-rew-room-gain .hr-rew-phase-menu-format[hidden]{display:none!important}
 .hr-plot-menu-curves{display:grid;gap:.1rem;max-block-size:9rem;overflow:auto}
 .hr-plot-menu-curves:not(:empty){margin-top:.3rem}
 .hr-plot-menu-curve{display:flex;align-items:center;gap:.35rem;padding:.15rem;font-size:var(--hr-format-size-label);cursor:pointer}

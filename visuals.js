@@ -351,7 +351,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       redraw(id);graphSettings?.refresh();
     });
     const {menu,trigger,options,axisButton,menuTraces}=createPlotMenu(document,label,trigger=>{const chart=charts.get(id);if(typeof editAxes==='function')editAxes(id,chart?.unit,trigger);});
-    axisButton.hidden=true;menu.hidden=!['phase','group-delay','maximum-spl'].includes(id);
+    axisButton.hidden=true;menu.hidden=false;
     if(id==='power')options.append(menuTraces);
     if(id==='phase'){
       const {row}=createTraceMenuRow(document,'Include 1 m flight time',phaseFlight,on=>{phaseFlight=on;redraw(id);});
@@ -530,7 +530,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.line = null;
     chart.marks = [];
     chart.hoveredLegendTrace=null;chart.legendTraceNodes=[];chart.legendTraceLayer=null;
-    chart.paint = null;
+    chart.paint = null;chart.renderForImage=null;chart.paintedAxes=null;
+    for(const button of chart.menu.querySelectorAll('[data-graph-image-resolution]'))button.disabled=true;
     chart.figure.replaceChildren();
     chart.legend.replaceChildren();
     rowHeights?.schedule();
@@ -541,8 +542,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     if (id==='power') {
       sources=sources.filter(t=>t.unit==='dB');
       const outlets=sources.filter(t=>t.outletRole==='individual'&&t.values?.some(isNum));
-      chart.menu.hidden=outlets.length===0;
-      if(!outlets.length)chart.menu.open=false;
+      chart.menuTraces.hidden=outlets.length===0;
       if(outlets.length)chart.menuTraces.append(html('strong','hr-plot-menu-outlet-title','Individual outlets'));
       for(const trace of outlets){
         const key=outletKey(trace);
@@ -671,12 +671,14 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
 
     // Match SVG coordinates to the real figure dimensions. A 12px label is
     // 12px in every tile, without letterboxing as the graph layout reflows.
-    chart.paint = () => perfTime("graph paint",()=>{
-      const {w,h} = chart.size;
+    const liveDraw=draw;
+    chart.paint = (image=null) => perfTime("graph paint",()=>{
+      const exporting=!!image,draw=image?.svg??liveDraw;
+      const {w,h} = image??chart.size;
       const targetTicks=Math.max(3,Math.min(10,Math.floor((h-29)/31)));
       const traces=chart.traces.filter(t=>!chart.zeroOnly.has(t.id)&&(!dualPower||t.unit==='W'));
       const percentTraces=dualPower?chart.traces.filter(t=>t.unit==='%'):[];
-      const percentAxis=percentTraces.length?applyManualAxis(centeredAutomaticAxis(id,'%',yAxis(percentTraces,targetTicks,start,end),targetTicks),effectiveGraphRange(getRangeRules(),id,'%',axisConfig.vertical[id]?.['%']),targetTicks):null;
+      const percentAxis=exporting?chart.paintedAxes?.percentAxis:percentTraces.length?applyManualAxis(centeredAutomaticAxis(id,'%',yAxis(percentTraces,targetTicks,start,end),targetTicks),effectiveGraphRange(getRangeRules(),id,'%',axisConfig.vertical[id]?.['%']),targetTicks):null;
       const baseAuto=id==='power'&&unit==='dB' ? splAxis(traces,start,end) :
         id==='maximum-spl'&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
         id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:fixedVerticalTicks(-180,180)} :
@@ -685,18 +687,21 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const auto=centeredAutomaticAxis(id,unit,baseAuto,targetTicks);
       const xmax=id==="excursion"&&unit==="mm"&&isNum(result?.xmaxMm)&&result.xmaxMm>0?result.xmaxMm:null;
       const xmech=id==="excursion"&&unit==="mm"&&isNum(result?.xmechMm)&&result.xmechMm>0?result.xmechMm:null;
-      const axis=applyManualAxis(auto,effectiveGraphRange(getRangeRules(),id,unit,axisConfig.vertical[id]?.[unit]),targetTicks);
-      const l=GRAPH_STANDARD.plot.leftGutterPx;
+      const axis=exporting&&chart.paintedAxes?chart.paintedAxes.axis:applyManualAxis(auto,effectiveGraphRange(getRangeRules(),id,unit,axisConfig.vertical[id]?.[unit]),targetTicks);
+      const l=exporting?52:GRAPH_STANDARD.plot.leftGutterPx;
       // Linked cursors share plot gutters, including a common right gutter
       // when the selected power/efficiency graph has a second Y axis.
       const linkedDual=getSyncTrace()&&visibility.has('driver-power')&&graphAvailable('driver-power',result);
-      const r=percentAxis||linkedDual?GRAPH_STANDARD.plot.dualRightGutterPx:12,t=11,b=23;
+      const r=exporting?(percentAxis?52:16):(percentAxis||linkedDual?GRAPH_STANDARD.plot.dualRightGutterPx:12),t=exporting?13:11,b=exporting?29:23;
       const innerW = Math.max(1,w-l-r), innerH = Math.max(1,h-t-b);
       const y = n => t + innerH * (axis.high-n)/(axis.high-axis.low);
       const percentY=n=>t+innerH*(percentAxis.high-n)/(percentAxis.high-percentAxis.low);
       const logLo=Math.log(lo), logSpan=Math.log(hi)-logLo;
-      chart.xScale = n => l + innerW * (Math.log(n)-logLo) / logSpan;
-      chart.axisBounds = {l,innerW,t,innerH,w,h,low:axis.low,high:axis.high,percentAxis};
+      const xScale = n => l + innerW * (Math.log(n)-logLo) / logSpan;
+      if(!exporting){
+        chart.xScale=xScale;chart.axisBounds={l,innerW,t,innerH,w,h,low:axis.low,high:axis.high,percentAxis};
+        chart.paintedAxes={axis,percentAxis};
+      }
       draw.setAttribute('viewBox',`0 0 ${w} ${h}`);
       draw.setAttribute('data-x-min',lo);
       draw.setAttribute('data-x-max',hi);
@@ -733,10 +738,11 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       // Compact axis units in opposite corners leave the whole centre to the plot.
       draw.append(svg('rect',{x:l,y:t,width:innerW,height:innerH,fill:'none',class:'hr-chart-box'}));
       const defs=svg('defs');
-      const clip=svg('clipPath',{id:chart.clipId,clipPathUnits:'userSpaceOnUse'});
+      const clipId=exporting?'hr-export-clip-'+(++clipSerial):chart.clipId;
+      const clip=svg('clipPath',{id:clipId,clipPathUnits:'userSpaceOnUse'});
       clip.append(svg('rect',{x:l,y:t,width:innerW,height:innerH}));
       defs.append(clip);
-      const clipped=svg('g',{'clip-path':`url(#${chart.clipId})`});
+      const clipped=svg('g',{'clip-path':`url(#${clipId})`});
       draw.append(defs,clipped);
       if (unit) draw.append(svg('text',{x:3,y:h-6,class:'hr-chart-label hr-axis-unit'},unit==='deg'?'°':unit==='Pa·s/m³'?'Pa·s/m³':unit));
       if(xmax!==null&&xmax>=axis.low&&xmax<=axis.high){
@@ -756,16 +762,15 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       if(limitBand&&Number.isFinite(limitBand.min)&&Number.isFinite(limitBand.max)){
         const a=Math.max(lo,limitBand.min),b=Math.min(hi,limitBand.max);
         if(b>a){
-          const band=svg("rect",{x:chart.xScale(a),y:t,width:chart.xScale(b)-chart.xScale(a),height:innerH,
+          const band=svg("rect",{x:xScale(a),y:t,width:xScale(b)-xScale(a),height:innerH,
             class:"hr-drive-limit-band","pointer-events":"none"});
           band.append(svg("title",{},`User-selected Xmax band: ${pretty(limitBand.min)}–${pretty(limitBand.max)} Hz`));
           clipped.append(band);
         }
       }
-      chart.marks = [];
-      chart.legendTraceNodes=[];
+      if(!exporting){chart.marks=[];chart.legendTraceNodes=[];}
       const traceLayer=svg('g',{class:'hr-chart-trace-layer'});
-      clipped.append(traceLayer);chart.legendTraceLayer=traceLayer;
+      clipped.append(traceLayer);if(!exporting)chart.legendTraceLayer=traceLayer;
       for (const {trace,valueNode,color,dash,traceColor} of visible) {
         const traceAxis=dualPower&&trace.unit==='%'?percentAxis:axis;
         const traceY=dualPower&&trace.unit==='%'?percentY:y;
@@ -774,7 +779,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         for (let j=start;j<=end;j++) {
           const value=trace.values[j];
           if (!isNum(value)||!isNum(points[j])||points[j]<=0) { pen=false; continue; }
-          const xx=chart.xScale(points[j]), yy=traceY(value);
+          const xx=xScale(points[j]), yy=traceY(value);
           if (!isNum(xx)||!isNum(yy)) { pen=false; continue; }
           if(id==='phase' && unit==='°' && pen && Math.abs(value-lastPhase)>180)pen=false;
           path.push((pen?'L':'M')+`${xx.toFixed(2)},${yy.toFixed(2)}`);
@@ -791,8 +796,9 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         }
         if(traceNode){
           traceNode.setAttribute('data-legend-trace',trace.id);
-          traceLayer.append(traceNode);chart.legendTraceNodes.push({traceId:trace.id,node:traceNode});
+          traceLayer.append(traceNode);if(!exporting)chart.legendTraceNodes.push({traceId:trace.id,node:traceNode});
         }
+        if(exporting)continue;
         const markerKind=traceMarkerKind({dash,role:trace.semanticRole});
         const marker=markerKind==='none'?null:svg('circle',{r:GRAPH_STANDARD.markers.radiusPx,fill:color,stroke:color,class:'hr-chart-dot hr-cursor-'+markerKind,'data-cursor-marker':markerKind,'data-cursor-trace':trace.id,visibility:'hidden',...traceColor});
         const summary=restingGraphSummary(id,points,trace.values,start,end,{unit:trace.unit,circular:trace.unit==='°'});
@@ -802,6 +808,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         valueNode.style.setProperty('--hr-trace-slot',slot+'ch');
         chart.marks.push({marker,trace,valueNode,y:traceY,axis:traceAxis,summary});
       }
+      if(exporting)return draw;
       layoutTraceLegend(chart.legend);
       if(onAxesChange){
         const xZone=svg('rect',{x:l,y:t+innerH,width:innerW,height:b,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-x','data-axis-zoom':'x',tabindex:0,role:'button','aria-label':'Edit shared frequency axis'});
@@ -815,6 +822,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       clipped.append(chart.line,...chart.marks.map(item=>item.marker).filter(Boolean));
       highlightLegendTrace(chart,chart.hoveredLegendTrace);
     });
+    chart.renderForImage=(w,h)=>chart.paintedAxes?chart.paint({w,h,svg:svg('svg',{class:'hr-chart-svg',preserveAspectRatio:'none'})}):null;
+    for(const button of chart.menu.querySelectorAll('[data-graph-image-resolution]'))button.disabled=false;
     draw.addEventListener('pointermove', event => {
       const matrix = draw.getScreenCTM();
       if (!matrix) return;
@@ -929,7 +938,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     if(!chart||!graphAvailable(id,result))return null;
     const traces=chart.traces.filter(t=>!chart.zeroOnly?.has(t.id)&&!muted.has(visibilityKey(id,t)));
     return {id,label:chart.label,unit:chart.unit,traces,frequencies:points,charts:result?.charts??null,
-      visibleRange:[chart.domainStart??start,chart.domainEnd??end],canEditAxes:!chart.axisButton.disabled,
+      visibleRange:[chart.domainStart??start,chart.domainEnd??end],renderForImage:chart.renderForImage,canEditAxes:!chart.axisButton.disabled,
       hasManualAxis:Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.min) || Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.max) || (id==='driver-power'&&Number.isFinite(axisConfig.vertical[id]?.['%']?.min))};
   }
   return {render,toggle:setVisibility,setAxes,contextFor,setModelVisible,setMaximumOutputOptions,visibleGraphs:()=>[...visibility],graphOrder:()=>[...graphOrder],refreshReadouts:()=>setCursor(cursor)};

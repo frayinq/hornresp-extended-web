@@ -7,9 +7,12 @@ export function createPlotMenu(doc,label,onAxes){
  const menu=el(doc,'details','hr-plot-menu hr-format-panel-options'),trigger=el(doc,'summary','hr-plot-menu-trigger','⋯'),options=el(doc,'div','hr-plot-menu-body'),axisButton=el(doc,'button','hr-plot-menu-axes hr-menu-item','Edit axes'),menuTraces=el(doc,'div','hr-plot-menu-curves');
  trigger.setAttribute('aria-label','Options for '+label);axisButton.type='button';axisButton.title='Y axis or shared frequency range';
  options.append(axisButton);menu.append(trigger,options);
+ const imageOptions=el(doc,'div','hr-plot-image-options');
+ for(const resolution of ['1080p','4K']){const button=el(doc,'button','hr-menu-item','Download PNG ('+resolution+')');button.type='button';button.disabled=true;button.dataset.graphImageResolution=resolution;imageOptions.append(button);}
+ options.append(imageOptions);
  bindDetailsMenu(menu,trigger,options);
  axisButton.addEventListener('click',()=>{menu.open=false;trigger.focus();onAxes?.(trigger);});
- return {menu,trigger,options,axisButton,menuTraces};
+ return {menu,trigger,options,axisButton,menuTraces,imageOptions};
 }
 export function createTraceMenuRow(doc,label,on,change){
  const row=el(doc,'label','hr-plot-menu-curve'),check=el(doc,'input');

@@ -722,15 +722,17 @@ export function rewGraphContextData(series,min,max,signed=false){
   return {frequencies,traces,unit,visibleRange:[frequencies.length?0:-1,frequencies.length-1]};
 }
 let rewClipSerial=0;
-function drawRewPlot(host,series,{min,max,lower,upper,signed=false,matchBand=null,matchPoint=null,picking=false,vertical=null,phaseVertical=null,muted=new Set(),highlight=null,getValueFormat=()=>'engineering',getGraphPrecision=()=>({})}){
-  const w=640,h=340,l=68,r=18,t=11,b=23,pw=w-l-r,ph=h-t-b;
+function drawRewPlot(host,series,options,image=null){
+  const {min,max,lower,upper,signed=false,matchBand=null,matchPoint=null,picking=false,vertical=null,phaseVertical=null,muted=new Set(),highlight=null,getValueFormat=()=> 'engineering',getGraphPrecision=()=>({})}=options;
+  const exporting=!!image,w=image?.w??640,h=image?.h??340,l=exporting?52:68,r=exporting?(series.some(s=>s.phaseAxis)?58:16):18,t=exporting?13:11,b=exporting?29:23,pw=w-l-r,ph=h-t-b;
   // Trace visibility affects painting only; use every available trace for
   // automatic vertical bounds so comparison scales remain stable.
   const visible=series.filter(s=>!muted.has(s.cls)),axisSeries=series.filter(s=>!s.phaseAxis),phaseSeries=series.filter(s=>s.phaseAxis);
   const phaseMode=phaseSeries[0]?.phaseMode,degreeAxis=phaseSeries.length?rewPhaseAxisBounds(phaseSeries,min,max,phaseMode,phaseVertical):null;
   // Retain the actual visible curve samples for the shared right-click menu.
   // Different REW grids retain their own samples rather than inventing values.
-  host.rewGraphData=()=>rewGraphContextData(visible,min,max,signed);
+  if(!exporting){host.rewGraphData=()=>rewGraphContextData(visible,min,max,signed);host.rewRenderForImage=(w,h)=>drawRewPlot(host,series,{...options,highlight:null},{w,h});
+    for(const button of host.closest('.hr-rew-plot')?.querySelectorAll('[data-graph-image-resolution]')??[])button.disabled=false;}
 
   const vals=axisSeries.flatMap(s=>s.points.filter(p=>p[0]>=min&&p[0]<=max&&finite(p[1])).map(p=>p[1]));
   if(!vals.length)for(const s of axisSeries)for(const hz of [min,max]){const v=interpolateRoomSample(s.points.map(r=>r[0]),s.points.map(r=>r[1]),hz);if(finite(v))vals.push(v);}
@@ -741,7 +743,7 @@ function drawRewPlot(host,series,{min,max,lower,upper,signed=false,matchBand=nul
   if(signed){hi=Math.max(step,Math.ceil(Math.max(Math.abs(lo),Math.abs(hi))/step)*step);lo=-hi;}
   else{lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;if(hi===lo){lo-=step;hi+=step;}}
   if(vertical&&finite(vertical.min)&&finite(vertical.max)&&vertical.max>vertical.min){lo=vertical.min;hi=vertical.max;step=stepFor(hi-lo);}
-  const formatValue=(v,s)=>formatStandardGraphValue(v,s?.phaseAxis?(s.unit??'°'):'dB',{panel:s?.phaseAxis?'phase':signed?'rew-transfer':'rew-overlay',mode:getValueFormat(),precision:getGraphPrecision(),range:s?.phaseAxis&&degreeAxis?{low:degreeAxis.min,high:degreeAxis.max}:{low:lo,high:hi}});host.rewFormatValue=formatValue;
+  const formatValue=(v,s)=>formatStandardGraphValue(v,s?.phaseAxis?(s.unit??'°'):'dB',{panel:s?.phaseAxis?'phase':signed?'rew-transfer':'rew-overlay',mode:getValueFormat(),precision:getGraphPrecision(),range:s?.phaseAxis&&degreeAxis?{low:degreeAxis.min,high:degreeAxis.max}:{low:lo,high:hi}});if(!exporting)host.rewFormatValue=formatValue;
   const x=f=>l+Math.log(f/min)/Math.log(max/min)*pw,y=v=>t+(hi-v)/(hi-lo)*ph,phaseY=v=>t+(degreeAxis.max-v)/(degreeAxis.max-degreeAxis.min)*ph;
   const svg=svgNode('svg',{viewBox:`0 0 ${w} ${h}`,'data-hz-min':min,'data-hz-max':max,'data-left':l,'data-right':w-r,'data-top':t,'data-bottom':h-b,'data-y-min':lo,'data-y-max':hi,...(degreeAxis?{'data-phase-min':degreeAxis.min,'data-phase-max':degreeAxis.max}:{}),tabindex:0,role:'img','aria-label':(signed?'Relative transfer function in dB, zero centered':'Overlaid in-room and reference SPL measurements')+(degreeAxis?'; '+phaseMode+' phase on right degree axis':'')});
   const line=(x1,y1,x2,y2,cls)=>svg.append(svgNode('line',{x1,y1,x2,y2,class:cls}));
@@ -791,11 +793,12 @@ function drawRewPlot(host,series,{min,max,lower,upper,signed=false,matchBand=nul
     for(const v of degreeTicks){
       const yy=phaseY(v);
       svg.append(svgNode('line',{x1:w-r-4,y1:yy,x2:w-r+3,y2:yy,class:'hr-rew-phase-axis-rule'}));
-      svg.append(svgNode('text',{x:w-r-6,y:Math.max(t+9,Math.min(h-b-3,yy+4)),'text-anchor':'end',class:'hr-rew-phase-axis-label','data-axis-zoom':'phase','data-phase-tick':v},formatVerticalTick(v,verticalTickStep(degreeTicks,degreeAxis.min,degreeAxis.max),{sign:true})+'°'));
+      svg.append(svgNode('text',{x:exporting?w-r+7:w-r-6,y:Math.max(t+9,Math.min(h-b-3,yy+4)),'text-anchor':exporting?'start':'end',class:'hr-rew-phase-axis-label','data-axis-zoom':'phase','data-phase-tick':v},formatVerticalTick(v,verticalTickStep(degreeTicks,degreeAxis.min,degreeAxis.max),{sign:true})+'°'));
     }
-    svg.append(svgNode('text',{x:w-r-6,y:t+23,'text-anchor':'end',class:'hr-rew-phase-axis-label hr-rew-phase-axis-caption'},phaseMode==='wrapped'?'Wrapped phase':'Unwrapped phase'));
-    const phaseZone=svgNode('rect',{x:w-r+1,y:0,width:r-1,height:t+ph,fill:'transparent',class:'hr-chart-axis-zoom','data-axis-zoom':'phase',tabindex:0,role:'button','aria-label':'Edit phase axis'});svg.append(phaseZone);
+    if(!exporting)svg.append(svgNode('text',{x:w-r-6,y:t+23,'text-anchor':'end',class:'hr-rew-phase-axis-label hr-rew-phase-axis-caption'},phaseMode==='wrapped'?'Wrapped phase':'Unwrapped phase'));
+    if(!exporting){const phaseZone=svgNode('rect',{x:w-r+1,y:0,width:r-1,height:t+ph,fill:'transparent',class:'hr-chart-axis-zoom','data-axis-zoom':'phase',tabindex:0,role:'button','aria-label':'Edit phase axis'});svg.append(phaseZone);}
   }
+  if(exporting)return svg;
   const xZone=svgNode('rect',{x:l,y:h-b,width:pw,height:b,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-x','data-axis-zoom':'x',tabindex:0,role:'button','aria-label':'Edit shared frequency axis'});xZone.append(svgNode('title',{},'Wheel: shared upper frequency in clean steps. Shift-wheel: lower frequency. Double-click to edit.'));
   const yZone=svgNode('rect',{x:0,y:0,width:l,height:t+ph,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'y',tabindex:0,role:'button','aria-label':'Edit vertical axis'});yZone.append(svgNode('title',{},'Scroll Y-axis labels to zoom this graph. Double-click to edit vertical limits.'));const unitZone=svgNode('rect',{x:0,y:h-b,width:l-24,height:b,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-y','data-axis-zoom':'y',role:'presentation','aria-hidden':'true'});svg.append(xZone,yZone,unitZone);
   host.replaceChildren(svg);
@@ -1010,13 +1013,13 @@ export function showRewRoomGain(dialog,{apply,list=listRewMeasurements,read=read
       const toggle=createTraceToggle(document,{id,label,color,on:true,dashed:phaseAxis,checkbox:true,onToggle:set,onHighlight:trace=>{plot.highlight=trace;for(const path of chart.querySelectorAll('[data-graph-trace]'))path.style.opacity=trace&&path.dataset.graphTrace!==trace?'.25':'1';}});
       if(phaseAxis)toggle.button.hidden=true;plot.specs.set(id,toggle);legend.append(toggle.button);
     }
-    const menu=createPlotMenu(document,heading);menu.axisButton.hidden=true;menu.menu.hidden=true;
+    const menu=createPlotMenu(document,heading);menu.axisButton.hidden=true;menu.menu.hidden=false;
     const phaseCheck=createTraceMenuRow(document,'Show phase',false,on=>{plot.showPhase=on;redraw();});
     const phaseFormat=node('label',undefined,'hr-rew-phase-menu-format'),formatSelect=node('select');formatSelect.classList.add('editor-select','hr-format-control');formatSelect.setAttribute('aria-label',heading+' phase format');
     formatSelect.append(new Option('Wrapped','wrapped'),new Option('Unwrapped','unwrapped'));phaseFormat.append(node('span','Phase format'),formatSelect);
     formatSelect.addEventListener('change',()=>{plot.phaseMode=formatSelect.value;plot.phaseVertical=null;axisWheel.clear();redraw();});
     menu.options.append(phaseCheck.row,phaseFormat);header.append(menu.menu);
-    plot.phaseMenu=menu.menu;plot.phaseCheck=phaseCheck.check;plot.phaseFormat=formatSelect;
+    plot.phaseMenu=menu.menu;plot.phaseRow=phaseCheck.row;plot.phaseFormatRow=phaseFormat;plot.phaseCheck=phaseCheck.check;plot.phaseFormat=formatSelect;
     chart.rewLegendLayout=(series,format)=>{for(const s of series){const spec=plot.specs.get(s.cls);if(spec)spec.valueNode.style.setProperty('--hr-trace-slot',traceReadoutSlot(s.values,v=>format(v,s),s.summary)+'ch');}layoutTraceLegend(legend);};
     chart.rewReadout=(hz,values)=>{
       const rows=values.map(v=>({...v,id:v.cls,values:[v.value]})),magnitudes=rows.filter(v=>!v.phaseAxis);
@@ -1027,7 +1030,7 @@ export function showRewRoomGain(dialog,{apply,list=listRewMeasurements,read=read
     };
     panel.rewGraphContext=()=>({
       ...(chart.rewGraphData?.()??{frequencies:[],traces:[],visibleRange:[-1,-1]}),
-      id:'power',label:heading,rewGraph:true,canEditAxes:!!preview,hasManualAxis:!!plot.vertical||!!plot.phaseVertical,canHide:false,
+      id:'power',label:heading,rewGraph:true,recordName:'Room profile',renderForImage:chart.rewRenderForImage,canEditAxes:!!preview,hasManualAxis:!!plot.vertical||!!plot.phaseVertical,canHide:false,
       editAxes:(origin,axis)=>editPlotAxes(plot,heading,origin,axis==='x'?'x':axis==='phase'?'phase':'y'),
       resetAxis:()=>{plot.vertical=plot.phaseVertical=null;redraw();}
     });
@@ -1036,8 +1039,8 @@ export function showRewRoomGain(dialog,{apply,list=listRewMeasurements,read=read
   const overlay=makePlot('Measurement overlay',[['hr-rew-a','A · In-room','#cf7655'],['hr-rew-b','B · Reference (adjusted)','#428cc7'],['hr-rew-a-phase','A phase','#cf7655',true],['hr-rew-b-phase','B phase','#428cc7',true]]),transfer=makePlot('Room transfer function',[['hr-rew-t','Gain / loss relative to reference','#40a888'],['hr-rew-raw','Before transfer smoothing','#888'],['hr-rew-t-phase','Transfer phase','#40a888',true]]);
   function phaseTraces(plot,traces){
     const available=traces.filter(Boolean),ids=new Set(available.map(s=>s.cls));
-    plot.phaseMenu.hidden=!available.length;
-    if(!available.length){plot.showPhase=false;plot.phaseMenu.open=false;plot.phaseVertical=null;}
+    plot.phaseRow.hidden=plot.phaseFormatRow.hidden=!available.length;
+    if(!available.length){plot.showPhase=false;plot.phaseVertical=null;}
     plot.phaseCheck.checked=plot.showPhase;plot.phaseFormat.value=plot.phaseMode;
     for(const [id,spec] of plot.specs)if(rewPhaseInfo[id])spec.button.hidden=!plot.showPhase||!ids.has(id);
     return plot.showPhase?available:[];
@@ -1290,7 +1293,8 @@ export function showRewRoomGain(dialog,{apply,list=listRewMeasurements,read=read
         drawRewPlot(transfer.chart,[...(rawTrace?[{points:rawTrace.records,phaseDeg:rawTrace.phaseDeg,cls:'hr-rew-raw'}]:[]),{points:shown.records,phaseDeg:shown.phaseDeg,cls:'hr-rew-t'},...transferPhase],{...options(transfer),min:plotMin,max:plotMax,signed:true,picking:!!picking});
       }else for(const plot of [overlay,transfer]){
         plot.chart.replaceChildren(node('p',!getAllowSub10()&&p.freq.at(-1)<10?'No measured span at 10 Hz or above. Enable sub-10 Hz graphs to view these samples.':'No displayable span on the current frequency grid. The measured and saved data are unchanged.','hr-rew-display-empty'));
-        plot.chart.rewGraphData=()=>({frequencies:[],traces:[],visibleRange:[-1,-1]});
+        plot.chart.rewGraphData=()=>({frequencies:[],traces:[],visibleRange:[-1,-1]});plot.chart.rewRenderForImage=null;
+        for(const button of plot.panel.querySelectorAll('[data-graph-image-resolution]'))button.disabled=true;
         plot.chart.rewProbe=null;plot.chart.rewReadout?.(null,[]);
       }
 

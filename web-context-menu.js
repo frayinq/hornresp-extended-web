@@ -1,4 +1,5 @@
 const {createMenuSurface,bindMenuDismissal}=await import(new URL("./menu-surface.js"+new URL(import.meta.url).search,import.meta.url));
+const {canDownloadGraphImage,downloadGraphImage}=await import(new URL("./graph-image-export.js"+new URL(import.meta.url).search,import.meta.url));
 /** Workspace-wide context menus. All application commands go through existing entry points. */
 const EDITABLE='textarea,input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel],input[type=password],input[type=number],[contenteditable]';
 const CONTROL='button,input,select,textarea,a[href],summary,[tabindex],[contenteditable]';
@@ -182,6 +183,11 @@ export function createWebContextMenu({
   }
 
   const graphFor=panel=>panel.rewGraphContext?.()??describeGraph(panel);
+  async function downloadCurrentGraph(panel,resolution){
+    const live=graphFor(panel);
+    if(!live||!canDownloadGraphImage(panel,live))throw new Error('No rendered graph is available to download.');
+    result('Downloaded '+await downloadGraphImage(panel,live,resolution)+'.');
+  }
   function graphActions(panel,axis) {
     const graph=graphFor(panel);
     const name=graph?.label||panel.getAttribute('aria-label')||'Graph';
@@ -210,6 +216,11 @@ export function createWebContextMenu({
       if(!csv)throw new Error('No visible graph data is available to export.');
       return downloadGraphCsv(live,csv);
     }));
+    if(graph&&canDownloadGraphImage(panel,graph)){
+      rows.push(line,...['1080p','4K'].map(resolution=>make('Download PNG ('+resolution+')',async()=>{
+        await downloadCurrentGraph(panel,resolution);
+      })));
+    }
     if(graph?.canHide!==false)rows.push(line,make('Hide this graph',()=>hideGraph(panel)));
     return [name,rows];
   }
@@ -353,6 +364,16 @@ export function createWebContextMenu({
     open(target,event.clientX||event.clientY?event.clientX:box.left,event.clientX||event.clientY?event.clientY:box.bottom);
   }
   function bind(target,type,fn,capture=true){target.addEventListener(type,fn,capture);keys.push(()=>target.removeEventListener(type,fn,capture));}
+  // The same export command is also discoverable in every graph's ⋯ menu.
+  bind(doc,'click',event=>{
+    const button=event.target?.closest?.('[data-graph-image-resolution]');
+    if(!button||button.disabled)return;
+    const panel=button.closest('.hr-plot');
+    if(!panel)return;
+    event.preventDefault();const details=button.closest('details');
+    if(details){details.open=false;details.querySelector('summary')?.focus({preventScroll:true});}
+    downloadCurrentGraph(panel,button.dataset.graphImageResolution).catch(error=>result(error.message||'Unable to export graph image.',true));
+  });
   bind(doc,'contextmenu',contextmenu);
   bind(doc,'keydown',keydown);
   keys.push(bindMenuDismissal(doc,{isOpen:()=>!menu.hidden,contains:target=>menu.contains(target),close:()=>close(),onHostClose:target=>target===host}));

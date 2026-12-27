@@ -1692,7 +1692,12 @@ createWebContextMenu({
   selectRecordTab:id=>recordTabUI?.selectTab(id),renameRecordTab:id=>recordTabUI?.renameTab(id),editRecordTab:editRecordLibraryDetails,
   run:browserRun,setStatus:status,
   workspaceState:()=>({ready:!!recordTabUI,hasRecord:!!current,...fileActions?.availability?.()}),
-  describeGraph:panel=>plots?.contextFor(panel.dataset.panel),
+  describeGraph:panel=>{
+    const graph=plots?.contextFor(panel.dataset.panel);if(!graph)return graph;
+    const selected=inlineGraphs()?selectionFor(inlineCompare.selectedIds):[];
+    const tab=selected.length===1?tabs.find(t=>t.id===selected[0]):activeTab();
+    return {...graph,recordName:responseExportName(),recordNotes:selected.length>1||tab?.kind==='comparison'?'':tab?.comments??''};
+  },
   canSendToRew:(_panel,graph)=>rewCurves(graph).length>0,
   canExportCurve:graph=>{try{return curveFiles(graph).length>0;}catch{return false;}},
   exportCurve:graph=>{
