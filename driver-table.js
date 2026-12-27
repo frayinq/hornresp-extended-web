@@ -608,6 +608,24 @@ html #editor .editor-driver .hr-driver-actions{margin:0 0 .32rem}
   }
   html #editor .editor-driver .hr-driver-grid .hr-driver-unit-select{max-width:4.4rem}
 }
+/* The two T/S families share a row when the inspector can fit their actual
+   inputs and units. Limits/dimensions and semi-inductance keep separate full
+   rows, and narrow inspectors retain the existing single-column table. */
+@container hr-controls (min-width:29.5rem){
+  html #editor .editor-driver .hr-driver-table-columns{
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;max-inline-size:none;width:100%;justify-items:stretch
+  }
+  html #editor .editor-driver .hr-driver-table-columns>.hr-driver-grid:nth-child(-n+2){
+    width:100%;min-width:0;max-width:none
+  }
+  html #editor .editor-driver .hr-driver-table-columns>.hr-driver-grid:nth-child(-n+2) colgroup col:first-child{width:4.65rem!important}
+  html #editor .editor-driver .hr-driver-table-columns>.hr-driver-grid:nth-child(-n+2) :is(th,td){padding-inline:.15rem}
+  html #editor .editor-driver .hr-driver-table-columns>.hr-driver-grid:nth-child(-n+2) thead th{white-space:nowrap;font-size:var(--hr-format-size-caption)}
+  html #editor .editor-driver .hr-driver-table-columns>.hr-driver-grid:nth-child(-n+2) .hr-driver-field-line{
+    align-items:center;gap:.2rem .3rem
+  }
+  html #editor .editor-driver .hr-driver-table-columns>.hr-driver-grid:nth-child(n+3){grid-column:1/-1;justify-self:start}
+}
 /* At phone widths retain the separate unit control and all reading text. */
 @container hr-controls (max-width:16rem){
   html #editor .editor-driver .hr-driver-grid col:nth-child(1){width:3.9rem!important}
