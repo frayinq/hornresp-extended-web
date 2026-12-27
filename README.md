@@ -1,81 +1,157 @@
 # Hornresp Extended Web
 
-**Design, explore, and compare loudspeaker enclosures in your browser.**
+Hornresp Extended brings the fundamentals of Hornresp into a configurable browser workspace. Develop loudspeaker designs with interactive controls, inspect and compare their simulated responses, and reuse saved drivers, records, and measurements.
 
-[Open Hornresp Extended](https://frayinq.github.io/hornresp-extended-web/) · [Fray preview](https://frayinq.github.io/hornresp-extended-web/preview/fray/) · [Aaron preview](https://frayinq.github.io/hornresp-extended-web/preview/aaron/)
+## Contents
 
-Hornresp Extended brings the familiar Hornresp approach to an editable, graph-driven workspace. Build around your driver and enclosure, see how their parameters affect the response, and compare complete designs without leaving the simulator.
+- [Start a record](#start-a-record)
+- [Configure a system](#configure-a-system)
+- [View and compare results](#view-and-compare-results)
+- [Save, import, and export](#save-import-and-export)
+- [Add a room profile](#add-a-room-profile)
+- [Manage workspaces and preferences](#manage-workspaces-and-preferences)
+- [Advanced](#advanced)
+- [Run locally](#run-locally)
+- [About this project](#about-this-project)
 
-## Design and model
+## Start a record
 
-- Start with **File → New record** or the included sixth-order series bandpass and tapped-horn examples. The topology catalog covers sealed, vented, passive-radiator, bandpass, transmission-line, horn, Paraflex, and baffle arrangements.
-- Edit **Driver**, **Enclosure**, and **Signal & Power** in dedicated parameter tabs. Supported systems can use multiple driver mounts, isobaric pairs, and independent amplifier channels.
-- Keep the **System model** visible alongside the response. Choose **Classic** for the acoustic schematic or **Experimental** for dimensional geometry, with **Cabinet layout** and **Free layout** views, port routing and enclosure fit diagnostics.
-- Configure drive, repeatable EQ and pass filters, delay, and output limits. Complete semi-inductance (SLE) measurements are recognized when applying a compatible driver.
+A record is a loudspeaker design with its own driver, enclosure, and signal settings. Each open record has a tab at the top of the application. Click the + button beside the tabs to create a record and choose its starting configuration. Switch tabs to work on different designs.
 
-Experimental geometry is a modeling aid, not a construction plan. Output limits are predicted linear performance, not a guarantee of real-world output; port compression is a highly experimental estimate.
+Use the three tabs on the left to edit the active record:
 
-## Response and comparison
+- **Driver:** enter or load the driver parameters.
+- **Enclosure:** choose the arrangement and edit its dimensions and other settings.
+- **Signal & Power:** set the input voltage, amplifier, filters, and delay.
 
-Explore **Power response**, **Excursion**, **Impedance**, **Particle velocity**, **Driver power**, **Power & efficiency**, **Acoustic phase**, **Acoustical impedance**, **Group delay**, and **Maximum SPL**.
+On the right, use **System model** to see the acoustic arrangement and the response graphs to inspect the results. Both update as you change the record. The model is a schematic, not a fabrication drawing.
 
-- **Graph settings** controls visibility, order, the shared frequency range, and synchronized trace cursors. Individual Y axes can be edited directly, and axis limits can be reset.
-- Trace readouts use the graph's own units and precision. Idle summaries describe the visible frequency range; the underlying calculated data remains intact.
-- Enable **Compare** on the record strip and select the open records to overlay. Each record keeps its own driver, enclosure, signal settings, and room response.
-- Adjust **Maximum SPL** using limits for Xmax, Pmax, amplifier voltage, and supported experimental port compression.
+## Configure a system
 
-## Libraries and workspaces
+### Choose or enter a driver
 
-- **Libraries → Driver library:** browse 95 bundled measurement sets and your local drivers. Group by brand/series, select the exact revision, size, coil and measurement wiring, or browse individual sets. Inspect T/S parameters, ratings, SLE availability, and source information. Import supported local driver files or clipboard data, save new measurements, and explicitly **Use selected** to apply one.
-- **Libraries → Record library:** browse saved designs, inspect their driver and room profile, and open or save complete records.
-- **Libraries → Room profile library:** build reusable room or cabin transfer functions. Use **Import profile** for an existing transfer file, calculate one from two response files, or import measurements from REW in the **Transfer Function Studio**. Compare and smooth responses, match levels, choose frequency bounds, and save the result. Applying a profile stores a snapshot with the record so later library edits do not silently alter your design. Phase-dependent in-room curves require usable phase data.
+Open Driver to enter the measured Thiele/Small (T/S) parameters directly. Calculated fields are distinguished from entered values; replace a calculated value with a measured one where available.
 
-Name and switch between independent browser workspaces using **File → Workspaces** or the workspace control. **File → Save** and **Save As** preserve local-library records; **Recover drafts** can recover recent unsaved work where available. Manage autosave, display units, precision presets, theme, keyboard shortcuts and experimental features in **Settings**.
+If you want to reuse a driver or start with a bundled example, open **Libraries → Driver Library**. Find a brand and model, inspect the available parameter sets, ratings, and source information, then choose **Use selected** to apply it to the active record. Verify bundled values against your actual driver.
 
-## File exchange and REW
+Use the library to import compatible driver files or clipboard measurements, or save the current driver's parameters for another project.
 
-Use **File → Open record file** to open `.hrgui.json` projects. **File → Export → Export current record** downloads the complete project without changing the local library entry.
+### Configure the enclosure
 
-**File → Import Hornresp record** and the **Stock Hornresp record** and **AkAbak script** export commands support compatible legacy formats. They cannot represent every extended feature, so use project JSON to retain the complete design. Export response data as CSV or response files as ZIP for external analysis.
+Open Enclosure and select the enclosure type. The available fields change with the selected design, including sealed, bass reflex, passive radiator, bandpass, transmission line, horn, Paraflex, and baffle arrangements. Enter the dimensions and other parameters, then check the updated **System model** and graphs.
 
-Right-click a supported response graph and choose **Open in REW**. The local integration requires [REW 5.40 or newer](https://www.roomeqwizard.com/help/help/html/api.html), with its HTTP API enabled in Preferences on port 4735. Allow local network access if your browser asks.
+Set **Radiation space** in Enclosure to match the intended installation.
 
-Records, driver presets, room profiles, workspaces and preferences are stored in your browser, separately for each site address. Export the records you want to keep before clearing site data. Main is the published release; Fray and Aaron are development previews whose features may differ.
+### Set the signal and power
+
+Open **Signal & Power** to set the input voltage, source resistance, and amplifier settings. If you want to see the effect of a crossover, equalization (EQ), or delay, configure those settings here without changing the driver or enclosure.
+
+## View and compare results
+
+### Choose which graphs to show
+
+Open **Graph settings** to choose visible response graphs and set the shared frequency range. Rearrange graphs by dragging them, and edit each graph's vertical axis independently or reset its limits to the automatic range.
+
+Move the cursor over a graph to inspect values at the same frequency across the displayed graphs. Use the trace checkboxes to show or hide curves. These viewing controls do not change the simulation.
+
+For a quick check of a design, show the graphs relevant to what you want to inspect:
+
+- **Output at the selected voltage:** **Power response**.
+- **Driver movement or electrical loading:** Excursion and Impedance.
+- **Air velocity through ports or horn stations:** Particle velocity.
+- **Power and efficiency:** Driver power and Power & efficiency.
+- **Phase, acoustic loading, or timing:** Acoustic phase, Acoustical impedance, and Group delay.
+
+### Maximum SPL
+
+Use **Power response** when you want to see predicted output at the input voltage set in **Signal & Power**. Use **Maximum SPL** to see estimated maximum output at each frequency under the enabled limits.
+
+Enter the driver's excursion and power ratings and, if applicable, the amplifier's maximum voltage. In **Maximum SPL**, show the individual limit curves to see whether excursion, power, or amplifier voltage is restricting output. The combined curve follows the lowest enabled limit at each frequency. Enable or disable limits as needed.
+
+For example, if you are comparing bass reflex designs and want to find which can play louder before reaching a limit, enable **Maximum SPL** with the relevant limits in each record. Its combined curve is a theoretical maximum at each frequency rather than a response at one fixed voltage.
+
+### Compare designs
+
+If you want to compare two enclosure alignments without replacing your existing design, open a separate record for each.
+
+1. Create or open the records and configure each one independently.
+1. Enable **Compare** on the record strip.
+1. Select the records to compare. Their curves appear together on the corresponding graphs.
+
+Each record retains its own driver, enclosure, and signal settings. Switch **Compare** off to return to the individual record.
+
+## Save, import, and export
+
+### Save and reopen designs
+
+The **Record Library** stores complete designs. Use **File → Save** or **Save As** to save the active record. Open the Record Library when you want to reopen a saved design.
+
+Each open record can have changes that have not been saved to its library entry. Save when you want to update the stored design.
+
+### Share or back up a design
+
+- To export the record as it exists in the active tab, including unsaved edits, use **File → Export → Export current record**. This does not replace its saved library entry.
+- To export only the saved version, download the corresponding entry from the **Record Library**.
+- To open a native .hrgui.json project file, use **File → Open record file**.
+
+Compatible Stock Hornresp records can also be imported or exported, and AkAbak scripts can be exported. Use the native project format when you need to retain settings that other formats cannot represent. Export response data as CSV or as response files in a ZIP archive when you want to analyze it elsewhere.
+
+## Add a room profile
+
+Use a room profile to include the measured response changes of a room, vehicle, or other listening environment in your simulation. The Room Profile Library stores reusable profiles and starts empty until you add one.
+
+1. Open **Libraries → Room Profile Library → Import profile**.
+1. If you already have a transfer function file (the measured response change), import it directly. If you have separate measured and reference responses, choose the option to calculate it from both measurements.
+1. Review the result and save the profile with an identifiable name.
+1. Open the in-room response settings in **Signal & Power** and apply the saved profile to the record.
+
+If you want to compare enclosure designs for the same vehicle, apply the same saved room profile to each record and use **Compare**. Each record retains a snapshot of its selected profile, including when it is saved to the **Record Library**. Editing the library entry does not silently change existing designs.
+
+## Manage workspaces and preferences
+
+Workspaces keep separate sets of open record tabs and **Compare** arrangements. If you want to switch between projects without mixing their tabs, use **File → Workspaces** or the workspace control in the toolbar.
+
+Open **Settings** to customize display units, precision, autosave, theme, and keyboard shortcuts. To recover unsaved work, use **File → Recover drafts** where available.
+
+Records, driver sets, room profiles, workspaces, and preferences are stored in the browser, separately for each site address. Export important designs before clearing site data or switching browsers.
+
+## Advanced
+
+### Advanced driver and enclosure controls
+
+Enable Advanced controls when you need additional driver or enclosure parameters. If you have a complete semi-inductance measurement set for the driver, use the semi-inductance option in Driver. Use Driver arrangement for multiple mounts or isobaric pairs where supported.
+
+### Refine a room profile
+
+Open a room profile from the Room Profile Library to use the **Transfer Function Studio**. If you need to adjust a profile rather than import a new one, use the saved measured and reference responses when available.
+
+- Use level matching to adjust the relationship between the measured and reference levels.
+- Use smoothing to refine the response and set the usable frequency range.
+- Review the resulting transfer function, then save the profile.
+
+Magnitude-only files do not supply phase-dependent results. Use appropriate measurements for the information you intend to evaluate.
+
+### Work directly with REW
+
+To exchange data with Room EQ Wizard (REW), use version 5.40 or newer and enable its HTTP API in Preferences on port 4735. Grant local network access if requested by your browser.
+
+- To inspect a simulated curve in REW, right-click a supported response graph and select **Open in REW**.
+- To create a room profile from a transfer function or a pair of measurements already open in REW, use the REW import option in the Room Profile Library.
 
 ## Run locally
 
-This is the HTML/JavaScript web edition, not a Windows installer. Download or clone the repository, open a terminal in the folder containing `index.html` and `solver.zip`, and run:
+Download or clone the repository and serve the folder containing index.html and solver.zip over HTTP. No Windows installer is required. For example, run the following command in a terminal:
 
 ```sh
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-On Windows, use `py` instead of `python` if needed. Open [http://localhost:8000](http://localhost:8000). The application must be served over HTTP.
+On Windows, use py instead of python if necessary. Then open [http://localhost:8000](http://localhost:8000).
 
-The Python solver runs in a browser worker through Pyodide 0.27.7. The web build loads the runtime from jsDelivr; a complete `vendor/` bundle can be used offline. Designs and driver presets are not sent to a simulation server.
+The solver runs locally in a browser worker using Pyodide. Designs and measurements are not sent to a simulation server. The runtime is loaded from the network by default; a complete vendor bundle supports offline operation.
 
-## Development
+## About this project
 
-Run `npm test` with Node.js 22 or newer. Solver-archive regression tests are in `scripts/*.test.py`.
+This is an unofficial project based on [Robin Christ's Python reconstruction of Hornresp](https://github.com/robinchrist/hornresp), and is not affiliated with the original Hornresp author. See **Help → Credits** for additional references and the [Pyodide license](vendor/LICENSE).
 
-- [Formatting contract](FORMAT-SYSTEM.md) and the [component catalog](format-catalog.html) define shared interface presentation. [Graph standard](graph-standard.js) defines graph formatting and behavior.
-- Regenerate the bundled driver catalog from Hornresp driver text files with `node scripts/build-driver-catalog.mjs ./path/to/base-drivers ./path/to/additional-drivers`.
-- After changing `solver.zip`, run `python scripts/generate-solver-catalog.py` and include the resulting `solver-catalog.js`. The browser checks the archive fingerprint and falls back to the live solver catalog if the snapshot is missing or stale. Use `--check` to verify it before release.
-
-### Commit descriptions
-
-Use a specific subject and short, consistent fields so the review feed can display useful summaries on either contributor branch:
-
-```text
-Add group delay to response graphs
-
-What: Plot group delay from unwrapped phase.
-Why: Make timing differences easier to compare.
-How to test: Open a horn record and enable Group delay.
-Testing: Describe the tests actually run.
-Significance: Medium
-```
-
-Keep each field concise. Include Testing or Evidence only when verified. Use Significance: Low for routine tested changes, or Medium/High for changes requiring review. Do not rewrite published commits solely to change descriptions.
-
-Based on [Robin Christ's Python reconstruction of Hornresp](https://github.com/robinchrist/hornresp). This is an unofficial project, not affiliated with the original Hornresp author. See **Help → Credits** for further references and [the Pyodide license](vendor/LICENSE).
+For development and testing, see [CONTRIBUTING.md](CONTRIBUTING.md).
