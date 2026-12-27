@@ -37,16 +37,16 @@ test('row-height reset is separate from visibility, order and axis reset',async(
  assert.match(settings,/Keep current axis limits/);assert.match(css,/touch-action:none/);
 });
 
-test('power response defaults to twice the natural row height only when it is visible; explicit row sizes win',()=>{
+test('power response defaults to twice the original natural row height while other rows grow 1.5× only when it is visible; explicit row sizes win',()=>{
  const layout=graphRowLayout(['power','excursion','impedance','velocity'],true,'1x1',2);
- assert.deepEqual(layout.map((row,i)=>graphRowDisplayHeight(row,[216,210,240][i],150)),[432,210,240]);
+ assert.deepEqual(layout.map((row,i)=>graphRowDisplayHeight(row,[216,210,240][i],150)),[432,315,360]);
  assert.equal(graphRowDisplayHeight(layout[0],216,150,{'grid-2:1':300}),300);
  const reordered=graphRowLayout(['excursion','impedance','power','velocity'],true,'1x1',2);
- assert.deepEqual(reordered.map(row=>graphRowDisplayHeight(row,210,150)),[210,420,210]);
+ assert.deepEqual(reordered.map(row=>graphRowDisplayHeight(row,210,150)),[315,420,315]);
  const hidden=graphRowLayout(['excursion','impedance'],true,'1x1',2);
- assert.deepEqual(hidden.map(row=>graphRowDisplayHeight(row,210,150)),[210,210]);
+ assert.deepEqual(hidden.map(row=>graphRowDisplayHeight(row,210,150)),[315,315]);
  const stack=graphRowLayout(['excursion','power'],true,'1x1',1,'stack');
- assert.deepEqual(stack.map(row=>graphRowDisplayHeight(row,220,150)),[220,220,440]);
+ assert.deepEqual(stack.map(row=>graphRowDisplayHeight(row,220,150)),[220,330,440]);
  assert.equal(graphRowDisplayHeight(stack[2],220,150,{'stack-1:3':200}),200);
  // Reset removes the explicit entry, not the default power-specific multiplier.
  assert.equal(graphRowDisplayHeight(stack[2],220,150,{}),440);

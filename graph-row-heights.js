@@ -44,7 +44,7 @@ const hasPowerResponse=row=>row.graphs.includes('power');
 const hasOverride=(row,saved)=>row.graphs.length>0&&Object.hasOwn(saved,row.key);
 export function graphRowDisplayHeight(row,natural,minimum,saved={}){
  if(hasOverride(row,saved))return cleanHeight(saved[row.key],minimum);
- return hasPowerResponse(row)?Math.max(minimum,natural*2):natural;
+ return row.graphs.length?Math.max(minimum,natural*(hasPowerResponse(row)?2:1.5)):natural;
 }
 
 
@@ -91,7 +91,7 @@ export function createGraphRowHeightController({workspace,grid,modelTile,getFoot
   }
  }
  function apply(){
-  const custom=layout.some(row=>hasOverride(row,saved)||hasPowerResponse(row));
+  const custom=layout.some(row=>row.graphs.length>0);
   current=layout.map((row,i)=>graphRowDisplayHeight(row,baseline[i],minimum[i],saved));
   if(mode==='grid'){
    if(custom)workspace.style.gridTemplateRows=current.map(v=>v+'px').join(' ')+' auto auto auto';
@@ -100,7 +100,7 @@ export function createGraphRowHeightController({workspace,grid,modelTile,getFoot
    for(const row of layout)for(const id of row.graphs){
     const tile=tiles.get(id);
     if(!tile)continue;
-    if(hasOverride(row,saved)||hasPowerResponse(row))tile.style.blockSize=current[row.index]+'px';else tile.style.removeProperty('block-size');
+    if(row.graphs.length)tile.style.blockSize=current[row.index]+'px';else tile.style.removeProperty('block-size');
    }
   }
   updateHandles();
