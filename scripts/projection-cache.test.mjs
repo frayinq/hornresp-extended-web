@@ -32,11 +32,11 @@ test('workspace projection returns identical SVG and does no routing on exact ta
  const afterUnits=calls;const edited=structuredClone(data);edited.parts.find(p=>p.id==='port1').depth+=1;render(edited,'record-projection-test','imperial');assert(calls>afterUnits);
  assert.equal(cold.model.attrs['data-illustrative'],'true');assert.match(cold.model.attrs['aria-label'],/no verified full-size 2D fit/);
 });
-test('fresh workspace creates both starter records then activates exactly one',async()=>{
+test('fresh workspace creates a single starter record and activates it once',async()=>{
  const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
  const block=app.slice(app.indexOf('if(!restored){',app.indexOf('if(restored&&!workspaceSession.switched)')),app.indexOf('if(!current && !activeTab())'));
  assert.match(block,/tabs\.push\(first\)/);
- assert.match(block,/tabs\.push\(nextTab\(cleanState\(starters\[1\]\)/);
+ assert.equal([...block.matchAll(/tabs\.push\(/g)].length,1);
  assert.equal([...block.matchAll(/selectRecordTab\(/g)].length,1);
  assert.doesNotMatch(block,/addRecordTab\(/);
 });

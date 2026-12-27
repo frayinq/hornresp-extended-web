@@ -17,6 +17,8 @@ for(const root of roots) {
   const name=original==='MASSIVE RETARD DRIVER'?'Massive custom driver (1075 cm² Sd)':legacyNames.has(original)?original.slice(0,-8):original;
   if(!name) throw new Error(filename+': missing display name');
   driver.hornrespDriver.name=name;
+  if(name==='Reckhorn D-165i') driver.hornrespDriver.extra.Xmax=8;
+  if(name==='Reckhorn D-250') driver.hornrespDriver.extra.Pmax=150;
   byName.set(name.toLocaleLowerCase('en-US'),{name,driver});
  }
 }

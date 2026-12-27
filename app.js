@@ -59,7 +59,7 @@ const [
   {cleanDriverArrangement},{createThemeSettings},{createWebMenu},{createDesktopFileActions},
   {cleanHornrespDriverData,driverXmax,driverXmech},{createWebContextMenu},
   {parseLocalDriver,SUPPORTED_DRIVER_EXTENSIONS},{duplicateRecordSnapshot},
-  {createWorkshopRecords,WORKSHOP_STARTER_NAMES,isUntouchedSeriesStarter},{rewCurves,sendRewGraph},
+  {createWorkshopRecords,WORKSHOP_STARTER_NAMES},{rewCurves,sendRewGraph},
   {showRewRoomGain,pickDirectLocalRoomFile,readLocalRoomFiles,prepareDirectLocalRoomProfile},{validateRoomProfile:validateProfile,roomResponseView,roomProfileSummary},
   {curveFiles,allResponseCsv,allResponseFiles,zipResponseFiles},
   {cleanDriveLimit,limitingDrive,showXmaxDrive},{cleanDriveInput},{updatePowerComparison},
@@ -1902,25 +1902,7 @@ async function initialize() {
       setStatus:status,onAvailability:()=>syncMenu()
     });
     webMenu=createWebMenu($('web-app-menu'),{run:browserRun,setStatus:status,shortcuts:shortcutSettings});
-    const initial=catalog.templates.find(t=>t.id===catalog.defaultId)
-      || catalog.templates.find(t=>t.taps) || catalog.templates[0];
-    const starters=createWorkshopRecords(catalog,ui.newEditorRecord,unitSettings.active).map(cleanState);
-    const starter=starters[0];
-    const oldSeriesStarter=cleanState({...starter,values:{...starter.values,Vc2:50,Lc2:18}});
-    const legacyStarters=["metric","imperial"].map(system=>cleanState(ui.newEditorRecord(initial,system)));
-    // Only replace the untouched automatically-created placeholder from a
-    // previous build. Never overwrite a saved or edited user design.
-    const isOriginalStarter=(r,record)=>r.id==='record-1'&&!r.comments&&!r.dirty&&!r.libraryLink
-      &&(!r.name||["Default Tapped Horn",initial.label].includes(r.name))
-      &&["Default Tapped Horn",initial.label].includes(r.defaultName)
-      &&record.id===initial.id&&!record.drivers&&!record.stockReadOnly&&!record.hornrespDriver&&!record.signal
-      &&!record.driveLimit&&!record.nominalLoadOhms&&!record.driveInput&&!r.roomGain
-      &&legacyStarters.some(originalStarter=>
-        JSON.stringify(record.sections)===JSON.stringify(originalStarter.sections)
-        &&JSON.stringify(record.taps)===JSON.stringify(originalStarter.taps)
-        &&Object.entries(originalStarter.values).every(([key,value])=>typeof value==='number'
-          ?Math.abs(record.values[key]-value)<=Math.max(Math.abs(value),.00001)*1e-8
-          :record.values[key]===value));
+    const starter=cleanState(createWorkshopRecords(catalog,ui.newEditorRecord,unitSettings.active)[0]);
     let restored=false;
     try{
       const saved=workspaceSession.source??JSON.parse(sessionStorage.getItem(sessionKey)||'null');
@@ -1935,14 +1917,12 @@ async function initialize() {
             continue;
           }
           try{
-            const candidate=cleanState(r.record),useNewStarter=isOriginalStarter(r,candidate)||isUntouchedSeriesStarter(r,candidate,oldSeriesStarter);
-            const record=useNewStarter?starter:candidate;
+            const record=cleanState(r.record);
             const t=nextTab(record,{...recordMeta(r),roomGain:validateProfile(r.roomGain),dirty:r.dirty===true,
-              defaultName:typeof r.defaultName==='string'?r.defaultName.slice(0,150):undefined,libraryLink:useNewStarter?null:r.libraryLink});
+              defaultName:typeof r.defaultName==='string'?r.defaultName.slice(0,150):undefined,libraryLink:r.libraryLink});
             t.id=r.id;
             if(t.libraryLink&&t.dirty&&r.autosaveBlocked===true)t.autosaveBlocked=true;
             if(typeof r.defaultName==='string'&&r.defaultName.trim())t.defaultName=r.defaultName.slice(0,150);
-            if(useNewStarter){t.name=starterName;t.defaultName=starterName;}
             t.scrollTop=Number.isFinite(r.scrollTop)?Math.max(0,r.scrollTop):0;
             const numeric=/^record-(\d+)$/.exec(r.id);
             if(numeric)tabSerial=Math.max(tabSerial,Number(numeric[1]));
@@ -1972,11 +1952,9 @@ async function initialize() {
     }
     if(restored&&!workspaceSession.switched)supersededDraftId=draftSession.previous;
     if(!restored){
-      // Create the two starter tabs without activating either prematurely.
-      // Only the selected starter needs a schematic/solver request at launch.
+      // One practical example in a fresh workspace. Existing tabs are restored unchanged.
       const first=nextTab(cleanState(starter),{name:starterName,defaultName:starterName});
       tabs.push(first);
-      tabs.push(nextTab(cleanState(starters[1]),{name:WORKSHOP_STARTER_NAMES[1],defaultName:WORKSHOP_STARTER_NAMES[1]}));
       selectRecordTab(first.id);
     }
     if(!current && !activeTab())status('No record open. Use + to create one, or File → Open.');

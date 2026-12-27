@@ -61,3 +61,9 @@ test('curation removes only bundled seeds; previously saved custom copies are re
   assert.deepEqual(rows.find(e=>e.name===saved.name),saved);
   assert.equal(JSON.stringify(saved),before);
 });
+
+test('approved manufacturer corrections stay exact',()=>{
+ const byName=name=>BUNDLED_DRIVERS.find(r=>r.name===name).driver.hornrespDriver.extra;
+ assert.equal(byName('Reckhorn D-165i').Xmax,8);
+ assert.equal(byName('Reckhorn D-250').Pmax,150);
+});

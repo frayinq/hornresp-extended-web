@@ -729,7 +729,7 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
     "evidence": "https://reckhorn.com/media/pdf/93/de/a7/Technische-DatenD-165a1WISjTbz84g8Wm.pdf",
     "size": "6.5",
     "coil": "S4",
-    "note": "Manufacturer 4Ω, 8mm linear Xmax; stored 0.1mm suspicious placeholder, preserve and flag. Nominal 16cm/6.5in.",
+    "note": "Manufacturer 4Ω, 8mm linear Xmax (corrected prior 0.1mm placeholder). Nominal 16cm/6.5in.",
     "missingSpecs": {
       "diameter": {
         "value": 17.5,
@@ -744,7 +744,8 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
         "evidence": "https://reckhorn.com/media/pdf/93/de/a7/Technische-DatenD-165a1WISjTbz84g8Wm.pdf"
       }
     },
-    "sourceModel": "D-165i"
+    "sourceModel": "D-165i",
+    "preferredSource": "https://reckhorn.com/media/pdf/93/de/a7/Technische-DatenD-165a1WISjTbz84g8Wm.pdf"
   },
   "Reckhorn D-200": {
     "brand": "Reckhorn",
@@ -774,7 +775,7 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
     "evidence": "https://reckhorn.com/media/pdf/8b/44/fb/Technische-Daten-D-250-Subwoofer-Basslautsprecher-Einbaulautsprecher-25cmsFQrkGyeRfMz5.pdf",
     "size": "10",
     "coil": "S4",
-    "note": "Manufacturer 150W RMS; stored Pmax=1 suspicious, preserve and flag.",
+    "note": "Manufacturer technical datasheet: 150W RMS (corrected prior 1W placeholder).",
     "missingSpecs": {
       "diameter": {
         "value": 26,
@@ -789,7 +790,8 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
         "evidence": "https://reckhorn.com/media/pdf/8b/44/fb/Technische-Daten-D-250-Subwoofer-Basslautsprecher-Einbaulautsprecher-25cmsFQrkGyeRfMz5.pdf"
       }
     },
-    "sourceModel": "D-250"
+    "sourceModel": "D-250",
+    "preferredSource": "https://reckhorn.com/media/pdf/8b/44/fb/Technische-Daten-D-250-Subwoofer-Basslautsprecher-Einbaulautsprecher-25cmsFQrkGyeRfMz5.pdf"
   },
   "REDCATT 10FHW": {
     "brand": "REDCATT",

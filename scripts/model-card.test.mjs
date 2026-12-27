@@ -56,3 +56,14 @@ test("Prefer labyrinth ports is a persisted Compact-only System Model menu optio
  assert.match(visuals,/const policyKey=.*String\(preferLabyrinthPorts\)/);
  assert.match(visuals,/free\?\{autoLayout:false,compactCabinet:false,compactRouting:false/);
 });
+
+test('Classic is the default; only the Settings-controlled Experimental mode exposes the model view group',async()=>{
+  const html=await readFile(new URL('../index.html',import.meta.url),'utf8'),app=await readFile(new URL('../app.js',import.meta.url),'utf8');
+  const menu=html.slice(html.indexOf('id="model-options"'),html.indexOf('</details>',html.indexOf('id="model-options"')));
+  assert.match(menu,/<div class="hr-model-menu-group" role="group" aria-label="Model view" data-experimental-preference hidden>/);
+  assert.match(menu,/<div class="hr-model-menu-group" role="group" aria-label="Card size, width by height in graph slots">/);
+  assert.match(menu,/id="spec-summary-button"/);
+  assert.match(app,/let modelView = getLocal\(modelViewKey\)==='geometry'\?'geometry':'topology'/);
+  assert.match(app,/const enabled=modelView==="geometry";[\s\S]*?querySelectorAll\("\[data-experimental-preference\]"\)\)node.hidden=!enabled/);
+  assert.match(app,/modelView=next;saveLocal\(modelViewKey,next\);[\s\S]*?updateExperimentalPreferences\(\)/);
+});

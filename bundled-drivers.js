@@ -1965,7 +1965,7 @@ export const BUNDLED_DRIVERS = [
         "name": "Reckhorn D-165i",
         "extra": {
           "Pmax": 160,
-          "Xmax": 0.1,
+          "Xmax": 8,
           "rePrime": 0,
           "Leb": 0,
           "semiLe": 0,
@@ -2030,7 +2030,7 @@ export const BUNDLED_DRIVERS = [
       "hornrespDriver": {
         "name": "Reckhorn D-250",
         "extra": {
-          "Pmax": 1,
+          "Pmax": 150,
           "Xmax": 13,
           "rePrime": 0,
           "Leb": 0,
