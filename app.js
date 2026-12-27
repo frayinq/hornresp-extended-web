@@ -1842,7 +1842,9 @@ async function initialize() {
     });
     $('record-tabs').hidden=false;
     closePrompt=createConfirmationPopover($('record-tabs'),{report:message=>status(message,true)});
+    const {createDriverSuggestionSubmitter}=await import(new URL("./driver-suggestion.js"+new URL(import.meta.url).search,import.meta.url));
     fileActions=createDesktopFileActions({
+      submitDriverSuggestion:createDriverSuggestionSubmitter(),
       getState:()=>current,
       getRecordMeta:()=>({...recordMeta(activeTab()),roomGain}),
       loadState:(state,meta)=>{

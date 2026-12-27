@@ -1,3 +1,4 @@
+const {DRIVER_SUGGESTION_FIELDS,DRIVER_PARAMETER_SOURCES,SOURCE_URL_MAX_LENGTH,sendDriverSuggestion}=await import(new URL("./driver-suggestion.js"+new URL(import.meta.url).search,import.meta.url));
 const {favouritesFirst,readDriverFavourites,driverRowFavourite,driverFavouriteKey,setDriverRowFavourite,removeDriverFavourites}=await import(new URL("./library-favourites.js"+new URL(import.meta.url).search,import.meta.url));
 const {formatLibraryOverview}=await import(new URL("./library-format.js"+new URL(import.meta.url).search,import.meta.url));
 const {primaryCommand}=await import(new URL("./format-components.js"+new URL(import.meta.url).search,import.meta.url));
@@ -458,7 +459,7 @@ function updatePickerList(list,before,next,labelOf) {
 
 export function createDesktopFileActions({
   getState, loadState, showEditor=()=>{}, setStatus=()=>{},
-  storage=defaultStorage(), now=Date.now, onAvailability=()=>{}, getRecordMeta=()=>({}), downloadDriver=()=>{},downloadRecord=null,saveCurrentCopy=null,openImportDriver=null,getUnits=()=>"metric",readClipboard=null,writeClipboard=null
+  storage=defaultStorage(), now=Date.now, onAvailability=()=>{}, getRecordMeta=()=>({}), downloadDriver=()=>{},downloadRecord=null,saveCurrentCopy=null,openImportDriver=null,getUnits=()=>"metric",readClipboard=null,writeClipboard=null,submitDriverSuggestion=null
 }) {
   if (typeof getState !== "function" || typeof loadState !== "function")
     throw new TypeError("The desktop File menu requires a record editor.");
@@ -946,6 +947,41 @@ export function createDesktopFileActions({
     list.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();save().catch(error=>s.report(error.message));}});
     refresh();s.show(list);
   }
+  function suggestDriverDialog(){
+    if(typeof submitDriverSuggestion!=="function")return;
+    const s=dialogShell("Suggest a driver","Tell us which driver you would like added to the bundled library. Your suggestion will be sent to the project team.");
+    const form=document.createElement("form");s.content.append(form);
+    const keyboardSubmit=document.createElement("button");keyboardSubmit.type="submit";keyboardSubmit.hidden=true;form.append(keyboardSubmit);
+    const fields={};
+    for(const field of DRIVER_SUGGESTION_FIELDS){
+      const input=labeledInput(form,field.label);input.name=field.key;input.required=field.required;input.maxLength=field.maxLength;fields[field.key]=input;
+    }
+    const sourceLabel=document.createElement("label");sourceLabel.style.cssText="display:grid;gap:var(--hr-space-xs,.25rem);margin-bottom:var(--hr-space-md,.5rem)";sourceLabel.append(document.createTextNode("Parameter source"));
+    fields.parameterSource=document.createElement("select");fields.parameterSource.name="parameterSource";fields.parameterSource.style.cssText="width:100%;min-width:0;box-sizing:border-box";sourceLabel.append(fields.parameterSource);form.append(sourceLabel);
+    for(const item of DRIVER_PARAMETER_SOURCES){const option=document.createElement("option");option.value=item.value;option.textContent=item.label;fields.parameterSource.append(option);}
+    fields.parameterSource.value="unknown";
+    fields.sourceUrl=labeledInput(form,"Source URL (optional)","url");fields.sourceUrl.name="sourceUrl";fields.sourceUrl.maxLength=SOURCE_URL_MAX_LENGTH;fields.sourceUrl.placeholder="https://…";
+    let pending=false,confirmed=false;
+    const cancel=s.button("Cancel",()=>s.dismiss());
+    const submit=primaryCommand(s.button("Submit",()=>form.requestSubmit()));
+    s.status.setAttribute("aria-live","polite");
+    s.modal.addEventListener("cancel",e=>{if(pending)e.preventDefault();});
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();if(pending||confirmed||!form.reportValidity())return;
+      pending=true;s.modal.setAttribute("aria-busy","true");submit.disabled=cancel.disabled=true;
+      for(const input of Object.values(fields))input.disabled=true;
+      s.report("Sending suggestion…");
+      try{
+        const result=await sendDriverSuggestion(Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value])),submitDriverSuggestion);
+        confirmed=true;s.report(result.duplicate?"This driver was already suggested within the last 24 hours. No new message was sent.":"Suggestion sent to the project team.");cancel.textContent="Close";cancel.disabled=false;
+      }catch(error){s.report(error?.message||"Could not confirm submission. Please try again.");}
+      finally{
+        pending=false;s.modal.removeAttribute("aria-busy");cancel.disabled=false;submit.disabled=confirmed;
+        if(!confirmed)for(const input of Object.values(fields))input.disabled=false;
+      }
+    });
+    s.show(fields.brand);
+  }
   function driverDatabaseDialog(initialKey=null,returnState=null){
     ensureDialogAvailable();
     const canPaste=isDesign(getState())&&!getState().stockReadOnly;
@@ -956,6 +992,9 @@ export function createDesktopFileActions({
     const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;};
     const header=make("header","hr-room-library-header"),imports=make("div","hr-room-library-imports");
     s.titleNode.style.margin="0";header.append(s.titleNode,imports);
+    if(typeof submitDriverSuggestion==="function"){
+      const suggest=make("button",null,"Suggest a driver");suggest.type="button";suggest.addEventListener("click",suggestDriverDialog);imports.append(suggest);
+    }
     const body=s.content;body.className="hr-room-library-body";
     const browse=make("section","hr-room-library-browse"),selectedPane=make("section","hr-room-library-selected");
     body.append(browse,selectedPane);
