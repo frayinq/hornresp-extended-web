@@ -949,7 +949,7 @@ export function createDesktopFileActions({
   }
   function suggestDriverDialog(){
     if(typeof submitDriverSuggestion!=="function")return;
-    const s=dialogShell("Suggest a driver","Tell us which driver you would like added to the bundled library. Your suggestion will be sent to the project team.");
+    const s=dialogShell("Suggest a driver","Tell us which driver you would like added to the bundled library. Your suggestion will be sent to the project team. A random browser identifier groups your suggestions under a pseudonym; no login or contact details are sent. If browser storage is unavailable, the identifier is omitted.");
     const form=document.createElement("form");s.content.append(form);
     const keyboardSubmit=document.createElement("button");keyboardSubmit.type="submit";keyboardSubmit.hidden=true;form.append(keyboardSubmit);
     const fields={};

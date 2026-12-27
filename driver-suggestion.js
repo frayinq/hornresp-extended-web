@@ -51,9 +51,27 @@ export async function sendDriverSuggestion(input,submit){
 }
 
 export const DRIVER_SUGGESTION_ENDPOINT='https://hornresp-repo-bot.hornresp-repo-slack-bot.workers.dev/driver-suggestion';
-export function createDriverSuggestionSubmitter(fetchImpl=globalThis.fetch){
+export const CONTRIBUTOR_ID_STORAGE_KEY='hornresp.driver-suggestion.contributor-id.v1';
+const UUID_V4=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Lazy and scoped exclusively to a validated submission. Never use a
+// transient ID if storage is disabled; only send a stored UUIDv4.
+function storedContributorId(getStorage,randomUUID){
+ try{
+  const storage=getStorage();if(!storage)return undefined;
+  const existing=storage.getItem(CONTRIBUTOR_ID_STORAGE_KEY);
+  if(typeof existing==='string'&&UUID_V4.test(existing))return existing.toLowerCase();
+  const id=randomUUID();if(typeof id!=='string'||!UUID_V4.test(id))return undefined;
+  const normalized=id.toLowerCase();storage.setItem(CONTRIBUTOR_ID_STORAGE_KEY,normalized);
+  return storage.getItem(CONTRIBUTOR_ID_STORAGE_KEY)===normalized?normalized:undefined;
+ }catch{return undefined;}
+}
+export function createDriverSuggestionSubmitter(fetchImpl=globalThis.fetch,{
+ getStorage=()=>globalThis.localStorage,randomUUID=()=>globalThis.crypto?.randomUUID?.()
+}={}){
  return async input=>{
   const payload=validateDriverSuggestion(input);
+  const contributorId=storedContributorId(getStorage,randomUUID);
+  if(contributorId)payload.contributorId=contributorId;
   let response;
   try{response=await fetchImpl(DRIVER_SUGGESTION_ENDPOINT,{
    method:'POST',mode:'cors',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',

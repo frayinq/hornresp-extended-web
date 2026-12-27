@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateDriverSuggestion,sendDriverSuggestion,createDriverSuggestionSubmitter,DRIVER_SUGGESTION_ENDPOINT} from '../driver-suggestion.js';
+import {validateDriverSuggestion,sendDriverSuggestion,createDriverSuggestionSubmitter,DRIVER_SUGGESTION_ENDPOINT,CONTRIBUTOR_ID_STORAGE_KEY} from '../driver-suggestion.js';
 test('required brand and model, optional version, trimmed and bounded',()=>{
  assert.deepEqual(validateDriverSuggestion({brand:' Sundown ',model:' Xv3 15 ',version:' D2 '}),{brand:'Sundown',model:'Xv3 15',version:'D2',parameterSource:'unknown',sourceUrl:''});
  assert.deepEqual(validateDriverSuggestion({brand:'Dayton Audio',model:'MX15-22'}),{brand:'Dayton Audio',model:'MX15-22',version:'',parameterSource:'unknown',sourceUrl:''});
@@ -43,4 +43,35 @@ test('network, malformed success, non-200, rate and origin errors never confirm'
 });
 test('strict bounds, exact allowed keys and raw control characters',()=>{
  for(const extra of [{extra:'x'},{version:'x'.repeat(81)},{sourceUrl:'https://example.org/'+ 'x'.repeat(512)},{brand:'A\n'},{model:'\tB'},{sourceUrl:'https://example.org\n'}])assert.throws(()=>validateDriverSuggestion({...sample,...extra}));
+});
+
+const uuid1='42f9f5a6-a254-4f46-a9d1-1d32974a5610';
+const uuid2='ffab2e81-370d-4d2b-8b66-9ae6ebcbd991';
+function fakeStorage(initial){const values=new Map(initial===undefined?[]:[[CONTRIBUTOR_ID_STORAGE_KEY,initial]]);return {getItem:key=>values.get(key)??null,setItem:(key,val)=>values.set(key,val),values};}
+function mockDelivery(payloads){return async(_url,options)=>{payloads.push(JSON.parse(options.body));return new Response('{"ok":true,"duplicate":false}',{status:200});};}
+test('identifier created only on first valid submit, stored and reused across adapter instances',async()=>{
+ const storage=fakeStorage(),payloads=[];let generated=0,reads=0;
+ const create=()=>createDriverSuggestionSubmitter(mockDelivery(payloads),{getStorage:()=>{reads++;return storage;},randomUUID:()=>{generated++;return uuid1;}});
+ const submit=create();assert.equal(reads,0);assert.equal(generated,0);assert.equal(storage.values.size,0);
+ await assert.rejects(submit({brand:'Example'}),/Model is required/);assert.equal(reads,0);assert.equal(payloads.length,0);
+ await submit(sample);assert.equal(generated,1);assert.equal(storage.getItem(CONTRIBUTOR_ID_STORAGE_KEY),uuid1);assert.equal(payloads[0].contributorId,uuid1);
+ await create()(sample);assert.equal(generated,1);assert.equal(payloads[1].contributorId,uuid1);
+});
+test('invalid persisted ID replaced; unavailable crypto/storage or failed persistence omits field',async()=>{
+ const payloads=[],invalid=fakeStorage('not-a-uuid');
+ await createDriverSuggestionSubmitter(mockDelivery(payloads),{getStorage:()=>invalid,randomUUID:()=>uuid2})(sample);
+ assert.equal(payloads.at(-1).contributorId,uuid2);assert.equal(invalid.getItem(CONTRIBUTOR_ID_STORAGE_KEY),uuid2);
+ for(const options of [
+  {getStorage:()=>{throw Error('denied');},randomUUID:()=>uuid1},
+  {getStorage:()=>null,randomUUID:()=>uuid1},
+  {getStorage:()=>fakeStorage(),randomUUID:()=>undefined},
+  {getStorage:()=>fakeStorage(),randomUUID:()=>{throw Error('unavailable');}},
+  {getStorage:()=>fakeStorage(),randomUUID:()=> 'invalid'},
+  {getStorage:()=>({getItem:()=>null,setItem:()=>{throw Error('quota');}}),randomUUID:()=>uuid1},
+  {getStorage:()=>({getItem:()=>null,setItem:()=>{}}),randomUUID:()=>uuid1}
+ ]){await createDriverSuggestionSubmitter(mockDelivery(payloads),options)(sample);assert.equal(Object.hasOwn(payloads.at(-1),'contributorId'),false);}
+});
+test('caller supplied contributor ID is rejected rather than trusted',async()=>{
+ const payloads=[];const submit=createDriverSuggestionSubmitter(mockDelivery(payloads),{getStorage:()=>fakeStorage(),randomUUID:()=>uuid1});
+ await assert.rejects(submit({...sample,contributorId:uuid2}),/Invalid suggestion fields/);assert.equal(payloads.length,0);
 });
