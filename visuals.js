@@ -270,7 +270,7 @@ function chartTraceLabel(panel, label) {
   return label.replace(/\s*\(\s*downstream of (?:the )?tap\s*\)/gi,'')
     .replace(/\s*(?:[·–—,:-]\s*)?downstream of (?:the )?tap\b/gi,'').trim() || label;
 }
-export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,initialOrder,onOrderChange,onAxesChange,onMaximumOutputChange,modelTile,settingsTrigger,getRemember,setRemember,getSyncTrace=()=>true,setSyncTrace,resetAxes,getRangeRules=()=>[],setRangeRules,getFrequencyLimits=()=>({min:10,max:40000}),getValueFormat=()=>'engineering',getGraphPrecision=()=>({})}={}) {
+export function createPlots(container,{editAxes,initialVisibility,onVisibilityChange,initialOrder,onOrderChange,onAxesChange,onMaximumOutputChange,modelTile,settingsTrigger,getRemember,setRemember,getSyncTrace=()=>true,setSyncTrace,resetAxes,getRangeRules=()=>[],setRangeRules,getFrequencyLimits=()=>({min:10,max:40000}),getValueFormat=()=>'engineering',getGraphPrecision=()=>({}),getImageExportReady=()=>true}={}) {
   const fmt=(value,unit,panel,range)=>formatStandardGraphValue(value,unit,{panel,range,mode:getValueFormat(),precision:getGraphPrecision()});
   const grid = html('div', 'hr-plot-grid');
   const emptyGrid = html('p', 'hr-visual-empty', 'All graphs are hidden. Open Graph settings to show one.');
@@ -521,6 +521,16 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     if(layer){
       for(const item of items)layer.append(item.node);
       if(selected)layer.append(selected.node);
+    }
+  }
+
+  function refreshImageExportButtons(chart=null){
+    for(const item of chart?[chart]:charts.values()){
+      const ready=!!item.renderForImage&&!!item.paintedAxes&&!!item.figure.querySelector('.hr-chart-svg')&&getImageExportReady();
+      for(const button of item.menu.querySelectorAll('[data-graph-image-resolution]')){
+        button.disabled=!ready;
+        button.title=ready?'':'Wait for a complete calculation of the selected response.';
+      }
     }
   }
 
@@ -823,7 +833,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       highlightLegendTrace(chart,chart.hoveredLegendTrace);
     });
     chart.renderForImage=(w,h)=>chart.paintedAxes?chart.paint({w,h,svg:svg('svg',{class:'hr-chart-svg',preserveAspectRatio:'none'})}):null;
-    for(const button of chart.menu.querySelectorAll('[data-graph-image-resolution]'))button.disabled=false;
+
     draw.addEventListener('pointermove', event => {
       const matrix = draw.getScreenCTM();
       if (!matrix) return;
@@ -887,6 +897,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.figure.append(draw, chart.announcer);
     if (!visible.length) chart.figure.append(html('span','hr-plot-notice','All traces hidden'));
     chart.paint();
+    refreshImageExportButtons(chart);
     setCursor(cursor);
   }
 
@@ -941,7 +952,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       visibleRange:[chart.domainStart??start,chart.domainEnd??end],renderForImage:chart.renderForImage,canEditAxes:!chart.axisButton.disabled,
       hasManualAxis:Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.min) || Number.isFinite(axisConfig.vertical[id]?.[chart.unit]?.max) || (id==='driver-power'&&Number.isFinite(axisConfig.vertical[id]?.['%']?.min))};
   }
-  return {render,toggle:setVisibility,setAxes,contextFor,setModelVisible,setMaximumOutputOptions,visibleGraphs:()=>[...visibility],graphOrder:()=>[...graphOrder],refreshReadouts:()=>setCursor(cursor)};
+  return {render,toggle:setVisibility,setAxes,contextFor,setModelVisible,setMaximumOutputOptions,refreshImageExportButtons,visibleGraphs:()=>[...visibility],graphOrder:()=>[...graphOrder],refreshReadouts:()=>setCursor(cursor)};
 }
 
 const countN = value => Math.max(0, Number(value) || 0);

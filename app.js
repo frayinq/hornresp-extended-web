@@ -7,6 +7,7 @@ const {createConfirmationPopover}=await import(moduleUrl('confirmation-popover.j
 const {hasUnsavedRecords,saveRecordThenClose,discardRecordThenClose,createWorkspaceLeaveGuard}=await import(moduleUrl('record-close-policy.js'));
 const {openRoomLibrary,saveImportedRoomProfile,saveRoomProfile,ROOM_LIBRARY_KEY}=await import(moduleUrl('room-library.js'));
 const {GRAPH_CATALOG}=await import(moduleUrl('graph-catalog.js'));
+const {graphImageResponseKey,isGraphImageResponseReady}=await import(moduleUrl('graph-image-export.js'));
 const {auditInspectorFormat}=await import(moduleUrl("format-audit.js"));
 const {RANGE_RULES_KEY,normalizeGraphRangeRules}=await import(moduleUrl('graph-range-rules.js'));
 const {GRAPH_STANDARD,normalizePrecision,graphQuantity,clampGraphAxis,anchoredAxisBounds}=await import(moduleUrl('graph-standard.js'));
@@ -98,6 +99,7 @@ let editor, plots, renderSchematic, getTopologyDiagram, getClassicTopologyDiagra
 let requested, calculating = false, stateRevision = 0, initializing=true;
 let roomGain=null, fileActions, webMenu, loadingRecord=false, newPending=false, recordTabUI;
 let compareUI,buildComparisonResult,compareVersion=0,inlineCompareTimer;
+let paintedGraphImageResponseKey=null;
 const inlineCompare={id:'tab-strip-compare',enabled:false,initialized:false,selectedIds:[],hasPlot:false};
 const inFlightRecordSolves=new WeakMap();
 const tabs=[];
@@ -714,6 +716,20 @@ function selectionFor(ids){
   return [...new Set(Array.isArray(ids)?ids:[])].filter(id=>live.has(id));
 }
 function inlineGraphs(){return inlineCompare.enabled && !!activeTab() && activeTab().kind!=='comparison';}
+function currentGraphImageResponseKey(){
+  const tab=activeTab();
+  if(!tab)return null;
+  const comparison=inlineGraphs()?inlineCompare:tab.kind==='comparison'?tab:null;
+  const records=comparison
+    ?selectionFor(comparison.selectedIds).map(id=>tabs.find(t=>t.id===id)).map(t=>[t.id,t.generation||0,visibleTabName(t)])
+    :[[tab.id,tab.generation||0]];
+  return graphImageResponseKey({viewId:comparison?.id??tab.id,comparisonVersion:comparison?compareVersion:null,
+    records,bandKey:bandKey(),maximumOutputOptions});
+}
+function graphImageResponseReady(){
+  return isGraphImageResponseReady(paintedGraphImageResponseKey,currentGraphImageResponseKey(),$('calculation-indicator').dataset.active==='true');
+}
+
 function scheduleInlineComparison(delay=0){
   clearTimeout(inlineCompareTimer);
   if(!inlineGraphs())return;
@@ -810,9 +826,10 @@ async function runComparison(tab){
   }
   const results=[],failures=[];
   const signature=JSON.stringify([key,maximumOutputOptions,selected.map(t=>[t.id,t.generation||0,visibleTabName(t)])]);
+  const imageKey=currentGraphImageResponseKey();
   if(tab.comparisonResult?.signature===signature){
     const {out,count,singleLabel}=tab.comparisonResult;
-    showComparison(tab,out,count,[],singleLabel);
+    showComparison(tab,out,count,[],singleLabel,imageKey);
     return;
   }
   update('Preparing '+selected.length+' records…');
@@ -840,7 +857,7 @@ async function runComparison(tab){
       for(const other of [...tabs,inlineCompare]) if(other!==tab)other.comparisonResult=null;
       tab.comparisonResult={signature,out,count:results.length,singleLabel};
     }
-    showComparison(tab,out,results.length,failures,singleLabel);
+    showComparison(tab,out,results.length,failures,singleLabel,imageKey);
   }catch(e){
     if(!valid())return;
     if(inline)inlineCompare.hasPlot=false;
@@ -849,10 +866,12 @@ async function runComparison(tab){
     update(message,true);status(inline?message:'Comparison needs attention.',true);
   }finally{if(valid())showCalculating(false);}
 }
-function showComparison(tab,out,count,failures=[],singleLabel=null){
+function showComparison(tab,out,count,failures=[],singleLabel=null,imageKey=null){
   const inline=tab===inlineCompare;
   if(inline)inlineCompare.hasPlot=true;
+  paintedGraphImageResponseKey=null;
   plots.render(out);restorePendingGraphView(true);
+  paintedGraphImageResponseKey=failures.length?null:imageKey;
   if(!inline)updateComparePanel(tab,failures.length?failures.join(' '):'Comparing '+count+' records.',!!failures.length);
   $('warnings').textContent=[...(out.warnings||[]),...(inline?failures:[])].join(' ');
   $('warnings').hidden=!$('warnings').textContent;
@@ -979,7 +998,11 @@ function showResult(result){
   if(!current?.stockReadOnly)editor?.setImpedanceMinimum(minimum);
   if(inlineGraphs())return;
   const shown=roomResponseView(maximumOutputView(result,maximumOutputOptions,current),roomGain);
+  const imageKey=currentGraphImageResponseKey();
+  paintedGraphImageResponseKey=null;
   plots.render(shown);restorePendingGraphView(true);
+  paintedGraphImageResponseKey=imageKey;
+  plots.refreshImageExportButtons();
   $('welcome').hidden=true;
   const warnings=[...(shown.warnings||[])];
   if(current?.stockReadOnly) warnings.unshift('Stock Hornresp record is open for calculation only; this layout is not editable in the wizard.');
@@ -1060,6 +1083,7 @@ function changedImpl(state,{estimateOnly=false,autoDepthFit=null,autoDepthFailur
 }
 function showCalculating(active) {
   $('calculation-indicator').dataset.active=String(active);
+  plots?.refreshImageExportButtons();
 }
 function queueSimulation() {
   if (!current) return;
@@ -1698,6 +1722,7 @@ createWebContextMenu({
     const tab=selected.length===1?tabs.find(t=>t.id===selected[0]):activeTab();
     return {...graph,recordName:responseExportName(),recordNotes:selected.length>1||tab?.kind==='comparison'?'':tab?.comments??''};
   },
+  canExportGraphImage:(_panel,graph)=>graph.rewGraph||graphImageResponseReady(),
   canSendToRew:(_panel,graph)=>rewCurves(graph).length>0,
   canExportCurve:graph=>{try{return curveFiles(graph).length>0;}catch{return false;}},
   exportCurve:graph=>{
@@ -1820,6 +1845,7 @@ async function initialize() {
     buildComparisonResult=compareCurves.buildComparisonResult;
     plots=visuals.createPlots($('plots'),{
       modelTile:$('system-model-pane'),settingsTrigger:$('open-graph-settings'),
+      getImageExportReady:graphImageResponseReady,
       getRemember:()=>rememberGraphVisibility,setRemember:setRememberGraphs,getSyncTrace:()=>syncTraceEnabled,setSyncTrace:on=>{syncTraceEnabled=!!on;saveLocal(syncTraceKey,String(syncTraceEnabled));plots?.setAxes(graphAxes);},resetAxes:()=>applyGraphAxes({}),getRangeRules:()=>graphRangeRules,setRangeRules:updateGraphRangeRules,getFrequencyLimits:()=>mainGraphFrequencyLimits(sub10Enabled),getValueFormat:()=>graphValueFormat,getGraphPrecision:()=>graphPrecisionSettings,
       initialVisibility:readGraphVisibility(),onVisibilityChange:storeGraphVisibility,initialOrder:readGraphOrder(),onOrderChange:storeGraphOrder,onAxesChange:applyGraphAxes,onMaximumOutputChange:changeMaximumOutput,
       editAxes:(panel,unit,returnFocus,axisOnly=null)=>showGraphAxes({

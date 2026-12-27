@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {GRAPH_IMAGE_VIEWBOX,graphImageDimensions,graphImageFilename,graphImagePlotBox,graphImageWrapText,legendLayout,selectedGraphTraceIds} from '../graph-image-export.js';
+import {GRAPH_IMAGE_VIEWBOX,graphImageDimensions,graphImageFilename,graphImagePlotBox,graphImageWrapText,legendLayout,selectedGraphTraceIds,graphImageResponseKey,isGraphImageResponseReady} from '../graph-image-export.js';
 
 test('1080p and 4K use one 16:9 composition with exactly doubled pixel dimensions',()=>{
  const hd=graphImageDimensions('1080p'),uhd=graphImageDimensions('4K');
@@ -65,4 +65,45 @@ test('export includes only currently checked, visible, enabled, and painted trac
  const exporter=readFileSync(new URL('../graph-image-export.js',import.meta.url),'utf8');
  assert.match(exporter,/if\(!selected.has\(traceKey\(mark\)\)\)mark.remove\(\)/);
  assert.match(exporter,/traceKeysAndColors\(source,graph,win,selected\)/);
+});
+
+
+test('image readiness tracks the actual rendered comparison view, requested order, revisions, and generation',()=>{
+ const options={enabled:false},recordA=['a',1,'A'],recordB=['b',1,'B'];
+ const base={viewId:'compare',comparisonVersion:2,records:[recordA],bandKey:'10-2000',maximumOutputOptions:options};
+ const key=graphImageResponseKey(base);
+ const next=overrides=>graphImageResponseKey({...base,...overrides});
+ assert.equal(isGraphImageResponseReady(null,key,false),false);
+ assert.equal(isGraphImageResponseReady(key,key,true),false);
+ assert.equal(isGraphImageResponseReady(key,key,false),true);
+ for(const change of [
+   {records:[recordB]}, {records:[recordA,recordB]}, {records:[['a',2,'A']]},
+   {records:[['a',1,'Renamed A']]}, {comparisonVersion:3}, {bandKey:'20-2000'},
+   {maximumOutputOptions:{enabled:true}}, {viewId:'a',comparisonVersion:null,records:[['a',1]]}
+ ])assert.equal(isGraphImageResponseReady(key,next(change),false),false);
+ const newKey=next({comparisonVersion:3,records:[recordB]});
+ assert.equal(isGraphImageResponseReady(key,newKey,true),false);
+ assert.equal(isGraphImageResponseReady(newKey,newKey,false),true);
+ const ordered=next({records:[recordA,recordB]});
+ assert.equal(isGraphImageResponseReady(ordered,next({records:[recordB,recordA]}),false),false);
+ assert.equal(graphImageResponseKey({...base,records:[]}),null);
+ assert.equal(isGraphImageResponseReady(null,null,false),false);
+});
+
+test('both PNG menu paths recheck rendered-response readiness, with independent Studio images',()=>{
+ const app=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+ const menu=readFileSync(new URL('../web-context-menu.js',import.meta.url),'utf8');
+ const visuals=readFileSync(new URL('../visuals.js',import.meta.url),'utf8');
+ // A pending comparison has a new version immediately, not after its timer.
+ assert.match(app,/\+\+compareVersion;\s*if\(delay\)\{showCalculating\(true\)/);
+ // Partial/failed comparisons never certify the selected response; a
+ // replacement is certified only AFTER render succeeds.
+ assert.match(app,/const imageKey=currentGraphImageResponseKey\(\);\s*if\(tab.comparisonResult/);
+ assert.match(app,/showComparison\(tab,out,results.length,failures,singleLabel,imageKey\)/);
+ assert.match(app,/paintedGraphImageResponseKey=null;\s*plots.render\(out\);restorePendingGraphView\(true\);\s*paintedGraphImageResponseKey=failures.length\?null:imageKey;/);
+ assert.match(app,/canExportGraphImage:\(_panel,graph\)=>graph.rewGraph\|\|graphImageResponseReady\(\)/);
+ assert.match(menu,/if\(!canExportGraphImage\(panel,live\)\)throw new Error[\s\S]*?downloadGraphImage\(panel,live,resolution\)/);
+ assert.match(menu,/,!canExportGraphImage\(panel,graph\)\)\)/);
+ assert.match(menu,/downloadCurrentGraph\(panel,button.dataset.graphImageResolution\)/);
+ assert.match(visuals,/item\.paintedAxes[\s\S]*?getImageExportReady\(\)[\s\S]*?button\.disabled=!ready/);
 });

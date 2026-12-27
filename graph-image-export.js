@@ -22,6 +22,17 @@ function viewBox(svg){
   return b&&finitePositive(b.width)&&finitePositive(b.height)?Array.from([b.x,b.y,b.width,b.height]):null;
 }
 export function canDownloadGraphImage(panel,graph){return !!viewBox(plotSvg(panel))&&(!graph||typeof graph.renderForImage==='function');}
+// Identify the response that was actually painted, independently of current
+// controls. In Compare, the version covers debounced/cancelled requests and
+// the ordered records and generations cover selection and parameter edits.
+export function graphImageResponseKey({viewId,comparisonVersion=null,records=[],bandKey,maximumOutputOptions}={}){
+  if(!viewId||!records.length)return null;
+  return JSON.stringify([viewId,comparisonVersion,records,bandKey,maximumOutputOptions]);
+}
+export function isGraphImageResponseReady(renderedKey,currentKey,calculating=false){
+  return !calculating&&renderedKey!==null&&renderedKey!==undefined&&renderedKey===currentKey;
+}
+
 
 export function graphImageDimensions(resolution){
   const size=GRAPH_IMAGE_SIZES[resolution];

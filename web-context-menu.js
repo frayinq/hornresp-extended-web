@@ -71,7 +71,7 @@ export function createWebContextMenu({
   doc=document, run=()=>{}, setStatus=()=>{}, workspaceState=()=>({}),
   selectRecordTab=()=>{},renameRecordTab=()=>{},editRecordTab=()=>{},
   describeGraph=()=>null, editGraphAxes=()=>{}, resetGraphAxis=()=>{}, resetSharedFrequency=null, hideGraph=()=>{},
-  canSendToRew=()=>false, sendToRew=()=>{}, canExportCurve=()=>false, exportCurve=()=>{}, downloadGraphCsv=()=>{}
+  canSendToRew=()=>false, sendToRew=()=>{}, canExportCurve=()=>false, exportCurve=()=>{}, downloadGraphCsv=()=>{}, canExportGraphImage=()=>true
 }={}) {
   const win=doc.defaultView;
   const surface=createMenuSurface(doc,{className:"hr-context"}),menu=surface.element;
@@ -186,6 +186,7 @@ export function createWebContextMenu({
   async function downloadCurrentGraph(panel,resolution){
     const live=graphFor(panel);
     if(!live||!canDownloadGraphImage(panel,live))throw new Error('No rendered graph is available to download.');
+    if(!canExportGraphImage(panel,live))throw new Error('Wait for a complete calculation of the selected response before exporting an image.');
     result('Downloaded '+await downloadGraphImage(panel,live,resolution)+'.');
   }
   function graphActions(panel,axis) {
@@ -219,7 +220,7 @@ export function createWebContextMenu({
     if(graph&&canDownloadGraphImage(panel,graph)){
       rows.push(line,...['1080p','4K'].map(resolution=>make('Download PNG ('+resolution+')',async()=>{
         await downloadCurrentGraph(panel,resolution);
-      })));
+      },!canExportGraphImage(panel,graph))));
     }
     if(graph?.canHide!==false)rows.push(line,make('Hide this graph',()=>hideGraph(panel)));
     return [name,rows];
