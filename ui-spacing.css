@@ -1543,6 +1543,10 @@ html .hr-room-library button.hr-library-favourite{
  display:inline-grid;place-items:center;flex:none;width:1.5rem;height:1.5rem;min-width:1.5rem;min-height:0;
  padding:0;border:1px solid transparent;border-radius:var(--hr-control-radius);box-shadow:none;background:transparent;color:var(--hr-format-secondary,var(--ink));margin-inline-start:auto;cursor:pointer
 }
+/* The driver's existing source badge owns the flexible gap. Keep the
+   heart next to it instead of creating a second expanding margin, so the
+   source badge always sits at the same trailing edge of every list row. */
+html .hr-driver-library .hr-driver-picker-list:not(.hr-library-tiles) .hr-driver-picker-option>button.hr-library-favourite{margin-inline-start:0}
 html .hr-room-library button.hr-library-favourite:hover{background:var(--hr-theme-button-hover,var(--surface));border-color:var(--line)}
 html .hr-room-library button.hr-library-favourite:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
 .hr-library-favourite svg{width:1rem;height:1rem;display:block;fill:none}
