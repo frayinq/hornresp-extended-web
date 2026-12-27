@@ -8,8 +8,8 @@ const groups=groupDriverSeries(rows);
 const ulti=groups.find(g=>g.name==='Dayton Audio Ultimax');
 const sundown=groups.find(g=>g.name==='Sundown Audio X');
 test('grouped series merges verified generations and sizes while individual model families and exact measurements are preserved',()=>{
- assert.equal(groups.flatMap(g=>g.variants).length,95);
- assert.equal(new Set(groups.flatMap(g=>g.variants).map(e=>e.name)).size,95);
+ assert.equal(groups.flatMap(g=>g.variants).length,79);
+ assert.equal(new Set(groups.flatMap(g=>g.variants).map(e=>e.name)).size,79);
  assert.equal(ulti.variants.length,11);
  assert.equal(groupDriverEntries(ulti.variants).length,10);
  assert.equal(sundown.variants.length,2);

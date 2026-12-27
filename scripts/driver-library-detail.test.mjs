@@ -4,7 +4,7 @@ import {BUNDLED_DRIVERS} from '../bundled-drivers.js';
 import {driverLibraryDetails} from '../driver-library-detail.js';
 const field=(rows,key)=>rows.find(r=>r.key===key);
 test('selected bundled driver summaries use native driver inferences without changing the source',()=>{
-  const driver=BUNDLED_DRIVERS.find(x=>x.name==="dayton mx15");
+  const driver=BUNDLED_DRIVERS.find(x=>x.name==="Dayton MX15 D2 (Series)");
   const before=JSON.stringify(driver),summary=driverLibraryDetails({...driver,builtIn:true});
   assert.equal(summary.source,"Bundled driver");assert.equal(summary.name,driver.name);assert.equal(summary.sle,true);
   for(const key of ['Fs','Qts','Vas'])assert.equal(field(summary.primary,key).inferred,true);

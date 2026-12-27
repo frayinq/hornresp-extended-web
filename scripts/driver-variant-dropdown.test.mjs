@@ -15,9 +15,9 @@ test('variant labels never repeat family/alias, SLE is data-driven, identical co
  const reversed=driverVariantChoices([...items].reverse());
  assert.deepEqual(new Map(rows.map(r=>[r.key,r.set])),new Map(reversed.map(r=>[r.key,r.set])));
  assert.ok(rows.every(r=>!/source|brand|model/i.test(r.label)));
- const mx=BUNDLED_DRIVERS.filter(e=>['dayton mx15','Dayton MX15 D2 (Series)','Dayton MX15-22'].includes(e.name)).map(e=>({...enrichBundledDriver(e),builtIn:true}));
+ const mx=BUNDLED_DRIVERS.filter(e=>['Dayton MX15 D2 (Series)','Dayton MX15-22'].includes(e.name)).map(e=>({...enrichBundledDriver(e),builtIn:true}));
  const variants=driverVariantChoices(mx);
- assert.deepEqual(variants.map(v=>[v.label,v.sle]),[['D2 · Wiring unknown',true],['D2 · Series',true],['D2 · Wiring unknown',false]]);
+ assert.deepEqual(variants.map(v=>[v.label,v.sle]),[['D2 · Series',true],['D2 · Wiring unknown',false]]);
  assert.ok(variants.every(v=>!v.set));
  assert.equal(pluralCount(1,'model'),'1 model');assert.equal(pluralCount(1,'measurement'),'1 measurement');
  assert.equal(pluralCount(0,'model'),'0 models');assert.equal(pluralCount(2,'measurement'),'2 measurements');

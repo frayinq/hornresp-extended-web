@@ -1,33 +1,5 @@
 // Verified manufacturer identity and explicit missing specifications. Keys are immutable original bundled data-set names.
 export const BUNDLED_DRIVER_METADATA=Object.freeze({
-  "250-8a": {
-    "brand": "the box",
-    "model": "10-250/8-A",
-    "size": "10",
-    "coil": "S8",
-    "evidence": "https://images.thomann.de/pics/atg/atgdata/document/manual/193262_en_online.pdf",
-    "note": "Exact abbreviated model, Re 5.8, Rms 1.9, Le 0.9 match official manual; BL14.3 and Cms0.20 close. Preserve original values.",
-    "missingSpecs": {},
-    "sourceModel": "10-250/8-A"
-  },
-  "alibaba dsounds ferrite 10": {
-    "note": "No unique manufacturer model established; preserve label; leave brand/model/coil unverified.",
-    "missingSpecs": {},
-    "brand": "",
-    "model": "alibaba dsounds ferrite 10"
-  },
-  "alibaba dsounds neo 8": {
-    "note": "No unique manufacturer model established; preserve label; leave brand/model/coil unverified.",
-    "missingSpecs": {},
-    "brand": "",
-    "model": "alibaba dsounds neo 8"
-  },
-  "alibaba dsounds neo 10": {
-    "note": "No unique manufacturer model established; preserve label; leave brand/model/coil unverified.",
-    "missingSpecs": {},
-    "brand": "",
-    "model": "alibaba dsounds neo 10"
-  },
   "BC 8FMB51_16O": {
     "brand": "B&C Speakers",
     "model": "8FMB51",
@@ -147,24 +119,6 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
         "evidence": "https://daytonaudio.vortxhosting.com/product/1792/mx12-22-12-max-x-high-excursion-dvc-subwoofer-2-ohms-per-coil"
       }
     }
-  },
-  "dayton mx15": {
-    "brand": "Dayton Audio",
-    "model": "Max-X",
-    "size": "15",
-    "coil": "D2",
-    "sourceModel": "MX15-22",
-    "evidence": "https://www.daytonaudio.com/product/1793/mx15-22-15-max-x-high-excursion-dvc-subwoofer-2-ohms-per-coil",
-    "note": "Alias matches MX15-22 by Sd 819.8, Re 3.99, Bl 20.5 versus 20.6, Cms .152 versus .16 mm/N and Xmax 19. Distinct SLE-adjusted parameter record, not merged. No explicitly labeled measurement wiring.",
-    "missingSpecs": {
-      "diameter": {
-        "value": 39.1668,
-        "unit": "cm",
-        "definition": "Overall outside frame diameter, manufacturer 15.42 inches",
-        "evidence": "https://www.daytonaudio.com/product/1793/mx15-22-15-max-x-high-excursion-dvc-subwoofer-2-ohms-per-coil"
-      }
-    },
-    "preferredSource": "https://www.daytonaudio.com/images/resources/295-168--dayton-audio-mx15-22-spec-sheet.pdf"
   },
   "Dayton MX15 D2 (Series)": {
     "brand": "Dayton Audio",
@@ -572,15 +526,6 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
     "revision": "II",
     "revisionOrder": 2
   },
-  "db318": {
-    "brand": "Deaf Bonce",
-    "model": "DB-318",
-    "size": "18",
-    "evidence": "https://www.manualslib.com/manual/1206982/Alphard-Db-310-D1.html",
-    "note": "Manufacturer manual copy identifies DB-318 D1/D2; exact variant unverified.",
-    "missingSpecs": {},
-    "sourceModel": "DB-318"
-  },
   "DD 610F": {
     "brand": "DD Audio",
     "model": "610f",
@@ -607,24 +552,6 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
     "note": "Manufacturer DDX lineup video lists DDX-15. Dealer https://shop.singhelectronics.ca/skar-audio-ddx-15-15-1000w-rms-car-subwoofer/ lists D2/D4; D4 BL32.3 close to 32.44, Sd804 and Xmax15 match both; Re differs from D4 database, variant unverified.",
     "missingSpecs": {},
     "sourceModel": "DDX-15"
-  },
-  "Default Driver": {
-    "note": "Generic simulation starter, not manufacturer model.",
-    "missingSpecs": {},
-    "brand": "",
-    "model": "Default Driver"
-  },
-  "dtx": {
-    "note": "DTX Dreamsicle 15 may be plausible, manufacturer https://directronix.net/products/dtx-dreamsicle-15-subwoofer quotes 38mm one-way; generic label and insufficient matching T/S prevent exact model/coil assignment.",
-    "missingSpecs": {},
-    "brand": "",
-    "model": "dtx"
-  },
-  "ebay 8": {
-    "note": "Marketplace label; no unique identity.",
-    "missingSpecs": {},
-    "brand": "",
-    "model": "ebay 8"
   },
   "Eminence BETA-8A": {
     "brand": "Eminence",
@@ -655,12 +582,6 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
     "missingSpecs": {},
     "sourceModel": "Sovereign 8-225",
     "preferredSource": "https://www.fane-international.com/downloads/FANE-SOVEREIGN-8225-DS141117.pdf"
-  },
-  "ghost 10": {
-    "note": "Ambiguous generic label; no matching technical manufacturer record identified.",
-    "missingSpecs": {},
-    "brand": "",
-    "model": "ghost 10"
   },
   "GRS 8PR-8": {
     "brand": "GRS",
@@ -697,27 +618,6 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
     "evidence": "https://www.parts-express.com/pedocs/specs/Spec%20Sheets/292-820--grs-12sw-4he-spec-sheet.pdf",
     "missingSpecs": {},
     "sourceModel": "12SW-4HE"
-  },
-  "indy evo 8": {
-    "brand": "Bassface",
-    "model": "Indy EVO",
-    "size": "8",
-    "coil": "D2",
-    "evidence": "https://bassfacecaraudio.co.uk/product/indy-evo82-8-20cm-2x2ohm-dvc-deep-bass-plus-subwoofer-750w-rms-sealedported-enclosures/indyevo82",
-    "note": "Manufacturer datasheet mirror https://incarnav.co.uk/Bassface/IndyEVO82_Datasheet.pdf has Re3.81, Sd188.69, BL15.155, Mmd88.119 exactly; nominal 2+2. Wiring not explicitly labeled; catalog Xmax retained.",
-    "missingSpecs": {},
-    "sourceModel": "Indy EVO8/2",
-    "preferredSource": "https://incarnav.co.uk/Bassface/IndyEVO82_Datasheet.pdf"
-  },
-  "indy evo 12": {
-    "brand": "Bassface",
-    "model": "Indy EVO",
-    "size": "12",
-    "coil": "D2",
-    "evidence": "https://bassfacecaraudio.co.uk/product/indy-evo122-12-30cm-2x2ohm-dvc-deep-bass-plus-subwoofer-1500w-rms-sealedported-enclosures/indyevo122",
-    "note": "Exact 12/2 model nominal 2x2; original 1500W agrees, no measurement wiring asserted.",
-    "missingSpecs": {},
-    "sourceModel": "Indy EVO12/2"
   },
   "Infinity Entra Two 12": {
     "brand": "Infinity",
@@ -768,22 +668,6 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
     "missingSpecs": {},
     "sourceModel": "WAF082.00",
     "preferredSource": "https://www.lavocespeakers.com/lavoce/assets/datasheets/LAVOCE_WAF082.00%20_8in_WOOFER_A.a.pdf"
-  },
-  "markaudio chr90": {
-    "brand": "Markaudio",
-    "model": "CHR-90",
-    "size": "3.5",
-    "coil": "S8",
-    "evidence": "https://www.markaudio.com/online_shop/ch/chr-90/",
-    "note": "Manufacturer's parameters Re7.80, Sd0.0085m², Xmax7 one-way, Le0.0912 exact; 3.5-inch manufacturer label.",
-    "missingSpecs": {},
-    "sourceModel": "CHR-90"
-  },
-  "Massive custom driver (1075 cm² Sd)": {
-    "brand": "",
-    "model": "Massive custom driver (1075 cm² Sd)",
-    "note": "Descriptive custom-driver label; no verified manufacturer/model, nominal size or coil. Sd and Re are not enough to derive them.",
-    "missingSpecs": {}
   },
   "Peerless SLS-P830667": {
     "brand": "Peerless",
@@ -838,52 +722,6 @@ export const BUNDLED_DRIVER_METADATA=Object.freeze({
     "note": "Exact model and parameters. Xmech 30.2 mm listed but not explicitly one-way; no overwrite.",
     "sourceModel": "XXLS-P835037",
     "missingSpecs": {}
-  },
-  "punch p1s8": {
-    "brand": "Rockford Fosgate",
-    "model": "Punch P1S4-8",
-    "evidence": "https://rockfordfosgate.com/rftech/library/2011/5_subwoofers/rfpb_p1s4-8-ts_revd.pdf",
-    "size": "8",
-    "coil": "S4",
-    "note": "2011 SVC 4Ω P1S4-8 primary sheet matches six T/S: Sd211, Le3.0, Cms0.19, Mmd85.9, Rms5.4, Bl12.4. Xmech 45.7 mm peak-to-peak (do not assume symmetric one-way travel).",
-    "missingSpecs": {
-      "diameter": {
-        "value": 22.75,
-        "unit": "cm",
-        "definition": "Outside frame/flange diameter",
-        "evidence": "https://rockfordfosgate.com/rftech/library/2011/5_subwoofers/rfpb_p1s4-8-ts_revd.pdf"
-      }
-    },
-    "sourceModel": "Punch P1S4-8"
-  },
-  "purifi ptt65x": {
-    "brand": "PURIFI",
-    "model": "PTT6.5X04-NFA-01",
-    "evidence": "https://ptt.purifi-audio.com/web/content/product.template/283/x_studio_data_sheet?download=1",
-    "size": "6.5",
-    "coil": "S4",
-    "note": "Exact Sd132.7, Cms1.04 mm/N, Rms.88, Le.38, Re3.7, Bl8.1 close to 8.04; next revision Rms .70 etc differs. Datasheet nominal 4Ω, mechanical ±14.5 mm. Stored Xmax 5 & Pmax 100 present; no overwrite.",
-    "missingSpecs": {
-      "Xmech": {
-        "value": 14.5,
-        "unit": "mm",
-        "definition": "Maximum mechanical excursion explicitly ±14.5 mm (one-way)",
-        "evidence": "https://ptt.purifi-audio.com/web/content/product.template/283/x_studio_data_sheet?download=1"
-      },
-      "diameter": {
-        "value": 17.6,
-        "unit": "cm",
-        "definition": "Outside frame/flange diameter",
-        "evidence": "https://ptt.purifi-audio.com/web/content/product.template/283/x_studio_data_sheet?download=1"
-      },
-      "depth": {
-        "value": 8.52,
-        "unit": "cm",
-        "definition": "Mounting flange to rear depth",
-        "evidence": "https://ptt.purifi-audio.com/web/content/product.template/283/x_studio_data_sheet?download=1"
-      }
-    },
-    "sourceModel": "PTT6.5X04-NFA-01"
   },
   "Reckhorn D-165i": {
     "brand": "Reckhorn",

@@ -4,8 +4,11 @@ import { BUNDLED_DRIVERS } from '../bundled-drivers.js';
 import { combinedDriverEntries, removeLocalDriverEntries, parseDriverClipboard, applyDriverToRecord } from '../desktop-file-actions.js';
 import { parseHornrespDriver, hornrespDriverDownload } from '../hornresp-driver-file.js';
 test('all bundled presets validate and stock driver exports retain their values',()=>{
-  assert.equal(BUNDLED_DRIVERS.length,95);
-  assert.equal(new Set(BUNDLED_DRIVERS.map(x=>x.name.toLowerCase())).size,95);
+  assert.equal(BUNDLED_DRIVERS.length,79);
+  assert.equal(new Set(BUNDLED_DRIVERS.map(x=>x.name.toLowerCase())).size,79);
+  // Deliberately omitted by the curated archive: no automatic restoration.
+  const excluded=["250-8a", "alibaba dsounds ferrite 10", "alibaba dsounds neo 8", "alibaba dsounds neo 10", "dayton mx15", "db318", "Default Driver", "dtx", "ebay 8", "ghost 10", "indy evo 8", "indy evo 12", "markaudio chr90", "Massive custom driver (1075 cm² Sd)", "punch p1s8", "purifi ptt65x"];
+  for(const name of excluded)assert.ok(!BUNDLED_DRIVERS.some(x=>x.name===name),name);
   for(const {driver,name} of BUNDLED_DRIVERS){
     const parsed=parseDriverClipboard(JSON.stringify(driver));
     assert.deepEqual(parsed.values,driver.values,name);
@@ -48,4 +51,13 @@ test('removing a local driver saves only local entries and reveals factory origi
 
 test('calculation-only imported records cannot silently accept a driver paste',()=>{
   assert.throws(()=>applyDriverToRecord({id:'stock',values:{},sections:{},stockReadOnly:true},BUNDLED_DRIVERS[0].driver),/editable enclosure/);
+});
+
+test('curation removes only bundled seeds; previously saved custom copies are retained',()=>{
+  const saved={name:'dayton mx15',driver:structuredClone(BUNDLED_DRIVERS.find(e=>e.name==='Dayton MX15 D2 (Series)').driver),builtIn:false};
+  const before=JSON.stringify(saved);
+  const rows=combinedDriverEntries(BUNDLED_DRIVERS,[saved]);
+  assert.equal(rows.length,80);
+  assert.deepEqual(rows.find(e=>e.name===saved.name),saved);
+  assert.equal(JSON.stringify(saved),before);
 });

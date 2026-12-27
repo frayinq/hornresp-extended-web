@@ -67,9 +67,9 @@ test('audit manifest covers every original key and verified variants group witho
  const groups=groupDriverEntries(entries);
  assert.equal(groups.flatMap(g=>g.variants).length,BUNDLED_DRIVERS.length);
  const mx=groups.find(g=>g.variants.some(v=>v.name==='Dayton MX15 D2 (Series)'));
- assert.equal(mx.variants.length,3);
- assert.deepEqual(new Set(mx.variants.map(v=>v.name)),new Set(['dayton mx15','Dayton MX15 D2 (Series)','Dayton MX15-22']));
- assert.equal(driverLibraryMetadata(mx.variants.find(v=>v.name==='dayton mx15')).wiring,undefined);
+ assert.equal(mx.variants.length,2);
+ assert.deepEqual(new Set(mx.variants.map(v=>v.name)),new Set(['Dayton MX15 D2 (Series)','Dayton MX15-22']));
+ assert.equal(driverLibraryMetadata(mx.variants.find(v=>v.name==='Dayton MX15-22')).wiring,undefined);
  assert.equal(driverLibraryMetadata(mx.variants.find(v=>v.name==='Dayton MX15 D2 (Series)')).wiring,'series');
  for(const entry of entries){
    const m=driverLibraryMetadata(entry);

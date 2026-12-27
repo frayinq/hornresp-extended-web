@@ -18,12 +18,12 @@ test('only complete finite circuit parameters qualify; zeros are allowed for ReP
 });
 test('all actual bundled SLE drivers visibly identified; local names and false suffixes handled without edits',()=>{
  const valid=BUNDLED_DRIVERS.filter(d=>hasSemiInductanceParameters(d.driver.hornrespDriver.extra));
- assert.equal(valid.length,5);
+ assert.equal(valid.length,4);
  for(const entry of BUNDLED_DRIVERS)assert.equal(/ · SLE$/i.test(driverPickerLabel(entry)),valid.includes(entry),entry.name);
  assert.deepEqual(BUNDLED_DRIVERS.filter(d=>driverPickerMatchesQuery(d,"SLE")),valid);
  assert.ok(BUNDLED_DRIVERS.every(d=>!d.name.endsWith(" - [SLE]")&&d.driver.hornrespDriver.name===d.name));
- const hidden=valid.find(d=>d.name==='dayton mx15');
- assert.equal(driverPickerLabel(hidden),'dayton mx15 · SLE');
+ const hidden=valid.find(d=>d.name==='Dayton MX15 D2 (Series)');
+ assert.equal(driverPickerLabel(hidden),'Dayton MX15 D2 (Series) · SLE');
  const local={name:'Private driver',driver:fresh(0)};
  const tagged={name:'Private driver - [SLE]',driver:fresh(0)};
  const wrong={name:'Invalid - [SLE]',driver:fresh(1)};delete wrong.driver.hornrespDriver.extra.Ke;

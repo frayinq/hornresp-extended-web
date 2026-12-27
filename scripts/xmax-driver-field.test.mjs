@@ -4,7 +4,7 @@ import {driverXmax,setDriverXmax,driverXmech,setDriverXmech,cleanHornrespDriverD
 import {driverClipboardRecord,applyDriverToRecord} from "../desktop-file-actions.js";
 import {BUNDLED_DRIVERS} from "../bundled-drivers.js";
 test("one-way Xmax is optional driver data and uses native driver file metadata",()=>{
-  const d={id:"th",values:{...BUNDLED_DRIVERS[0].driver.values},sections:{}};
+  const d={id:"th",values:{...BUNDLED_DRIVERS.find(d=>d.name==="BC 8FMB51_16O").driver.values},sections:{}};
   assert.equal(driverXmax(d),undefined);
   setDriverXmax(d,12.5);
   assert.equal(driverXmax(d),12.5);
@@ -13,13 +13,13 @@ test("one-way Xmax is optional driver data and uses native driver file metadata"
   assert.equal(driverXmax(parseHornrespDriver(text)),12.5);
   const clipboard=driverClipboardRecord(d);
   assert.equal(driverXmax(applyDriverToRecord(d,clipboard)),12.5);
-  assert.equal(driverXmax(applyDriverToRecord(d,BUNDLED_DRIVERS[0].driver)),5);
+  assert.equal(driverXmax(applyDriverToRecord(d,BUNDLED_DRIVERS.find(d=>d.name==="BC 8FMB51_16O").driver)),5.5);
   setDriverXmax(d,null);assert.equal(driverXmax(d),undefined);
   assert.throws(()=>setDriverXmax(d,0));
 });
 
 test("Xmech is independent Extended metadata, preserved in projects and driver presets but omitted from native TXT",()=>{
-  const d={id:"th",values:{...BUNDLED_DRIVERS[0].driver.values},sections:{}};
+  const d={id:"th",values:{...BUNDLED_DRIVERS.find(d=>d.name==="BC 8FMB51_16O").driver.values},sections:{}};
   setDriverXmax(d,12.5);setDriverXmech(d,30);
   assert.equal(driverXmech(d),30);assert.equal(driverXmax(d),12.5);
   const copy=JSON.parse(JSON.stringify(d));

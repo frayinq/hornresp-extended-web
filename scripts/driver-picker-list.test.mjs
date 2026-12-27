@@ -4,9 +4,9 @@ import {BUNDLED_DRIVERS} from '../bundled-drivers.js';
 import {driverPickerRow,createDriverPickerList} from '../driver-picker-list.js';
 const valid=BUNDLED_DRIVERS.filter(d=>driverPickerRow(d).sle);
 test('badge is based on data and separate from the name, including unlabeled bundled and local drivers',()=>{
- assert.equal(valid.length,5);
- const d=valid.find(x=>x.name==='dayton mx15');
- assert.deepEqual(driverPickerRow(d),{name:'dayton mx15',sle:true});
+ assert.equal(valid.length,4);
+ const d=valid.find(x=>x.name==='Dayton MX15 D2 (Series)');
+ assert.deepEqual(driverPickerRow(d),{name:'Dayton MX15 D2 (Series)',sle:true});
  assert.deepEqual(driverPickerRow({...d,name:'Saved custom - [SLE]'}),{name:'Saved custom - [SLE]',sle:true});
  assert.deepEqual(driverPickerRow({name:'Invalid - [SLE]',driver:{hornrespDriver:{extra:{SemiInductance:1}}}}),{name:'Invalid - [SLE]',sle:false});
 });
@@ -30,7 +30,7 @@ test('listbox selects and preserves visible active descendant, keyboard navigati
   const box=createDriverPickerList(new Node(),'Stored drivers');
   box.setRows(BUNDLED_DRIVERS,0);assert.equal(box.selectedIndex,0);
   assert.equal(box.element.attrs.role,'listbox');
-  assert.equal(box.element.children.filter(o=>o.children.length===2).length,5);
+  assert.equal(box.element.children.filter(o=>o.children.length===2).length,4);
   box.element.dispatchEvent({type:'keydown',key:'End',preventDefault(){}});
   assert.equal(box.selectedIndex,BUNDLED_DRIVERS.length-1);
   assert.ok(box.element.scrollTop>0);
