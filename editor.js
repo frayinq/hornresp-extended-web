@@ -1,7 +1,7 @@
 const {joinedValueField,experimentalWarning}=await import(new URL("./format-components.js"+new URL(import.meta.url).search,import.meta.url));
 const {formatNumericField,exactNumericField,normalAdjustmentFloor,duringNumericAdjustment,numericAdjustmentActive}=await import(new URL("./numeric-field-format.js"+new URL(import.meta.url).search,import.meta.url));
 const {roomCategory,appliedRoomProfileState,readRoomProfiles}=await import(new URL("./room-library.js"+new URL(import.meta.url).search,import.meta.url));
-const {enclosureInputSpec,enclosureValueProblem,enclosureParamVisible,showParam}=await import(new URL("./enclosure-validation.js"+new URL(import.meta.url).search,import.meta.url));
+const {enclosureInputSpec,enclosureValueProblem,enclosureParamVisible,showParam,positiveGeometryValue}=await import(new URL("./enclosure-validation.js"+new URL(import.meta.url).search,import.meta.url));
 export {enclosureInputSpec,enclosureValueProblem,enclosureParamVisible};
 const {createLatestSliderCommit}=await import(new URL("./latest-slider-commit.js"+new URL(import.meta.url).search,import.meta.url));
 const {time:perfTime}=await import(new URL("./perf-debug.js"+new URL(import.meta.url).search,import.meta.url));
@@ -308,7 +308,7 @@ export function newEditorRecord(template, system="metric") {
   for(const rows of Object.values(record.sections)){
     for(const row of rows){
       for(const [key,unit] of [["a","cm2"],["b","cm2"],["l","cm"]])
-        row[key]=roundStartingDimension(row[key],unit,system,.0001,1e7);
+        row[key]=roundStartingDimension(row[key],unit,system,key==="l"?.0001:1,1e7);
     }
   }
   // Fresh designs use a direct horn throat; a chamber can be added explicitly.
@@ -738,11 +738,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const max = p.max == null ? undefined : Number(p.max);
     const bounds = [
       min != null && ("Minimum " + fmt(f(min),6)),
+      p.positiveMin!=null && ("Positive minimum " + fmt(f(p.positiveMin),6)),
       max != null && ("Maximum " + fmt(f(max),6))
     ].filter(Boolean).join("; ");
     // Units and bounds remain in the field itself and validation. The
     // generic slider controls are documented in Keyboard shortcuts.
-    const tip=p.tip||"";
+    const tip=(p.tip||"")+(p.positiveMin!=null?" Enter zero only for the closed port, otherwise at least "+fmt(f(p.positiveMin),6)+" "+unit+".":"");
     const box = tipControl(parent,p.label,tip);
     box.row.classList.add("editor-numeric-field");
     if(p.advancedOnly)box.row.dataset.advancedOnly="true";
@@ -801,7 +802,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     const deferGestureCommit=()=>experimentalControls()&&!draft&&template(active)?.family==="direct";
     function setSliderValue(x) {
       if(p.readOnly||p.autoDepth||!Number.isFinite(x))return;
-      const raw=int?Math.round(x):x===options.min?min:x===options.max?max:x/factor;
+      const raw=positiveGeometryValue(int?Math.round(x):x===options.min?min:x===options.max?max:x/factor,p.positiveMin);
       if(!Number.isFinite(raw))return;
       const problem=p.validate?.(raw);
       if(problem){alignSlider(exact);setStatus(problem);return;}
@@ -949,7 +950,8 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       if(p.autoDepth||p.readOnly)return;
       if (n.value === textShown) return;
       const x=n.valueAsNumber;
-      const raw = int ? x : x === f(min) ? min : x === f(max) ? max : x / factor;
+      const entered = int ? x : x === f(min) ? min : x === f(max) ? max : x / factor;
+      const raw=positiveGeometryValue(entered,p.positiveMin);
       if (!n.checkValidity() || !Number.isFinite(raw)) { n.reportValidity(); return; }
       if ((min!=null && raw<min) || (max!=null && raw>max)) {
         n.setCustomValidity(bounds || "Enter a value in range.");
@@ -957,7 +959,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       }
       const problem=p.validate?.(raw);
       if(problem){n.setCustomValidity(problem);n.reportValidity();return;}
-      exact = raw; textShown = n.value;
+      exact = raw; textShown = n.value=raw===entered?n.value:display(raw);
       alignSlider(raw);
       commit(raw);
     };
@@ -1015,7 +1017,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         }
         fallback=scratch.values;
       }
-      const spec=usesPairedHornChambers(model)?{...dimensionSpec,min:.001}:dimensionSpec;
+      const spec=usesPairedHornChambers(model)?{...dimensionSpec,min:Math.max(dimensionSpec.min??0,.001)}:dimensionSpec;
       return chamberVolumeResize(p.key,state.values,v,spec,next=>{
         const shadow={...state,values:next};
         return enclosureValueProblem(model,shadow,p,v)||enclosureValueProblem(model,shadow,nativeDimension,next[dimension]);
@@ -1232,8 +1234,8 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         // Only a truly free whole-path end can be resized by this operation.
         // Shared stations keep their existing values, including stepped anchors.
         if(start===0&&end===rows.length){
-          if(info.editStart)numeric(panel,{label:"S"+offset+" area",unit:"cm2",min:.0001,max:1e7},startArea??info.startArea,v=>{startArea=v;},false);
-          if(info.editEnd)numeric(panel,{label:"S"+(offset+end)+" area",unit:"cm2",min:.0001,max:1e7},endArea??info.endArea,v=>{endArea=v;},false);
+          if(info.editStart)numeric(panel,{label:"S"+offset+" area",unit:"cm2",min:1,max:1e7},startArea??info.startArea,v=>{startArea=v;},false);
+          if(info.editEnd)numeric(panel,{label:"S"+(offset+end)+" area",unit:"cm2",min:1,max:1e7},endArea??info.endArea,v=>{endArea=v;},false);
           numeric(panel,{label:"Total length",unit:"cm",min:.0001,max:1e7,tip:"Changes all lengths proportionally within this full path."},totalLength??info.length,v=>{totalLength=v;},false);
         }
         const p=profileParam(path,profile);
@@ -1330,12 +1332,12 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         const r=n.refs[0],stepped=!!downstream;
         const fields=stepped?el("div","editor-area-with-step"):td;
         if(stepped)td.append(fields);
-        n.sync=numeric(fields,{label:label+" · Area",unit:"cm2",unitKey:"geometry:"+path.group+":"+label+":area",min:.0001,max:1e7,table:true,valueFirst:state===active,
+        n.sync=numeric(fields,{label:label+" · Area",unit:"cm2",unitKey:"geometry:"+path.group+":"+label+":area",min:1,max:1e7,table:true,valueFirst:state===active,
           rangeMax:Math.min(1e7,Math.max(a*3,1)),tip},a,(v)=>{setArea(n,v);onEdit();},true);
         if(stepped){
           const step=el("div","editor-area-step");
           step.append(el("span","editor-area-step-label","Step"));fields.append(step);
-          downstream.sync=numeric(step,{label:label+" · Step",unit:"cm2",unitKey:"geometry:"+partner.group+":"+referenceLabel(partner)+":step",min:.0001,max:1e7,table:true,
+          downstream.sync=numeric(step,{label:label+" · Step",unit:"cm2",unitKey:"geometry:"+partner.group+":"+referenceLabel(partner)+":step",min:1,max:1e7,table:true,
             tip:"Area at "+referenceLabel(partner)+"."},
             areaModel.area(downstream),(v)=>{setArea(downstream,v);onEdit();},false);
         }
@@ -1804,7 +1806,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         const required=["Vtc","Atc","Vrc","Lrc","Ap1","Lp","Ap","Lpt","Tal"].includes(k);
         // Zero chamber dimensions are set together by the connection control.
         const spec=record===draft||!experimentalControls()?{...p,label,tip}:enclosureControlSpec({...p,label},{tip});
-        const nativeSpec={...spec,...(required?{min:.001}:null),validate:value=>enclosureValueProblem(model,record,p,value)};
+        const nativeSpec=enclosureInputSpec(model,record,{...spec,...(required?{min:.001}:null),validate:value=>enclosureValueProblem(model,record,p,value)});
         const ratio=chamberRatioField(row,nativeSpec,model,record,notify);
         if(!ratio||advancedEnclosure){
           const sync=field(row,ratio?{...nativeSpec,advancedOnly:true}:nativeSpec,record,notify,true);

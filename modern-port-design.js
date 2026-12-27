@@ -40,8 +40,8 @@ export function portReference(port,values){
 function withinNative(model,state,key,value){
  const spec=model.params.find(p=>p.key===key);
  if(!spec||!Number.isFinite(value)||value<0||(!/^Lp(?:t|\d+)$/.test(key)&&value===0))return false;
- const {min,max}=enclosureInputSpec(model,state,spec);
- return (min==null||value>=min)&&(max==null||value<=max);
+ const {min,max,positiveMin}=enclosureInputSpec(model,state,spec);
+ return (min==null||value>=min)&&(max==null||value<=max)&&(positiveMin==null||value===0||value>=positiveMin);
 }
 export function invertPortReference(model,port,values,mode,frequency){
  const area=values[port.area],length=values[port.length],k=values[port.k],volumes=port.volumes.map(key=>values[key]);
