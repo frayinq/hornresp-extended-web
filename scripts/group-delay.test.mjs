@@ -47,3 +47,31 @@ test('comparison interpolates the already calculated delay, not wrapped phase, p
   assert.equal(traces[0].values.at(-1),null);assert.equal(traces[1].values[0],null);
   traces[0].values.slice(0,-1).forEach(v=>near(v,4));traces[1].values.slice(1).forEach(v=>near(v,8));
 });
+
+
+test('group delay auto-axis includes the largest absolute visible finite sample even for isolated sharp peaks',async()=>{
+ const {groupDelayAxis}=await import('../visuals.js');
+ const {centeredAutomaticAxis}=await import('../graph-controls.js');
+ const values=[900,100,...Array(18).fill(5),-140,...Array(18).fill(-3),null,NaN,Infinity,-800];
+ const axis=groupDelayAxis([{values}],1,values.length-2);
+ assert.equal(axis.high,140);assert.equal(axis.low,-140);
+ const rounded=centeredAutomaticAxis('group-delay','ms',axis);
+ assert.ok(rounded.high>140);assert.equal(rounded.low,-rounded.high);assert.ok(rounded.ticks.includes(0));
+ const exact=centeredAutomaticAxis('group-delay','ms',groupDelayAxis([{values:[-100,1,1]}],0,2));
+ assert.ok(exact.high>100);assert.equal(exact.low,-exact.high);
+ assert.equal(groupDelayAxis([{values:[0,0,null]}],0,2).high,1);
+ assert.equal(groupDelayAxis([{values:[2,3]}],0,1).low,-3);
+ assert.equal(groupDelayAxis([{values:[-2,-3]}],0,1).high,3);
+});
+test('adding comparison frequencies cannot hide a native positive or negative group delay peak',async()=>{
+ const {groupDelayAxis}=await import('../visuals.js');
+ const aFreq=Array.from({length:20},(_,i)=>20+i*10),aValues=aFreq.map((_,i)=>i===18?100:i===17?-120:10);
+ const item=(id,freq,values)=>({id,result:{freq,charts:{'group-delay':[{id:'acoustic-group-delay',unit:'ms',values}]}}});
+ const a=item('a',aFreq,aValues);
+ const b=freq=>item('b',freq,freq.map(()=>1));
+ const same=buildComparisonResult([a,b(aFreq)]),different=buildComparisonResult([a,b([...aFreq,...Array.from({length:100},(_,i)=>20+(i+1)/100)])]);
+ const scale=r=>groupDelayAxis(r.charts['group-delay'],0,r.freq.length-1);
+ assert.equal(scale(same).high,120);assert.deepEqual(scale(different),scale(same));
+ const flight=groupDelayWithFlight(different.charts['group-delay'][0]);
+ near(groupDelayAxis([flight],0,different.freq.length-1).high,120-1000/344);
+});

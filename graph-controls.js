@@ -103,6 +103,34 @@ export function fixedVerticalTicks(low,high){
  if(!Number.isFinite(low)||!Number.isFinite(high)||high<=low)return [];
  return GRAPH_STANDARD.verticalTicks.positions.map((q,i)=>i===0?low:i===GRAPH_STANDARD.verticalTicks.positions.length-1?high:q===.5&&(low===-high)?0:low+(high-low)*q);
 }
+/** Choose a conventional 1–2–2.5–5 step close to the desired density.
+ * Automatic ranges may be rounded outwards; manual endpoints never move. */
+export function standardVerticalStep(low,high,targetTicks=5){
+ const span=high-low;
+ if(!Number.isFinite(span)||!(span>0))return null;
+ const target=span/Math.max(2,Math.min(10,targetTicks)), exponent=Math.floor(Math.log10(target)), base=10**exponent;
+ if(!(base>0)||!Number.isFinite(base))return null;
+ return [1,2,2.5,5,10].map(n=>n*base).filter(Number.isFinite)
+  .reduce((best,step)=>Math.abs(Math.log(step/target))<Math.abs(Math.log(best/target))?step:best,base);
+}
+/** Grid lines remain at clean multiples rather than arbitrary quarters of
+ * the range. Exact manual bounds continue to define the plotted rectangle. */
+export function standardVerticalTicks(low,high,targetTicks=5,step=standardVerticalStep(low,high,targetTicks)){
+ if(!Number.isFinite(low)||!Number.isFinite(high)||high<=low)return [];
+ if(!(step>0)||!Number.isFinite(step))return fixedVerticalTicks(low,high);
+ const first=Math.ceil(low/step-1e-10),last=Math.floor(high/step+1e-10);
+ if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||last-first>100)return fixedVerticalTicks(low,high);
+ const ticks=[];
+ for(let i=first;i<=last;i++){
+  const value=i===0?0:Number((i*step).toPrecision(15));
+  // Preserve an exact boundary against harmless binary floating-point noise.
+  const tick=Math.abs(value-low)<=step*1e-9?low:Math.abs(value-high)<=step*1e-9?high:value;
+  if(tick>=low&&tick<=high&&!ticks.includes(tick))ticks.push(tick);
+ }
+ return ticks.length>=2?ticks:fixedVerticalTicks(low,high);
+}
+export const verticalTickStep=(ticks,low,high)=>ticks.length>1?ticks[1]-ticks[0]:(high-low)/4;
+
 export function formatVerticalTick(value,step,{sign=false}={}){
  if(!Number.isFinite(value))return '—';if(value===0)return '0';
  const abs=Math.abs(value),leader=value<0?'-':sign?'+':'';
@@ -112,14 +140,32 @@ export function formatVerticalTick(value,step,{sign=false}={}){
  const maxDigits=Math.max(0,Math.min(12,Math.max(stepDecimals,2-Math.floor(Math.log10(scaled)),scaledStep>0?1-Math.floor(Math.log10(scaledStep)):0)));
  return leader+scaled.toLocaleString('en-GB',{useGrouping:false,maximumFractionDigits:maxDigits})+prefixes[exp];
 }
-export function centeredAutomaticAxis(panel,unit,axis){
+export function centeredAutomaticAxis(panel,unit,axis,targetTicks=5){
  const anchor=graphAxisAnchor(panel,unit),locked=anchoredAxisBounds(panel,unit,axis.low,axis.high);
- if(!locked||anchor==='free')return {...axis,ticks:fixedVerticalTicks(axis.low,axis.high)};
+ // The SPL window is a distinct 50 dB contract, with 5 dB grid lines.
+ if(panel==='power'&&unit==='dB')return {...axis,ticks:standardVerticalTicks(axis.low,axis.high,targetTicks,5)};
+ // A group-delay spike must remain visible even if it exactly hits a
+ // preferred bound. One extra clean interval leaves the peak uncut.
+ if(panel==='group-delay'&&unit==='ms'){
+  const extent=Math.max(Math.abs(axis.low),Math.abs(axis.high),1e-12);
+  const step=standardVerticalStep(-extent,extent,targetTicks);
+  if(step){
+   let high=Number((Math.ceil(extent/step-1e-10)*step).toPrecision(15));
+   if(high<=extent+step*1e-10)high=Number((high+step).toPrecision(15));
+   return {low:-high,high,ticks:standardVerticalTicks(-high,high,targetTicks,step)};
+  }
+ }
+ if(!locked||anchor==='free')return {...axis,ticks:standardVerticalTicks(axis.low,axis.high,targetTicks)};
  const extent=locked.max,bound=quantityRule(panel,unit).bounds;
  const cap=bound?Math.min(Math.abs(bound.min),Math.abs(bound.max)):Infinity;
  const isClean=GRAPH_STANDARD.wheel.preferred.some(n=>Math.abs(extent/(10**Math.floor(Math.log10(extent)))-n)<1e-10);
- const high=Math.min(cap,isClean?extent:nextCleanAxisValue(extent,1,{min:0,max:cap})??extent),low=anchor==='center'?-high:0;
- return {low,high,ticks:fixedVerticalTicks(low,high)};
+ const rounded=Math.min(cap,isClean?extent:nextCleanAxisValue(extent,1,{min:0,max:cap})??extent);
+ // A wrapped phase axis already has meaningful quarter-turn ticks.
+ if(unit==='°')return {low:-rounded,high:rounded,ticks:fixedVerticalTicks(-rounded,rounded)};
+ const step=standardVerticalStep(anchor==='center'?-rounded:0,rounded,targetTicks);
+ const high=step?Math.min(cap,Number((Math.ceil(rounded/step-1e-10)*step).toPrecision(15))):rounded,
+  low=anchor==='center'?-high:0;
+ return {low,high,ticks:standardVerticalTicks(low,high,targetTicks,step)};
 }
 
 /** Preferred numeric bounds. Step in a fixed 1-2-5-style ladder, not by

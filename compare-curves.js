@@ -79,7 +79,7 @@ export function buildComparisonResult(items) {
           id:JSON.stringify([id,panel,sourceId,occurrence]),
           label:name+' · '+label,
           unit,values,...(limitStates?{limitStates,limitConfigured:trace.limitConfigured}:{}),
-          ...(Array.isArray(trace.bindingConstraint)?{bindingConstraint:freq.map(hz=>{const native=grid.find(g=>g.hz===hz);return native?trace.bindingConstraint[native.i]:null;})}:{}),...(Array.isArray(trace.phaseValues)?{phaseValues:interpolate(grid,trace.phaseValues,freq,true)}:{}),...(['phase','group-delay'].includes(panel)?{phaseSpeed:trace.phaseSpeed}:{}),defaultVisible:trace===showWatts||trace.defaultVisible!==false,
+          ...(Array.isArray(trace.bindingConstraint)?{bindingConstraint:freq.map(hz=>{const native=grid.find(g=>g.hz===hz);return native?trace.bindingConstraint[native.i]:null;})}:{}),...(Array.isArray(trace.phaseValues)?{phaseValues:interpolate(grid,trace.phaseValues,freq,true)}:{}),...(['phase','group-delay'].includes(panel)?{phaseSpeed:trace.phaseSpeed}:{}),...(panel==='group-delay'?{nativeGroupDelay:grid.map(({hz,i})=>[hz,trace.values[i]])}:{}),defaultVisible:trace===showWatts||trace.defaultVisible!==false,
           ...(trace.roomTransfer?{roomTransfer:interpolate(grid,trace.roomTransfer,freq,false)}:{}),
           ...(trace.outletRole?{outletRole:trace.outletRole,outletMode:trace.outletMode}:{}),
           comparisonIndex:index,comparisonTraceIndex:secondary,

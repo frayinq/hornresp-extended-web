@@ -75,5 +75,5 @@ export function updateGroupDelay(result) {
 export function groupDelayWithFlight(trace,distanceM=1) {
   const speed=finite(trace.phaseSpeed)&&trace.phaseSpeed>0?trace.phaseSpeed:344;
   const shift=1000*distanceM/speed;
-  return {...trace,values:trace.values.map(x=>finite(x)?x+shift:null)};
+  return {...trace,values:trace.values.map(x=>finite(x)?x+shift:null),...(Array.isArray(trace.nativeGroupDelay)?{nativeGroupDelay:trace.nativeGroupDelay.map(([f,v])=>[f,finite(v)?v+shift:null])}:{})};
 }

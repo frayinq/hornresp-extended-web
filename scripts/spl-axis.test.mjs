@@ -6,14 +6,14 @@ const trace=(values,extra={})=>({id:'spl',unit:'dB',values,...extra});
 test('SPL automatic scale averages the finite top tenth, rounds up by 5 dB and keeps 50 dB span',()=>{
  const v=[120,100,...Array(17).fill(70),-80];
  const axis=splAxis([trace(v)],0,v.length-1);
- assert.deepEqual(axis,{low:65,high:115,ticks:[65,77.5,90,102.5,115]}); // mean 110 + 5; one narrow peak clips
+ assert.deepEqual(axis,{low:65,high:115,ticks:[65,70,75,80,85,90,95,100,105,110,115]}); // mean 110 + 5; one narrow peak clips
  assert.deepEqual(centeredAutomaticAxis('power','dB',axis),axis);
  assert.equal(splAxis([trace([101,102,103])],0,2).high,110);
  assert.equal(splAxis([trace([-14,-15,-16])],0,2).high,-5);
 });
 test('SPL scaling uses the displayed frequency band and skips nonfinite values',()=>{
  const v=[150,82,88,null,NaN,Infinity,99];
- assert.deepEqual(splAxis([trace(v)],1,5),{low:45,high:95,ticks:[45,57.5,70,82.5,95]});
+ assert.deepEqual(splAxis([trace(v)],1,5),{low:45,high:95,ticks:[45,50,55,60,65,70,75,80,85,90,95]});
  assert.equal(splAxis([trace([90,95,99]),trace([1000,1000,1000],{id:'watts',unit:'W'})],0,2).high,105);
 });
 test('Compare anchors on the loudest primary SPL trace; overlays do not distort it',()=>{

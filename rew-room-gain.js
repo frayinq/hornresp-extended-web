@@ -4,7 +4,7 @@ const {createMenuSurface,positionMenu}=await import(new URL("./menu-surface.js"+
 const {bindNumericDisplayDraft}=await import(new URL('./numeric-field-format.js'+new URL(import.meta.url).search,import.meta.url));
 const {GRAPH_STANDARD,traceMarkerKind}=await import(new URL('./graph-standard.js'+new URL(import.meta.url).search,import.meta.url));
 const {unwrapDegrees,wrapDegrees,interpolateRoomSample}=await import(new URL("./room-response.js"+new URL(import.meta.url).search,import.meta.url));
-const {createPlotMenu,createTraceMenuRow,createTraceToggle,traceReadoutSlot,layoutTraceLegend,zoomAxisRange,axisZoomHit,frequencyBandMean,restingGraphSummary,primaryGraphTrace,formatStandardGraphValue,compactAxisNumber,zoomStandardVertical,createAxisWheelController,fixedVerticalTicks,formatVerticalTick}=await import(new URL("./graph-controls.js"+new URL(import.meta.url).search,import.meta.url));
+const {createPlotMenu,createTraceMenuRow,createTraceToggle,traceReadoutSlot,layoutTraceLegend,zoomAxisRange,axisZoomHit,frequencyBandMean,restingGraphSummary,primaryGraphTrace,formatStandardGraphValue,compactAxisNumber,zoomStandardVertical,createAxisWheelController,fixedVerticalTicks,standardVerticalTicks,verticalTickStep,formatVerticalTick}=await import(new URL("./graph-controls.js"+new URL(import.meta.url).search,import.meta.url));
 const {showGraphAxes,snapMeasuredAxisFrequency}=await import(new URL("./web-axes.js"+new URL(import.meta.url).search,import.meta.url));
 const {rewNumericWheelStep,rewNumericArrowStep,numericArrowNext,dispatchNumericStep}=await import(new URL('./desktop-wheel.js'+new URL(import.meta.url).search,import.meta.url));
 export {rewNumericWheelStep,rewNumericArrowStep};
@@ -752,7 +752,8 @@ function drawRewPlot(host,series,{min,max,lower,upper,signed=false,matchBand=nul
     const start=Math.max(min,matchBand[0]),end=Math.min(max,matchBand[1]);
     if(end>start)svg.append(svgNode('rect',{x:x(start),y:t,width:x(end)-x(start),height:ph,class:'hr-rew-match-band'}));
   }
-  for(const v of fixedVerticalTicks(lo,hi)){line(l,y(v),w-r,y(v),signed&&v===0?'hr-rew-zero':'hr-rew-grid');const tick=svgNode('text',{x:l-9,y:y(v)+4,'text-anchor':'end',class:'hr-rew-axis-label','data-y-tick':v},formatVerticalTick(v,(hi-lo)/4,{sign:signed}));svg.append(tick);}
+  const gainTicks=standardVerticalTicks(lo,hi,7,step);
+  for(const v of gainTicks){line(l,y(v),w-r,y(v),signed&&v===0?'hr-rew-zero':'hr-rew-grid');const tick=svgNode('text',{x:l-9,y:y(v)+4,'text-anchor':'end',class:'hr-rew-axis-label','data-y-tick':v},formatVerticalTick(v,verticalTickStep(gainTicks,lo,hi),{sign:signed}));svg.append(tick);}
   const tickLabel=f=>f>=1000?Number((f/1000).toPrecision(4))+'k':String(Number(f.toPrecision(4)));
   label(l,h-b+17,rewFrequencyEndpointLabel(min));label(w-r,h-b+17,rewFrequencyEndpointLabel(max));let lastX=l;
   for(let decade=Math.floor(Math.log10(min));decade<=Math.ceil(Math.log10(max));decade++)for(const m of [1,2,3,4,5,6,7,8,9]){
@@ -786,10 +787,11 @@ function drawRewPlot(host,series,{min,max,lower,upper,signed=false,matchBand=nul
     // separate degree scale fits at the right border; labels sit just
     // inside it rather than moving either shared X axis.
     svg.append(svgNode('line',{x1:w-r,y1:t,x2:w-r,y2:h-b,class:'hr-rew-phase-axis-rule'}));
-    for(const v of fixedVerticalTicks(degreeAxis.min,degreeAxis.max)){
+    const degreeTicks=phaseMode==='wrapped'?fixedVerticalTicks(degreeAxis.min,degreeAxis.max):standardVerticalTicks(degreeAxis.min,degreeAxis.max,7);
+    for(const v of degreeTicks){
       const yy=phaseY(v);
       svg.append(svgNode('line',{x1:w-r-4,y1:yy,x2:w-r+3,y2:yy,class:'hr-rew-phase-axis-rule'}));
-      svg.append(svgNode('text',{x:w-r-6,y:Math.max(t+9,Math.min(h-b-3,yy+4)),'text-anchor':'end',class:'hr-rew-phase-axis-label','data-axis-zoom':'phase','data-phase-tick':v},formatVerticalTick(v,(degreeAxis.max-degreeAxis.min)/4,{sign:true})+'°'));
+      svg.append(svgNode('text',{x:w-r-6,y:Math.max(t+9,Math.min(h-b-3,yy+4)),'text-anchor':'end',class:'hr-rew-phase-axis-label','data-axis-zoom':'phase','data-phase-tick':v},formatVerticalTick(v,verticalTickStep(degreeTicks,degreeAxis.min,degreeAxis.max),{sign:true})+'°'));
     }
     svg.append(svgNode('text',{x:w-r-6,y:t+23,'text-anchor':'end',class:'hr-rew-phase-axis-label hr-rew-phase-axis-caption'},phaseMode==='wrapped'?'Wrapped phase':'Unwrapped phase'));
     const phaseZone=svgNode('rect',{x:w-r+1,y:0,width:r-1,height:t+ph,fill:'transparent',class:'hr-chart-axis-zoom','data-axis-zoom':'phase',tabindex:0,role:'button','aria-label':'Edit phase axis'});svg.append(phaseZone);

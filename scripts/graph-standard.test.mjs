@@ -78,16 +78,19 @@ test('idle statistics are semantic and zero-only station rows do not hide near-z
  assert.deepEqual([...zeroOnlyVelocityTraceIds([{id:'S1',values:[0,0]},{id:'S2',values:[0,0]}])],[]);
 });
 
-test('linear vertical ticks use five exact evenly spaced positions with adaptive labels',async()=>{
- const {fixedVerticalTicks,formatVerticalTick,centeredAutomaticAxis}=await import('../graph-controls.js');
+test('legacy fixed tick helper remains exact and automatic scales use clean tick multiples',async()=>{
+ const {fixedVerticalTicks,standardVerticalTicks,formatVerticalTick,centeredAutomaticAxis}=await import('../graph-controls.js');
  assert.deepEqual(fixedVerticalTicks(-130,130),[-130,-65,0,65,130]);
  assert.deepEqual(fixedVerticalTicks(0,250),[0,62.5,125,187.5,250]);
  assert.deepEqual(fixedVerticalTicks(80,100),[80,85,90,95,100]);
  assert.equal(formatVerticalTick(62.5,62.5,{sign:true}),'+62.5');
  assert.equal(formatVerticalTick(125,62.5,{sign:true}),'+125');assert.equal(formatVerticalTick(31.25,31.25),'31.25');assert.equal(formatVerticalTick(1.875,.625),'1.875');
- assert.deepEqual(centeredAutomaticAxis('group-delay','ms',{low:-30,high:130,ticks:[]}).ticks,[-150,-75,0,75,150]);
+ assert.deepEqual(centeredAutomaticAxis('group-delay','ms',{low:-30,high:130,ticks:[]}).ticks,[-150,-100,-50,0,50,100,150]);
+ assert.deepEqual(centeredAutomaticAxis('driver-power','%',{low:0,high:2.3,ticks:[]}),{low:0,high:2.5,ticks:[0,.5,1,1.5,2,2.5]});
+ assert.deepEqual(standardVerticalTicks(.12,2.37,5),[.5,1,1.5,2]); // manual range remains exact
+ assert.deepEqual(standardVerticalTicks(-1.25,1.25,5),[-1,-.5,0,.5,1]);
  assert.deepEqual(centeredAutomaticAxis('phase','°',{low:-180,high:180,ticks:[]}).ticks,[-180,-90,0,90,180]);
- assert.deepEqual(centeredAutomaticAxis('power','dB',{low:60,high:110,ticks:[]}).ticks,[60,72.5,85,97.5,110]);
+ assert.deepEqual(centeredAutomaticAxis('power','dB',{low:60,high:110,ticks:[]}).ticks,[60,65,70,75,80,85,90,95,100,105,110]);
 });
 
 test('peak magnitude is signed and stable legend slots include the longest sign/scale representative',async()=>{

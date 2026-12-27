@@ -2,7 +2,7 @@ const {createCabinetComparisonCache}=await import(new URL("./cabinet-comparison-
 const {directIntent,planCabinets}=await import(new URL("./cabinet-contract.js"+new URL(import.meta.url).search,import.meta.url));
 const {DEFAULT_MODEL_FOOTPRINT,modelGridMetrics,setupModelCard}=await import(new URL("./model-card.js"+new URL(import.meta.url).search,import.meta.url));
 const {GRAPH_STANDARD,traceMarkerKind}=await import(new URL("./graph-standard.js"+new URL(import.meta.url).search,import.meta.url));
-const {createPlotMenu,createTraceMenuRow,createTraceToggle,traceReadoutSlot,layoutTraceLegend,zoomAxisRange,axisZoomHit,calculatedFrequencyDomain,formatStandardGraphValue,compactAxisNumber,zoomStandardVertical,fixedVerticalTicks,formatVerticalTick,centeredAutomaticAxis,createAxisWheelController,zeroOnlyVelocityTraceIds,restingGraphSummary,primaryGraphTrace}=await import(new URL("./graph-controls.js"+new URL(import.meta.url).search,import.meta.url));
+const {createPlotMenu,createTraceMenuRow,createTraceToggle,traceReadoutSlot,layoutTraceLegend,zoomAxisRange,axisZoomHit,calculatedFrequencyDomain,formatStandardGraphValue,compactAxisNumber,zoomStandardVertical,fixedVerticalTicks,standardVerticalTicks,verticalTickStep,formatVerticalTick,centeredAutomaticAxis,createAxisWheelController,zeroOnlyVelocityTraceIds,restingGraphSummary,primaryGraphTrace}=await import(new URL("./graph-controls.js"+new URL(import.meta.url).search,import.meta.url));
 export {zoomAxisRange,axisZoomHit,calculatedFrequencyDomain};
 const {drawAcousticModel}=await import(new URL("./acoustic-model-view.js"+new URL(import.meta.url).search,import.meta.url));
 const {drawStraightDirectFallback,drawDimensionedDirectReference}=await import(new URL("./straight-direct-fallback.js"+new URL(import.meta.url).search,import.meta.url));
@@ -180,7 +180,7 @@ function sampleStats(trace, start, end) {
 }
 const statsFor=(traces,start,end)=>traces.map(trace=>sampleStats(trace,start,end)).filter(Boolean);
 
-function autoTicks(low,high){return fixedVerticalTicks(low,high);}
+function autoTicks(low,high,targetTicks){return standardVerticalTicks(low,high,targetTicks);}
 
 export function yAxis(traces, targetTicks, start, end) {
   const stats=statsFor(traces,start,end);
@@ -205,7 +205,19 @@ export function splAxis(traces,start,end) {
   const comparison=stats.filter(s=>s.trace.sourceTraceId==='spl' && Number.isInteger(s.trace.comparisonIndex));
   const anchor=comparison.length?Math.max(...comparison.map(s=>s.upperTenth)):(primary??stats[0])?.upperTenth??15;
   const high=Math.ceil((anchor+5)/5)*5,low=high-50;
-  return {low,high,ticks:fixedVerticalTicks(low,high)};
+  return {low,high,ticks:standardVerticalTicks(low,high,5,5)};
+}
+
+/** Group delay displays the true largest signed magnitude in the
+ * selected frequency band. Unlike SPL's deliberate top-tenth window, a
+ * very narrow delay spike must remain visible on this mirrored axis. */
+export function groupDelayAxis(traces,start,end){
+  let extent=0;
+  for(const trace of traces)for(let i=Math.max(0,start);i<=end;i++){
+    const value=trace.values[i];if(isNum(value))extent=Math.max(extent,Math.abs(value));
+  }
+  extent=extent||1;
+  return {low:-extent,high:extent,ticks:standardVerticalTicks(-extent,extent)};
 }
 
 export function dbAxis(traces, targetTicks, start, end) {
@@ -234,7 +246,7 @@ function applyManualAxis(automatic, limits, targetTicks) {
     else low=high-span;
   }
   if (!isNum(high-low) || !(high>low)) return automatic;
-  return {low,high,ticks:fixedVerticalTicks(low,high)};
+  return {low,high,ticks:standardVerticalTicks(low,high,targetTicks)};
 }
 
 /** The secondary percentage axis must keep every visible efficiency sample in
@@ -323,7 +335,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     const header = html('div', 'hr-plot-header');
     const heading = html('h3', 'hr-plot-heading', label);
     if (id==='phase') heading.title='Phase relative to amplifier input; no room correction.';
-    if (id==='group-delay') heading.title='Unwrapped acoustic phase; excludes common flight time by default.';
+    if (id==='group-delay') heading.title='Unwrapped acoustic phase; excludes common flight time by default. Automatic bounds include the largest absolute delay in the displayed frequency band.';
     if (id==='maximum-spl') heading.title='Linear ceiling from excursion and power; no nonlinear compression.';
     if (id==='acoustic-impedance') heading.title='Pressure ÷ volume velocity at a horn station; complex acoustic ohms.';
     if (id==='driver-power') heading.title='Electrical input excludes amplifier losses; efficiency is output ÷ input.';
@@ -658,12 +670,13 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const targetTicks=Math.max(3,Math.min(10,Math.floor((h-29)/31)));
       const traces=chart.traces.filter(t=>!chart.zeroOnly.has(t.id)&&(!dualPower||t.unit==='W'));
       const percentTraces=dualPower?chart.traces.filter(t=>t.unit==='%'):[];
-      const percentAxis=percentTraces.length?applyManualAxis(centeredAutomaticAxis(id,'%',yAxis(percentTraces,targetTicks,start,end)),effectiveGraphRange(getRangeRules(),id,'%',axisConfig.vertical[id]?.['%']),targetTicks):null;
+      const percentAxis=percentTraces.length?applyManualAxis(centeredAutomaticAxis(id,'%',yAxis(percentTraces,targetTicks,start,end),targetTicks),effectiveGraphRange(getRangeRules(),id,'%',axisConfig.vertical[id]?.['%']),targetTicks):null;
       const baseAuto=id==='power'&&unit==='dB' ? splAxis(traces,start,end) :
         id==='maximum-spl'&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
         id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:fixedVerticalTicks(-180,180)} :
+        id==='group-delay'&&unit==='ms' ? groupDelayAxis(traces,start,end) :
         yAxis(traces,targetTicks,start,end);
-      const auto=centeredAutomaticAxis(id,unit,baseAuto);
+      const auto=centeredAutomaticAxis(id,unit,baseAuto,targetTicks);
       const xmax=id==="excursion"&&unit==="mm"&&isNum(result?.xmaxMm)&&result.xmaxMm>0?result.xmaxMm:null;
       const xmech=id==="excursion"&&unit==="mm"&&isNum(result?.xmechMm)&&result.xmechMm>0?result.xmechMm:null;
       const axis=applyManualAxis(auto,effectiveGraphRange(getRangeRules(),id,unit,axisConfig.vertical[id]?.[unit]),targetTicks);
@@ -700,14 +713,14 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         if (tick < axis.low || tick > axis.high) continue;
         const yy=y(tick);
         addGrid(l,l+innerW,yy,yy,tick===0);
-        draw.append(svg('text',{x:l-5,y:yy+4,'text-anchor':'end',class:'hr-chart-label','data-y-tick':tick},formatVerticalTick(tick,(axis.high-axis.low)/4,{sign:['°','deg','ms','Pa·s/m³'].includes(unit)})));
+        draw.append(svg('text',{x:l-5,y:yy+4,'text-anchor':'end',class:'hr-chart-label','data-y-tick':tick},formatVerticalTick(tick,verticalTickStep(axis.ticks,axis.low,axis.high),{sign:['°','deg','ms','Pa·s/m³'].includes(unit)})));
       }
       if(percentAxis){
         for(const tick of percentAxis.ticks){
           if(tick<percentAxis.low||tick>percentAxis.high)continue;
           const yy=percentY(tick);
           draw.append(svg('line',{x1:l+innerW,x2:l+innerW+4,y1:yy,y2:yy,class:'hr-chart-gridline hr-chart-major'}));
-          draw.append(svg('text',{x:l+innerW+7,y:yy+4,'text-anchor':'start',class:'hr-chart-label','data-percent-tick':tick},formatVerticalTick(tick,(percentAxis.high-percentAxis.low)/4)));
+          draw.append(svg('text',{x:l+innerW+7,y:yy+4,'text-anchor':'start',class:'hr-chart-label','data-percent-tick':tick},formatVerticalTick(tick,verticalTickStep(percentAxis.ticks,percentAxis.low,percentAxis.high))));
         }
         draw.append(svg('text',{x:w-4,y:h-6,'text-anchor':'end',class:'hr-chart-label hr-axis-unit'},'%'));
       }
