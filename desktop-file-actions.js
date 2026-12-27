@@ -1,3 +1,4 @@
+const {favouritesFirst,readDriverFavourites,driverRowFavourite,driverFavouriteKey,setDriverRowFavourite,removeDriverFavourites}=await import(new URL("./library-favourites.js"+new URL(import.meta.url).search,import.meta.url));
 const {formatLibraryOverview}=await import(new URL("./library-format.js"+new URL(import.meta.url).search,import.meta.url));
 const {primaryCommand}=await import(new URL("./format-components.js"+new URL(import.meta.url).search,import.meta.url));
 const {createLibraryEntryActions}=await import(new URL("./library-entry-actions.js"+new URL(import.meta.url).search,import.meta.url));
@@ -16,7 +17,7 @@ const {renderDriverLibraryDetail}=await import(new URL("./driver-library-detail.
  * Desktop-only File menu logic. Native dialogs, clipboard and actual file I/O
  * belong to the Windows host. Small record/driver libraries stay in this profile.
  */
-const {recordLibraryLink,createLocalRecordCopy,resolveLinkedLibraryEntry,withRecordLibraryWrite}=await import(new URL("./record-library.js"+new URL(import.meta.url).search,import.meta.url));
+const {recordLibraryLink,createLocalRecordCopy,resolveLinkedLibraryEntry,withRecordLibraryWrite,setRecordFavourite}=await import(new URL("./record-library.js"+new URL(import.meta.url).search,import.meta.url));
 const { BUNDLED_DRIVERS } = await import(new URL("./bundled-drivers.js"+new URL(import.meta.url).search,import.meta.url));
 const {createDriverPickerList,driverPickerRow,driverPickerMatchesBadges}=await import(new URL("./driver-picker-list.js"+new URL(import.meta.url).search,import.meta.url));
 const { cleanHornrespDriverData, hornrespDriverDownload, prepareSelectedDriver, driverPickerLabel, driverPickerMatchesQuery } = await import(new URL("./hornresp-driver-file.js"+new URL(import.meta.url).search,import.meta.url));
@@ -46,7 +47,7 @@ const driverUseKey = entry => (entry.builtIn?"bundled:":"local:")+entry.name.nor
 const driverMetric = (entry, key) => timestamp(entry.driver?.provided?.[key]) || timestamp(entry.driver?.values?.[key]);
 const driverSortMetrics = {area:"Sd",resistance:"Re"};
 const compareName = (a,b) => compareText.compare(a.driver?driverDataSetLabel(a):a.name,b.driver?driverDataSetLabel(b):b.name)||compareText.compare(a.name,b.name)||compareText.compare(a.topology||"",b.topology||"");
-function sortedEntries(entries,order,recency=()=>0) {
+export function sortedEntries(entries,order,recency=()=>0) {
   const direction=order.reverse?-1:1;
   return [...entries].sort((a,b)=>{
     // Treat the current record as a source shortcut, not a dated database entry.
@@ -598,7 +599,7 @@ export function createDesktopFileActions({
     const sorting=createPickerSort(browse,{storage,purpose:"record-editor",record:true,topologies:[...new Set(entries.map(entry=>entry.topology).filter(Boolean))].sort((a,b)=>compareText.compare(recordLibraryPresentation({topology:a}).topologyLabel,recordLibraryPresentation({topology:b}).topologyLabel)),refresh,report:s.report,searchControl:search});
     const count=make("span","hr-room-library-count"),display=make("div","hr-library-layout-row");display.append(count);browse.append(display);
     const layout=thumbnailLayoutToggle(display,{storage,key:"hornresp.record-library.display.v1",onChange:refresh,dialog:s.modal});
-    const picker=createDriverPickerList(browse,"Local records",{hideCaption:true,allowNone:saving,thumbnail:recordThumbnail,describeRow:entry=>{const view=recordLibraryPresentation(entry),reason=saving?saveContext.replacementReason(entry):"";return {name:entry.name,secondary:view.driverSummary+(reason?" · "+reason:""),badge:view.topologyBadge,badgeTitle:view.topologyLabel,topologyFamily:view.topologyFamily,roomBadge:view.roomBadge};}}),list=picker.element;
+    const picker=createDriverPickerList(browse,"Local records",{hideCaption:true,allowNone:saving,thumbnail:recordThumbnail,favouriteControl:entry=>editing||saving?null:{name:entry.name,key:JSON.stringify([entry.id??entry.name,entry.topology]),favourite:entry.favourite===true,onToggle:on=>withRecordLibraryWrite(()=>{if(!s.modal.open)return;const saved=setRecordFavourite(storage,recordLibraryLink(entry),on);if(saved.favourite===true)entry.favourite=true;else delete entry.favourite;refresh();}),onError:s.report},describeRow:entry=>{const view=recordLibraryPresentation(entry),reason=saving?saveContext.replacementReason(entry):"";return {name:entry.name,secondary:view.driverSummary+(reason?" · "+reason:""),badge:view.topologyBadge,badgeTitle:view.topologyLabel,topologyFamily:view.topologyFamily,roomBadge:view.roomBadge};}}),list=picker.element;
     list.classList.add("hr-room-library-list");
     let currentRows=[],openButton,removeButton,busy=false,updateSaveControls=()=>{},libraryActions;
     const removal=createConfirmationPopover(s.modal,{report:s.report});
@@ -627,7 +628,7 @@ export function createDesktopFileActions({
     function refresh(){
       removal.cancel();
       sorting.syncBadges(entries);
-      const prior=editing?editEntry:selected(),next=sortedEntries(entries.filter(x=>x===editEntry||sorting.matches(x)&&recordLibraryMatches(x,search.value)),sorting.order(),recordRecency);
+      const prior=editing?editEntry:selected(),next=favouritesFirst(sortedEntries(entries.filter(x=>x===editEntry||sorting.matches(x)&&recordLibraryMatches(x,search.value)),sorting.order(),recordRecency));
       currentRows=next;picker.setRows(next,next.indexOf(prior),entries.length?"No matching records":"No records yet",layout.tiles);
       count.textContent=next.length+" / "+entries.length+" records";s.report("");refreshDetail();libraryActions?.draw();
     }
@@ -994,8 +995,9 @@ export function createDesktopFileActions({
       ...driverPickerRow(row),name:driverDataSetLabel(row),title:row.name,
       badge:shown.filter(item=>!item.variants&&driverDataSetLabel(item)===driverDataSetLabel(row)).length>1?row.name:null
     };
-    const picker=createDriverPickerList(browse,"Stored drivers",{hideCaption:true,showSource:true,describeRow,thumbnail:driverThumbnail}),list=picker.element;
+    const picker=createDriverPickerList(browse,"Stored drivers",{hideCaption:true,showSource:true,describeRow,thumbnail:driverThumbnail,favouriteControl:row=>({name:row.name+(row.variants?" (matching measurements)":""),key:row.variants?"group:"+row.key:driverFavouriteKey(row),favourite:driverRowFavourite(row,driverFavourites),onToggle:on=>{if(!s.modal.open)return;setDriverRowFavourite(storage,row,on);refresh();},onError:s.report})}),list=picker.element;
     list.classList.add("hr-room-library-list");
+    let driverFavourites=readDriverFavourites(storage);
     let entries=availableDrivers(storage),shown=[],pasteButton,removeButton,exportButton,copyButton,editButton,busy=false,selectedVariantKey=initialKey,libraryActions,priorGroup;
     const removal=createConfirmationPopover(s.modal,{report:s.report});
     const hierarchyField=make("div","hr-driver-hierarchy-field");
@@ -1129,12 +1131,14 @@ export function createDesktopFileActions({
       brandSelect.replaceChildren(allBrands,...brands.map(brand=>{const option=make("option",null,brand);option.value=brand;return option;}));
       brandSelect.value=brands.includes(priorBrand)?priorBrand:"";
       const visible=layout.tiles&&brandSelect.value?eligible.filter(entry=>driverThumbnailBrand(entry)===brandSelect.value):eligible;
+      driverFavourites=readDriverFavourites(storage);
       const order=sorting.order(),next=sortIndividualDrivers(visible,order,driverRecency);
       selectedVariantKey=key;
       if(grouped){
         const families=groupDriverSeries(next,driverRecency,entries);
         shown=sortGroupedDrivers(families,order);
       }else shown=next;
+      shown=favouritesFirst(shown,row=>driverRowFavourite(row,driverFavourites));
       const selectedIndex=shown.findIndex(row=>row.variants?row.variants.some(x=>driverUseKey(x)===key):driverUseKey(row)===key);
       picker.setRows(shown,selectedIndex,entries.length?"No matching drivers":"No drivers yet",layout.tiles);
       for(const [i,btn] of viewButtons.entries()){btn.setAttribute("aria-pressed",String(grouped===(!i)));btn.disabled=!!libraryActions?.active;}
@@ -1165,7 +1169,7 @@ export function createDesktopFileActions({
           if(!current||timestamp(current.updated)!==timestamp(target.updated))throw new Error("A driver changed elsewhere. Reopen the library.");
         }
         for(const target of targets)local=removeLocalDriverEntries(local,target);
-        storeObject(storage,STORE.drivers,local);entries=availableDrivers(storage);refresh();
+        storeObject(storage,STORE.drivers,local);try{removeDriverFavourites(storage,targets);}catch{}entries=availableDrivers(storage);refresh();
       }});
     editButton=s.button("Edit details",()=>{
       const entry=selected();if(!entry||busy)return;

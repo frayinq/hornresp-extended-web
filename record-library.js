@@ -92,6 +92,15 @@ export function resolveLinkedLibraryEntry(entries,rawLink){
  if(timestamp(matches[0].updated)!==link.updated)throw new Error("The linked library record changed elsewhere. Reopen it or use Save As to keep your separate copy.");
  return matches[0];
 }
+/** Mark the exact saved entry without changing its acoustic version or
+ * invalidating a linked tab. Legacy records retain their flag on later ID
+ * migration because the normal save path preserves top-level metadata. */
+export function setRecordFavourite(storage,rawLink,on){
+ const rows=readLibrary(storage),entry=resolveLinkedLibraryEntry(rows,rawLink);
+ if(on)entry.favourite=true;else delete entry.favourite;
+ writeLibrary(storage,rows);
+ return clone(entry);
+}
 export function editLinkedRecordMetadata(storage,rawLink,{name,comments},{now=Date.now,makeId=idFactory}={}){
  const entry=resolveLinkedLibraryEntry(readLibrary(storage),rawLink);
  // Only library metadata changes. Use stored geometry and room profile, not

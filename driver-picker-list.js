@@ -1,3 +1,4 @@
+const {createLibraryFavouriteButton,favouriteFocusedKey,restoreFavouriteFocus}=await import(new URL("./library-favourites.js"+new URL(import.meta.url).search,import.meta.url));
 const {thumbnailColumnCount,tileNavigationIndex}=await import(new URL("./library-thumbnails.js"+new URL(import.meta.url).search,import.meta.url));
 const {badgeMatches}=await import(new URL("./library-toolbar.js"+new URL(import.meta.url).search,import.meta.url));
 const {driverFamilyKey}=await import(new URL("./driver-library-metadata.js"+new URL(import.meta.url).search,import.meta.url));
@@ -25,7 +26,7 @@ export function driverPickerMatchesBadges(entry,{source="all",sle="all",sets="al
     badgeMatches(sets,familySets.has(driverFamilyKey(entry))?"sets":"none");
 }
 
-export function createDriverPickerList(container,label,{hideCaption=false,showSource=false,describeRow=driverPickerRow,thumbnail=null,allowNone=false}={}){
+export function createDriverPickerList(container,label,{hideCaption=false,showSource=false,describeRow=driverPickerRow,thumbnail=null,allowNone=false,favouriteControl=null}={}){
   const id="hr-driver-picker-"+(++serial);
   const wrap=document.createElement("div");wrap.className="hr-driver-picker-wrap";
   const caption=document.createElement("div");caption.id=id+"-label";caption.textContent=label;caption.hidden=hideCaption;
@@ -49,6 +50,7 @@ export function createDriverPickerList(container,label,{hideCaption=false,showSo
     if(changed&&notify)list.dispatchEvent(new Event("change"));
   }
   function setRows(entries,index=-1,emptyMessage="",tiles=false){
+    const focused=favouriteFocusedKey(list);
     if(thumbnail)list.classList.toggle("hr-library-tiles",!!tiles);
     rows=entries.map(describeRow);
     options=rows.map((row,i)=>{
@@ -82,11 +84,13 @@ export function createDriverPickerList(container,label,{hideCaption=false,showSo
         source.title=row.sourceLabel?"Bundled and local measurements":entries[i].builtIn===true?"Bundled driver":"My saved drivers";option.append(source);
       }
       if(tiles&&thumbnail)option.prepend(thumbnail(option.ownerDocument,entries[i]));
+      const favourite=favouriteControl?.(entries[i]);if(favourite)option.append(createLibraryFavouriteButton(option.ownerDocument,favourite));
       return option;
     });
     selected=-1;list.replaceChildren(...options);
     appendLibraryEmptyState(list,options.length?null:emptyMessage);
     select(index>=0?index:allowNone?-1:0,{notify:false});
+    restoreFavouriteFocus(list,focused);
   }
   list.addEventListener("click",event=>{
     const option=event.target.closest?.(".hr-driver-picker-option");

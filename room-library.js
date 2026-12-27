@@ -1,3 +1,4 @@
+const {favouritesFirst,createLibraryFavouriteButton,favouriteFocusedKey,restoreFavouriteFocus}=await import(new URL("./library-favourites.js"+new URL(import.meta.url).search,import.meta.url));
 const {formatLibraryOverview}=await import(new URL("./library-format.js"+new URL(import.meta.url).search,import.meta.url));
 const {createMenuSurface,bindMenuDismissal,positionMenu}=await import(new URL("./menu-surface.js"+new URL(import.meta.url).search,import.meta.url));
 const {primaryCommand}=await import(new URL("./format-components.js"+new URL(import.meta.url).search,import.meta.url));
@@ -26,7 +27,7 @@ function profileEntry(p){
  const profile=validateRoomProfile(p);
  if(!profile||!p.id)return null;
  const rewEdit=validateRewEditSession(p.rewEdit);
- return {...profile,...(rewEdit?{rewEdit}:{}),id:cleanText(p.id,180),libraryId:cleanText(p.id,180),category:roomCategory(p.category).id,notes:cleanText(p.notes,2000),source:cleanText(p.source,180),createdAt:Number.isFinite(p.createdAt)?p.createdAt:null,updatedAt:Number.isFinite(p.updatedAt)?p.updatedAt:null,builtIn:false};
+ return {...profile,...(rewEdit?{rewEdit}:{}),...(p.favourite===true?{favourite:true}:{}),id:cleanText(p.id,180),libraryId:cleanText(p.id,180),category:roomCategory(p.category).id,notes:cleanText(p.notes,2000),source:cleanText(p.source,180),createdAt:Number.isFinite(p.createdAt)?p.createdAt:null,updatedAt:Number.isFinite(p.updatedAt)?p.updatedAt:null,builtIn:false};
 }
 export function readRoomProfiles(storage){
  try{
@@ -44,10 +45,14 @@ export function saveRoomProfile(profile,storage,metadata={}){
  const entries=readRoomProfiles(storage);
  const id=metadata.id&&entries.some(p=>p.id===metadata.id)?metadata.id:globalThis.crypto?.randomUUID?.()??('room:'+Date.now()+':'+Math.random().toString(36).slice(2));
  const prior=entries.find(p=>p.id===id);
- const entry=profileEntry({...original,...metadata,rewEdit:profile.rewEdit??prior?.rewEdit,id,name:cleanText(metadata.name??original.name,180)||'Room profile',category:metadata.category??original.category,notes:metadata.notes??original.notes,source:metadata.source??original.source,createdAt:prior?.createdAt??Date.now(),updatedAt:Date.now(),builtIn:false});
+ const entry=profileEntry({...original,...metadata,rewEdit:profile.rewEdit??prior?.rewEdit,favourite:prior?.favourite===true,id,name:cleanText(metadata.name??original.name,180)||'Room profile',category:metadata.category??original.category,notes:metadata.notes??original.notes,source:metadata.source??original.source,createdAt:prior?.createdAt??Date.now(),updatedAt:Date.now(),builtIn:false});
  const next=[...entries.filter(p=>p.id!==id),entry];
  storage.setItem(ROOM_LIBRARY_KEY,JSON.stringify(next));
  return structuredClone(entry);
+}
+export function setRoomFavourite(storage,id,on){
+ const entries=readRoomProfiles(storage),entry=entries.find(p=>p.id===id);if(!entry)throw new Error("The room profile was removed. Reopen the library.");
+ if(on)entry.favourite=true;else delete entry.favourite;storage.setItem(ROOM_LIBRARY_KEY,JSON.stringify(entries));return structuredClone(entry);
 }
 export function removeRoomProfile(id,storage){
  const entries=readRoomProfiles(storage);
@@ -82,7 +87,7 @@ export function visibleRoomProfiles(entries,query,view){
  const text=e=>String(e??'').toLocaleLowerCase(),phase=e=>e.phaseDeg?.some(Number.isFinite)===true;
  const index=new Map(entries.map((e,i)=>[e.id,i])),name=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
  const compare=(a,b)=>mode==='recent'?((b.updatedAt??0)-(a.updatedAt??0)||index.get(b.id)-index.get(a.id)):mode==='environment'?roomCategory(a.category).label.localeCompare(roomCategory(b.category).label)||name(a,b):mode==='lower'?a.freq[0]-b.freq[0]||name(a,b):mode==='upper'?a.freq.at(-1)-b.freq.at(-1)||name(a,b):name(a,b);
- return entries.filter(e=>badgeMatches(badgeSelections.environment,e.category)&&badgeMatches(badgeSelections.phase,phase(e)?'phase':'magnitude')&&[e.name,roomCategory(e.category).label,e.notes,e.source].some(x=>text(x).includes(q))).sort((a,b)=>(reverse[mode]?-1:1)*compare(a,b));
+ return favouritesFirst(entries.filter(e=>badgeMatches(badgeSelections.environment,e.category)&&badgeMatches(badgeSelections.phase,phase(e)?'phase':'magnitude')&&[e.name,roomCategory(e.category).label,e.notes,e.source].some(x=>text(x).includes(q))).sort((a,b)=>(reverse[mode]?-1:1)*compare(a,b)));
 }
 export function openRoomLibrary({profile,storage=localStorage,apply,detach,importLocal,importRew,editRew,selectedId=null,editDetailsDraft=null,notice="",returnState=null,onLibraryChange=()=>{}}){
  if(document.querySelector('dialog[open]'))throw new Error('Close the open dialog first.');
@@ -136,6 +141,7 @@ export function openRoomLibrary({profile,storage=localStorage,apply,detach,impor
   for(const n of list.children){if(!n.dataset.id)continue;const active=n.dataset.id===selected;n.setAttribute('aria-selected',String(active));if(active)list.setAttribute('aria-activedescendant',n.id);}
  }
  function render(){
+  const focused=favouriteFocusedKey(list);
   removal?.cancel();
   entries=readRoomProfiles(storage);
   toolbar.setBadgeOptions('environment',ROOM_CATEGORIES.filter(c=>entries.some(e=>e.category===c.id)).map(c=>({key:c.id,text:c.badge,title:c.label,className:'hr-badge hr-room-category',dataset:{category:c.id}})));
@@ -164,7 +170,7 @@ export function openRoomLibrary({profile,storage=localStorage,apply,detach,impor
    const badge=make('span','hr-badge hr-room-category',roomCategory(e.category).badge);badge.dataset.category=e.category;badge.title=roomCategory(e.category).label;
    const label=make('span','hr-driver-picker-name',e.name);label.title=e.name;row.append(label);if(e.id!==NONE_ID){
     if(!e.phaseDeg?.some(Number.isFinite)){const warning=make('span','hr-room-phase-warning','!');warning.title='Magnitude-only profile: phase and group delay are unavailable. Import phase data to enable them.';warning.setAttribute('role','img');warning.setAttribute('aria-label','No phase data');row.append(warning);}
-    row.append(badge);
+    row.append(badge,createLibraryFavouriteButton(row.ownerDocument,{name:e.name,key:e.id,favourite:e.favourite===true,onToggle:on=>{if(!dialog.open)return;setRoomFavourite(storage,e.id,on);render();},onError:message=>report.textContent=message}));
    }else row.classList.add('hr-room-none');
    row.onclick=()=>{if(editing)return;selected=e.id;removal?.cancel();showDetail();list.focus();};
    row.ondblclick=()=>{if(editing)return;selected=e.id;applySelected();};
@@ -172,7 +178,7 @@ export function openRoomLibrary({profile,storage=localStorage,apply,detach,impor
    return row;
   }));
   appendLibraryEmptyState(list,matches.length?null:entries.length?'No matching profiles':'No profiles yet');
-  showDetail();libraryActions?.draw();
+  showDetail();libraryActions?.draw();restoreFavouriteFocus(list,focused);
  }
  function applySelected(){if(libraryActions?.active||editing||typeof apply!=='function')return;if(selected===NONE_ID){if(profile)detach?.();dialog.close();return;}const e=entries.find(x=>x.id===selected);if(e){apply(snapshotRoomProfile(e,{enabled:profile?.enabled!==false}));dialog.close();}}
  function edit(e,draft=null){editing=e;name.value=draft?.name??e.name??'';select.value=roomCategory(draft?.category??e.category).id;notes.value=draft?.notes??e.notes??'';form.hidden=false;showDetail();name.focus();}
