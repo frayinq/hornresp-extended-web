@@ -690,7 +690,7 @@ html .hr-menu-surface.hr-format-import-help-body{width:min(22rem,calc(100vw - 2r
 .hr-format-import-help-body p{margin:var(--hr-space-2xs) 0 var(--hr-space-sm);color:var(--hr-format-secondary)}
 .hr-format-import-help-body p:last-child{margin-bottom:0}
 
-html #app-settings #settings-tab-experimental[aria-selected=true]{border-color:var(--hr-format-amber);color:var(--hr-format-amber-text);box-shadow:inset 0 -2px var(--hr-format-amber)}
+html #app-settings #settings-tab-experimental[aria-selected=true]{border-color:var(--hr-format-amber);color:var(--hr-format-amber-text);box-shadow:none}
 
 /* Libraries: stable browse lane, selected identity, glanceable metrics, and action strip. */
 html .hr-room-library .hr-room-library-header{padding:0 0 var(--hr-space-md);border-bottom:1px solid var(--hr-format-divider);align-items:center}
