@@ -392,3 +392,23 @@ html .hr-plot .hr-trace-toggle:hover:not(:disabled){
 .hr-schematic-svg[data-folded-series-reference=true] :is(.hr-direct-chamber-label,.hr-direct-port-label){
  font-size:16px;stroke-width:2px
 }
+
+
+/* The grip belongs to the row, not the chart or its data. Keeping a slim
+   footer on every graph leaves the legend/plot untouched while resizing. */
+.hr-graph-row-resize{
+ flex:0 0 10px;min-block-size:10px;display:grid;place-items:center;
+ cursor:ns-resize;touch-action:none;user-select:none;color:var(--hr-v-dim);
+ border-top:1px solid transparent;box-sizing:border-box;
+}
+.hr-graph-row-resize::after{
+ content:"";width:2.35rem;height:3px;border-radius:2px;
+ background:currentColor;opacity:.42;
+}
+.hr-graph-row-resize:hover,.hr-graph-row-resize.hr-row-resizing,.hr-graph-row-resize:focus-visible{
+ color:var(--accent,#00729b);background:var(--hr-v-soft);
+}
+.hr-graph-row-resize:is(:hover,:focus-visible,.hr-row-resizing)::after{opacity:1}
+.hr-graph-row-resize:focus-visible{outline:2px solid var(--accent,#00729b);outline-offset:-2px}
+.hr-graph-row-resize[hidden]{display:none!important}
+@media(any-pointer:coarse){.hr-graph-row-resize{flex-basis:18px;min-block-size:18px}}

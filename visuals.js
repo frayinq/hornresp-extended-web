@@ -26,6 +26,7 @@ const {drawDriverProfile}=await import(new URL("./schematic-driver-art.js"+new U
 const {GRAPH_CATALOG,graphSettingsOrder,defaultGraphVisibility,normalizedGraphVisibility,defaultGraphOrder,normalizedGraphOrder,moveGraphOrder}=await import(new URL("./graph-catalog.js"+new URL(import.meta.url).search,import.meta.url));
 const {effectiveGraphRange,graphRangeRule}=await import(new URL("./graph-range-rules.js"+new URL(import.meta.url).search,import.meta.url));
 const {createGraphSettings}=await import(new URL("./graph-settings.js"+new URL(import.meta.url).search,import.meta.url));
+const {createGraphRowHeightController}=await import(new URL("./graph-row-heights.js"+new URL(import.meta.url).search,import.meta.url));
 const {sharedTapLayout}=await import(new URL("./horn-shared-tap.js"+new URL(import.meta.url).search,import.meta.url));
 const {hornLayout}=await import(new URL("./horn-size-layout.js"+new URL(import.meta.url).search,import.meta.url));
 const {proposeAutoDepth}=await import(new URL("./auto-depth.js"+new URL(import.meta.url).search,import.meta.url));
@@ -281,6 +282,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
   // System Model is a sibling section, not a graph or graph-toggle target.
   const workspace=container.closest?.('.chart-workspace');
   let modelFootprint=DEFAULT_MODEL_FOOTPRINT,modelMenu=null;
+  const rowHeights=createGraphRowHeightController({workspace,grid,modelTile,getFootprint:()=>modelFootprint});
   const charts = new Map();
   const visibility = new Set(normalizedGraphVisibility(initialVisibility));
   let graphOrder=normalizedGraphOrder(initialOrder);
@@ -390,6 +392,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     legend.setAttribute('role', 'group');
     legend.setAttribute('aria-label', `${label} traces`);
     tile.append(header, figure, legend);
+    rowHeights?.attach(tile,label);
     grid.append(tile);
     const chart = {label, tile, header, readout, unitSelect, figure, legend, traces:[], marks:[],
       menu, menuTraces, axisButton,limitControls,
@@ -404,6 +407,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     // Move the existing nodes, rather than recreate charts or change the
     // sibling System Model. DOM/tab order matches visual ordering.
     for(const id of graphOrder)grid.append(charts.get(id).tile);
+    rowHeights?.schedule();
     graphSettings?.refresh();
     if(notify)onOrderChange?.([...graphOrder]);
   }
@@ -450,6 +454,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     }
     grid.hidden=visibleCount===0;
     emptyGrid.hidden=visibleCount!==0;
+    rowHeights?.schedule();
   }
   function setModelVisible(show){
     if(modelTile)modelTile.hidden=!show;
@@ -462,7 +467,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     trigger:settingsTrigger,definitions:graphSettingsOrder(),getVisibility:()=>[...visibility],isAvailable:id=>graphAvailable(id,result),
     setVisible:setVisibility,restoreDefaults,getAxisConfig:()=>axisConfig,
     getOrder:()=>[...graphOrder],moveGraph:(id,direction)=>setGraphOrder(moveGraphOrder(graphOrder,id,direction)),
-    resetOrder:()=>setGraphOrder(defaultGraphOrder()),
+    resetOrder:()=>setGraphOrder(defaultGraphOrder()),resetRowHeights:rowHeights?()=>rowHeights.reset():undefined,
     getGraphUnit:id=>charts.get(id)?.unit,editAxes,getRemember,setRemember,getSyncTrace,setSyncTrace,resetAxes,getRangeRules,setRangeRules
   });
   setGraphOrder(graphOrder,false);
@@ -528,6 +533,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.paint = null;
     chart.figure.replaceChildren();
     chart.legend.replaceChildren();
+    rowHeights?.schedule();
     chart.readout.textContent = '';
     const traceMenuScroll=chart.menuTraces.scrollTop;
     chart.menuTraces.replaceChildren();

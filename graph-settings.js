@@ -7,7 +7,7 @@ const el=(doc,tag,cls,text)=>{
  * opened sequentially (not as nested modals), then return to this panel. */
 export function createGraphSettings({
   trigger,definitions,getVisibility,isAvailable=()=>true,setVisible,restoreDefaults,getAxisConfig,getGraphUnit,editAxes,
-  getRemember,setRemember,getSyncTrace,setSyncTrace,resetAxes,getOrder,moveGraph,resetOrder,getRangeRules=()=>[],setRangeRules,document:doc=globalThis.document
+  getRemember,setRemember,getSyncTrace,setSyncTrace,resetAxes,getOrder,moveGraph,resetOrder,resetRowHeights,getRangeRules=()=>[],setRangeRules,document:doc=globalThis.document
 }){
   const id='graph-settings-dialog';
   const dialog=el(doc,'dialog','hr-graph-settings');dialog.id=id;
@@ -33,8 +33,11 @@ export function createGraphSettings({
   const orderDefaults=el(doc,'button','','Reset order');orderDefaults.type='button';
   orderDefaults.hidden=typeof resetOrder!=='function';orderDefaults.title='Reset the order only';
   orderDefaults.addEventListener('click',()=>{resetOrder?.();refresh();});
+  const rowDefaults=el(doc,'button','','Reset row heights');rowDefaults.type='button';
+  rowDefaults.hidden=typeof resetRowHeights!=='function';rowDefaults.title='Restore automatic graph row heights; keep graph order and visibility';
+  rowDefaults.addEventListener('click',()=>{resetRowHeights?.();refresh();});
   const layoutActions=el(doc,'div','hr-graph-settings-layout-actions hr-format-action-row');
-  layoutActions.append(defaults,orderDefaults);layout.append(layoutActions);
+  layoutActions.append(defaults,orderDefaults,rowDefaults);layout.append(layoutActions);
   const rows=new Map();
   const fullOrder=()=>getOrder?.()??[...rows.keys()];
   const availableOrder=()=>fullOrder().filter(id=>rows.has(id)&&isAvailable(id));
