@@ -224,7 +224,12 @@ html .app-bar :is(.unit-field,.app-autosave>label){font-size:var(--hr-format-siz
 html #web-app-menu :is(.hr-web-menu-title,[role=menuitem]){font-size:var(--hr-format-size-label);border-radius:var(--hr-control-radius)}
 html #record-strip-row .hr-record-tabstrip{padding:var(--hr-space-xs) var(--hr-format-gutter);gap:var(--hr-space-xs)}
 html .hr-record-tab-item{min-height:var(--hr-control-height);border-radius:var(--hr-control-radius)}
-html #inspector-tabs .editor-inspector-tabs{gap:var(--hr-space-xs);padding:var(--hr-space-xs)}
+html #inspector-tabs .editor-inspector-tabs{gap:var(--hr-space-xs);padding:var(--hr-space-xs) var(--hr-space-md)}
+/* Match the scrolling inspector's horizontal inset and reserved scrollbar
+   gutter without moving or resizing the input fields inside its cards. */
+@media(min-width:1001px) and (min-height:650px){
+ html .editor-pane.hr-workspace-panel>#inspector-tabs{overflow:hidden;scrollbar-gutter:stable}
+}
 html #editor{padding:var(--hr-space-md)}
 @media(max-width:900px){html .app-bar{display:flex;flex-wrap:wrap;gap:var(--hr-space-sm) var(--hr-space-md)}html .app-bar .identity{flex:1}html .app-bar .toolbar{flex:1 1 100%;justify-content:flex-start;flex-wrap:wrap}}
 @media(max-width:500px){html .app-bar .identity span{display:none}html .app-bar .toolbar{gap:var(--hr-space-xs)}}
