@@ -38,6 +38,33 @@ export function graphRowLayout(ids,hasModel,footprint,columns,mode='grid'){
  }
  return groups;
 }
+/** Rebuilding a graph or temporarily clearing its track sizes can clamp the
+ * scroll offset while the DOM is shorter. Preserve both desktop panel scroll
+ * and compact document scroll until the new layout is complete. Capture
+ * synchronously at the start of each operation, never in a delayed callback
+ * that could override a subsequent user scroll. */
+export function withGraphScrollPosition(workspace,update){
+ const doc=workspace?.ownerDocument;
+ if(!doc)return update();
+ const positions=[];
+ for(let node=workspace;node;node=node.parentElement){
+  if(node===doc.scrollingElement||node.scrollTop!==0||node.scrollLeft!==0||node===workspace)
+   positions.push([node,node.scrollTop,node.scrollLeft]);
+ }
+ const page=doc.scrollingElement;
+ if(page&&!positions.some(([node])=>node===page))positions.push([page,page.scrollTop,page.scrollLeft]);
+ try{return update();}
+ finally{
+  // Force measurement of the final layout before restoring. Browser clamps
+  // naturally if the finished page is genuinely shorter than before.
+  for(const [node,top,left] of positions){
+   if(!node.isConnected)continue;
+   if(node.scrollTop!==top)node.scrollTop=top;
+   if(node.scrollLeft!==left)node.scrollLeft=left;
+  }
+ }
+}
+
 const px=value=>Number.parseFloat(value)||0;
 const cleanHeight=(value,min=MIN_ROW_HEIGHT)=>Math.round(Math.min(Math.max(MAX_ROW_HEIGHT,min),Math.max(min,value)));
 const hasPowerResponse=row=>row.graphs.includes('power');
@@ -107,6 +134,9 @@ export function createGraphRowHeightController({workspace,grid,modelTile,getFoot
  }
  function refresh(){
   if(drag)return;
+  return withGraphScrollPosition(workspace,measureAndApply);
+ }
+ function measureAndApply(){
   clearSizing();
   const visible=getVisible(),ids=visible.map(tile=>tile.dataset.panel);
   for(const id of ids){const entry=rows.get(id);if(entry)entry.handle.hidden=false;}

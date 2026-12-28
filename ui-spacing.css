@@ -1555,3 +1555,10 @@ html .hr-room-library button.hr-library-favourite[aria-pressed=true]{color:#FF94
 .hr-room-library .hr-library-tiles>.hr-driver-picker-option{position:relative}
 html .hr-room-library .hr-library-tiles button.hr-library-favourite{position:absolute;top:.4rem;right:.4rem;margin:0;background:var(--paper)}
 .hr-library-bulk-mode button.hr-library-favourite{display:none!important}
+
+/* Do not let a removed/recreated legend become a browser scroll anchor.
+   The graph renderer preserves the actual response/document scroll offset. */
+.hr-response-panel #response-scroll-pane{overflow-anchor:none}
+
+/* Retain the readout's lane when muted, without displaying a value. */
+.hr-plot .hr-retained-trace-legend .hr-trace-checkbox[data-trace-visible=false] .hr-trace-value{display:inline-block;visibility:hidden}

@@ -51,3 +51,15 @@ test('power response defaults to twice the original natural row height while oth
  // Reset removes the explicit entry, not the default power-specific multiplier.
  assert.equal(graphRowDisplayHeight(stack[2],220,150,{}),440);
 });
+
+test('graph redraw restores the scroll offset after synchronous layout clamping',async()=>{
+ const {withGraphScrollPosition}=await import('../graph-row-heights.js');
+ const doc={};
+ const page={ownerDocument:doc,scrollTop:50,scrollLeft:2,parentElement:null,isConnected:true};
+ doc.scrollingElement=page;
+ const workspace={ownerDocument:doc,scrollTop:2323,scrollLeft:4,parentElement:page,isConnected:true};
+ const result=withGraphScrollPosition(workspace,()=>{workspace.scrollTop=0;workspace.scrollLeft=0;page.scrollTop=0;return 'changed';});
+ assert.equal(result,'changed');
+ assert.equal(workspace.scrollTop,2323);assert.equal(workspace.scrollLeft,4);
+ assert.equal(page.scrollTop,50);assert.equal(page.scrollLeft,2);
+});

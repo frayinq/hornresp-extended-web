@@ -58,7 +58,7 @@ export function traceReadoutSlot(values,format,summary){
 }
 /** Size equal legend lanes to the actual text/value widths, reserving some
  * breathing room. The CSS limits density to at most four items per row. */
-export function layoutTraceLegend(legend){
+export function layoutTraceLegend(legend,{reserveHidden=false}={}){
  if(!legend?.isConnected)return;
  const doc=legend.ownerDocument,ctx=doc.createElement('canvas').getContext('2d'),win=doc.defaultView;
  if(!ctx||!win)return;
@@ -70,7 +70,7 @@ export function layoutTraceLegend(legend){
    if(!label)continue;
    const compact=row.querySelector('.hr-trace-label-compact');
    const nameWidth=measure(compact?compact.textContent:label.textContent,label);
-   const visible=row.dataset.traceVisible!=='false';
+   const visible=reserveHidden||row.dataset.traceVisible!=='false';
    const fixed=output?Number.parseFloat(output.style.getPropertyValue('--hr-trace-slot')):0;
    const valueWidth=visible&&output?Number.isFinite(fixed)?fixed*measure('0',output):measure(output.textContent,output):0;
    const checkboxWidth=check?.getBoundingClientRect().width||14,zeroBadge=row.querySelector('.hr-trace-zero-badge');

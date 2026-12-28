@@ -26,7 +26,7 @@ const {drawDriverProfile}=await import(new URL("./schematic-driver-art.js"+new U
 const {GRAPH_CATALOG,graphSettingsOrder,defaultGraphVisibility,normalizedGraphVisibility,defaultGraphOrder,normalizedGraphOrder,moveGraphOrder}=await import(new URL("./graph-catalog.js"+new URL(import.meta.url).search,import.meta.url));
 const {effectiveGraphRange,graphRangeRule}=await import(new URL("./graph-range-rules.js"+new URL(import.meta.url).search,import.meta.url));
 const {createGraphSettings}=await import(new URL("./graph-settings.js"+new URL(import.meta.url).search,import.meta.url));
-const {createGraphRowHeightController}=await import(new URL("./graph-row-heights.js"+new URL(import.meta.url).search,import.meta.url));
+const {createGraphRowHeightController,withGraphScrollPosition}=await import(new URL("./graph-row-heights.js"+new URL(import.meta.url).search,import.meta.url));
 const {sharedTapLayout}=await import(new URL("./horn-shared-tap.js"+new URL(import.meta.url).search,import.meta.url));
 const {hornLayout}=await import(new URL("./horn-size-layout.js"+new URL(import.meta.url).search,import.meta.url));
 const {proposeAutoDepth}=await import(new URL("./auto-depth.js"+new URL(import.meta.url).search,import.meta.url));
@@ -522,7 +522,11 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     }
   }
 
-  function redraw(id,domain={lo,hi,start,end}) {
+  function redraw(id,domain={lo,hi,start,end},traceOnly=false) {
+    return withGraphScrollPosition(workspace||container,()=>redrawContents(id,domain,traceOnly));
+  }
+
+  function redrawContents(id,domain,traceOnly) {
     let {lo,hi,start,end}=domain;
     const chart = charts.get(id);
     chart.line = null;
@@ -532,7 +536,8 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     for(const button of chart.menu.querySelectorAll('[data-graph-image-resolution]'))button.disabled=true;
     chart.figure.replaceChildren();
     chart.legend.replaceChildren();
-    rowHeights?.schedule();
+    // A curve checkbox does not change the plot catalog or its row size.
+    if(!traceOnly)rowHeights?.schedule();
     chart.readout.textContent = '';
     const traceMenuScroll=chart.menuTraces.scrollTop;
     chart.menuTraces.replaceChildren();
@@ -642,7 +647,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       if (!seenTraces.has(key) && trace.defaultVisible === false && trace.outletRole!=='individual') muted.add(key);
       seenTraces.add(key);
     }
-    const visible = [];
+    const visible = [],legendEntries=[];
     const draw = svg('svg', {class: 'hr-chart-svg', preserveAspectRatio:'none',
       tabindex:0, role:'group', 'aria-label': `${chart.label}. Use left and right arrows to read values at different frequencies.`});
     for (const [i, trace] of chart.traces.entries()) {
@@ -660,8 +665,9 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const component=id==='acoustic-impedance'&&compareIndex===null?/^(S\d+) (resistance|reactance)$/i.exec(label):null;
       const compactLabel=component?component[1]+' '+(component[2].toLowerCase()==='resistance'?'R':'X'):null;
       const {button,valueNode}=createTraceToggle(document,{id:trace.id,label,compactLabel,on,color,paletteIndex:traceColor['data-trace-color'],checkbox:true,disabledReason:zeroOnly?'No particle velocity in the calculated range':null,dashed:Boolean(dash)&&id!=='maximum-spl',dotted:Boolean(dash)&&id==='maximum-spl',
-        onHighlight:id=>highlightLegendTrace(chart,id),onToggle:next=>{if(next)muted.delete(key);else muted.add(key);redraw(id);const replacement=[...chart.legend.querySelectorAll('[data-trace-id]')].find(n=>n.dataset.traceId===trace.id);(replacement?.querySelector('input')||replacement||chart.menu.querySelector('summary'))?.focus({preventScroll:true});}});
+        onHighlight:id=>highlightLegendTrace(chart,id),onToggle:next=>{if(next)muted.delete(key);else muted.add(key);redraw(id,undefined,true);const replacement=[...chart.legend.querySelectorAll('[data-trace-id]')].find(n=>n.dataset.traceId===trace.id);(replacement?.querySelector('input')||replacement||chart.menu.querySelector('summary'))?.focus({preventScroll:true});}});
       chart.legend.append(button);
+      legendEntries.push({trace,valueNode,on});
       if (on) visible.push({trace,valueNode,color,dash,traceColor});
     }
 
@@ -807,7 +813,17 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
         chart.marks.push({marker,trace,valueNode,y:traceY,axis:traceAxis,summary});
       }
       if(exporting)return draw;
-      layoutTraceLegend(chart.legend);
+      // Reserve the same legend width for an unchecked curve as for a
+      // checked curve. Otherwise enabling a long readout can wrap the
+      // legend into extra rows and move the entire response dashboard.
+      for(const {trace,valueNode,on} of legendEntries){
+        if(on)continue;
+        const traceAxis=dualPower&&trace.unit==='%'?percentAxis:axis;
+        const summary=restingGraphSummary(id,points,trace.values,start,end,{unit:trace.unit,circular:trace.unit==='°'});
+        const slot=traceReadoutSlot(trace.values.slice(start,end+1),v=>fmt(v,trace.unit,id,traceAxis),summary.value);
+        valueNode.style.setProperty('--hr-trace-slot',slot+'ch');
+      }
+      layoutTraceLegend(chart.legend,{reserveHidden:true});
       if(onAxesChange){
         const xZone=svg('rect',{x:l,y:t+innerH,width:innerW,height:b,fill:'transparent',class:'hr-chart-axis-zoom hr-chart-axis-zoom-x','data-axis-zoom':'x',tabindex:0,role:'button','aria-label':'Edit shared frequency axis'});
         xZone.append(svg('title',{},'Wheel: shared upper frequency in clean steps. Shift-wheel: lower frequency. Double-click to edit.'));
