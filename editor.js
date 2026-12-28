@@ -1128,7 +1128,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     }
     select.value=isAuto||!ratioAvailable?"manual":chamberDepthMode(record,key,chamberRatio&&model.family==="direct");
     if(isAuto){select.options[0].textContent=nativeName+" · Auto";select.disabled=true;select.title="Auto depth calculates both chambers; the saved local mode returns when it is off.";}
-    else select.title="Choose native "+nativeName.toLowerCase()+" or aspect ratio for this chamber.";
+    else select.title="Experimental feature: choose native "+nativeName.toLowerCase()+" or aspect ratio for this chamber.";
     select.addEventListener("change",()=>{
       if(!setChamberDepthMode(record,model,key,select.value,chamberRatio))return;
       const scroller=editorScroller(),top=scroller?.scrollTop;

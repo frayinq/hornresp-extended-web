@@ -722,3 +722,24 @@ html .hr-room-library .hr-room-library-management{padding-top:var(--hr-space-sm)
 html .hr-room-library .hr-room-library-management:empty{display:none}
 html .hr-room-library .hr-room-library-footer{padding:var(--hr-space-md) 0 0;gap:var(--hr-space-md)}
 @media(max-width:640px){html .hr-room-library .hr-room-library-body{grid-template-columns:minmax(0,1fr);gap:var(--hr-space-md)}}
+
+/* Only the experimental ratio choice is amber. Native depth and area
+   remain neutral even when the mode selector offers Aspect ratio. */
+html #editor select.editor-chamber-dimension-mode:has(option[value="ratio"]:checked) {
+  --hr-format-border:var(--hr-format-amber);
+  --hr-format-field-text:var(--hr-format-amber-text);
+  --hr-format-secondary:var(--hr-format-amber-text);
+  background-color:color-mix(in srgb,var(--hr-format-amber) 8%,var(--hr-format-field));
+  color:var(--hr-format-amber-text);
+  border-color:var(--hr-format-amber);
+}
+html #editor select.editor-chamber-dimension-mode option[value="ratio"] {
+  color:var(--hr-format-amber-text);
+}
+html #editor .editor-chamber-ratio .hr-unit-entry {
+  --hr-format-border:var(--hr-format-amber);
+  --hr-format-field-text:var(--hr-format-amber-text);
+}
+html #editor .editor-chamber-ratio .editor-number {
+  color:var(--hr-format-amber-text);
+}
