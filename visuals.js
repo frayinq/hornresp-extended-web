@@ -673,7 +673,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
     chart.paint = (image=null) => perfTime("graph paint",()=>{
       const exporting=!!image,draw=image?.svg??liveDraw;
       const {w,h} = image??chart.size;
-      const targetTicks=Math.max(3,Math.min(10,Math.floor((h-29)/31)));
+      const targetTicks=Math.max(4,Math.min(5,Math.floor((h-29)/31)));
       const traces=chart.traces.filter(t=>!chart.zeroOnly.has(t.id)&&(!dualPower||t.unit==='W'));
       const percentTraces=dualPower?chart.traces.filter(t=>t.unit==='%'):[];
       const percentAxis=exporting?chart.paintedAxes?.percentAxis:percentTraces.length?applyManualAxis(centeredAutomaticAxis(id,'%',yAxis(percentTraces,targetTicks,start,end),targetTicks),effectiveGraphRange(getRangeRules(),id,'%',axisConfig.vertical[id]?.['%']),targetTicks):null;

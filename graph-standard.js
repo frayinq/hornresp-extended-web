@@ -3,7 +3,7 @@
 export const GRAPH_STANDARD = Object.freeze({
   version: 7,
   plot: Object.freeze({frequencyScale:'log',defaultMinHz:10,defaultMaxHz:2000,sub10StepHz:0.5,cursorDecimals:0,leftGutterPx:52,dualRightGutterPx:46,legend:'theme checkbox · colored name · fixed-width value',visibilityAffectsAxis:false,resting:'graph semantic policy; visible measured/calculated band only',wrappedPhaseMean:'circular',cursor:'primary visible trace with named fallback',axisEdit:'double click / context menu',rewCursor:'muted dashed guide + trace dots + header + legend; no floating tooltip',sharedXReset:'explicit',localYReset:'graph only'}),
-  verticalTicks: Object.freeze({positions:[0,.25,.5,.75,1],preferredSteps:[1,2,2.5,5,10],centeredSigned:'zero at midpoint',labels:'clean step multiples, adaptive density; main SPL 5 dB',manual:'clean internal ticks; explicit user bounds preserved',anchors:'automatic and wheel zero/center locked'}),
+  verticalTicks: Object.freeze({positions:[0,.25,.5,.75,1],preferredSteps:[1,2,2.5,5,10],centeredSigned:'zero at midpoint',labels:'clean step multiples, consistent 4–5 target intervals; main SPL 5 dB',manual:'clean internal ticks; explicit user bounds preserved',anchors:'automatic and wheel zero/center locked'}),
   wheel: Object.freeze({preferred:[1,1.25,1.5,2,2.5,3,4,5,6,8],ordinaryX:'upper endpoint',shiftX:'lower endpoint',history:'exact previous bounds',trackpadThresholdPx:40,historyLimit:128}),
   availability: Object.freeze({velocity:'Disable exact zero-only stations only when another trace in the same record has nonzero velocity; keep name and explanation; no near-zero tolerance'}),
   markers: Object.freeze({solid:'filled',dashed:'hollow',dotted:'hollow',referenceLimit:'none',flatData:'same as trace stroke',radiusPx:3.3}),

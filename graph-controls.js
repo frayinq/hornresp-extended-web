@@ -111,7 +111,7 @@ export function fixedVerticalTicks(low,high){
 export function standardVerticalStep(low,high,targetTicks=5){
  const span=high-low;
  if(!Number.isFinite(span)||!(span>0))return null;
- const target=span/Math.max(2,Math.min(10,targetTicks)), exponent=Math.floor(Math.log10(target)), base=10**exponent;
+ const target=span/Math.max(4,Math.min(5,targetTicks)), exponent=Math.floor(Math.log10(target)), base=10**exponent;
  if(!(base>0)||!Number.isFinite(base))return null;
  return [1,2,2.5,5,10].map(n=>n*base).filter(Number.isFinite)
   .reduce((best,step)=>Math.abs(Math.log(step/target))<Math.abs(Math.log(best/target))?step:best,base);

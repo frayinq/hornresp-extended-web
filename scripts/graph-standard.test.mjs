@@ -108,3 +108,10 @@ test('numeric input precision is retained by the existing named-display precisio
  assert.equal(normalizePrecision({inputDecimals:'auto'}).inputDecimals,'auto');
  assert.equal(normalizePrecision({inputDecimals:99}).inputDecimals,undefined);
 });
+
+test('taller graphs retain consistent readable interval counts',async()=>{
+ const {centeredAutomaticAxis}=await import('../graph-controls.js');
+ const axis=(panel,unit,high)=>centeredAutomaticAxis(panel,unit,{low:0,high,ticks:[]},8);
+ assert.deepEqual(axis('velocity','m/s',2).ticks,[0,.5,1,1.5,2]);
+ assert.deepEqual(axis('apparent-driver-power','W',2.5).ticks,[0,.5,1,1.5,2,2.5]);
+});
