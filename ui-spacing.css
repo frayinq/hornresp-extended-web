@@ -856,7 +856,7 @@ html #editor .editor-inspector-panel fieldset>legend{
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"]{
   --hr-enclosure-label:5.15rem;
   --hr-enclosure-value:var(--hr-format-value-lane);
-  --hr-enclosure-rail:6.75rem;
+  --hr-enclosure-rail:16.5rem;
   --hr-enclosure-row-gap:var(--hr-space-sm);
 }
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"] :is(.editor-direct-controls,.editor-model-settings,.editor-enclosure-groups,.editor-geometry-fields,.editor-direct-group){
@@ -914,8 +914,8 @@ html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .hr-parameter-e
   font-size:var(--hr-format-size-caption);padding-inline:.25rem 1rem;
 }
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-numeric-row>.editor-range{
-  flex:0 1 var(--hr-enclosure-rail);width:var(--hr-enclosure-rail)!important;
-  min-width:3.25rem!important;max-width:100%;margin:0!important;
+  flex:1 1 0;width:0!important;
+  min-width:min(100%,3.25rem)!important;max-width:min(100%,var(--hr-enclosure-rail));margin:0!important;
 }
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-grid{
   display:block;table-layout:auto;min-width:0;width:100%;font-size:var(--hr-format-size-label);
@@ -966,12 +966,12 @@ html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-area-st
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-area-step>.editor-field{flex:0 1 auto;min-width:0;max-width:100%}
 @container hr-controls (max-width:24rem){
   html #editor .editor-inspector-panel[id$="-inspector-enclosure"]{
-    --hr-enclosure-label:4.5rem;--hr-enclosure-value:var(--hr-format-value-lane);--hr-enclosure-rail:6rem;
+    --hr-enclosure-label:4.5rem;--hr-enclosure-value:var(--hr-format-value-lane);
   }
 }
 @container hr-controls (max-width:15rem){
   html #editor .editor-inspector-panel[id$="-inspector-enclosure"]{
-    --hr-enclosure-label:3.7rem;--hr-enclosure-value:var(--hr-format-value-lane);--hr-enclosure-rail:5rem;
+    --hr-enclosure-label:3.7rem;--hr-enclosure-value:var(--hr-format-value-lane);
   }
 }
 

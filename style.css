@@ -1288,7 +1288,7 @@ html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-numeric
 }
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-numeric-field:not(.editor-numeric-table-field):not(.editor-geometry-grid *)>.editor-numeric-row>.hr-input-unit[aria-hidden="true"] {display:none}
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-numeric-field:not(.editor-numeric-table-field):not(.editor-geometry-grid *)>.editor-numeric-row>.editor-range {
-  order:2;flex:0 1 5.5rem;width:5.5rem!important;min-width:3.5rem!important;max-width:100%;
+  order:2;flex:1 1 0;width:0!important;min-width:min(100%,3.25rem)!important;max-width:min(100%,var(--hr-enclosure-rail,16.5rem));
   margin-inline-start:.12rem;
 }
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-field:not(.editor-enclosure-topology-row *):not(.editor-geometry-grid *):not(.editor-arrangement-table *)>select:not(.hr-unit-select) {
@@ -1339,7 +1339,7 @@ html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometr
  order:1;flex:0 0 auto
 }
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-geometry-grid .editor-numeric-row>.editor-range{
- order:2;flex:0 1 5.5rem;width:5.5rem!important;min-width:3.5rem!important;margin-inline-start:.45rem
+ order:2;flex:1 1 0;width:0!important;min-width:min(100%,3.25rem)!important;max-width:min(100%,var(--hr-enclosure-rail,16.5rem));margin-inline-start:.45rem
 }
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-area-grid .editor-geometry-col-station{width:3.6rem}
 html #editor .editor-inspector-panel[id$="-inspector-enclosure"] .editor-area-grid .editor-geometry-col-area{width:auto}
