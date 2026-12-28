@@ -137,3 +137,12 @@ test("all active modern ports accept exact zero length, preserving area, mode an
   }
  }
 });
+
+test('port loss options preserve both lip radii even when the estimator is off',async()=>{
+ const {cleanPortLossOptions}=await import('../modern-port-design.js');
+ const model={id:'bass-reflex',family:'direct',params:['Ap','Lpt','Kp','Vrc'].map(key=>({key}))};
+ const off=cleanPortLossOptions(model,{Qp:{enabled:false,innerRoundoverCm:3,outerRoundoverCm:4}});
+ assert.deepEqual(off.Qp,{enabled:false,lossK:1,bendRadiusCm:0,hydraulicDiameterCm:0,innerRoundoverCm:3,outerRoundoverCm:4});
+ assert.deepEqual(cleanPortLossOptions(model,JSON.parse(JSON.stringify(off))),off);
+ assert.equal(cleanPortLossOptions(model,{Qp:{enabled:false,innerRoundoverCm:-3,outerRoundoverCm:Infinity}}),undefined);
+});

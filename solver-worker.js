@@ -5,7 +5,7 @@ const asset = (path) => {
   url.searchParams.set("v", version);
   return url;
 };
-let backend,bundle,bundleHash,exchange;
+let backend,bundle,bundleHash,exchange,portLoss;
 function loadBundle(){
   if(!bundle){
     bundle=fetch(asset("solver.zip"),{cache:"force-cache",credentials:"same-origin"}).then(async response=>{
@@ -60,6 +60,8 @@ self.onmessage = async ({ data }) => {
     const { python, bridge } = await ready;
     const text = kind === "catalog" ? bridge.catalog_json() :
       kind === "exchange" ? (exchange??=python.pyimport("desktop_exchange")).exchange_json(JSON.stringify(payload)) :
+      kind === "port-loss-estimate" ? (portLoss??=python.pyimport("hr_port_loss_estimate")).estimate_port_loss_json(JSON.stringify(payload)) :
+      kind === "solve" && Object.values(payload?.portLossEstimate??{}).some(x=>x?.enabled===true) ? (portLoss??=python.pyimport("hr_port_loss_estimate")).solve_with_port_loss_json(JSON.stringify(payload)) :
       bridge.solve_json(JSON.stringify(payload));
     self.postMessage({ id, result: JSON.parse(text) });
   } catch (error) {

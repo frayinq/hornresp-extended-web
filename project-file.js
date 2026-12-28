@@ -17,7 +17,7 @@ export function createProjectFile({record,template,info={},roomGain,name}){
   const hasHP=channels.some(c=>activeHighpasses(c).length);
   const typedFilters=channels.some(c=>c?.filters?.some(b=>b.type&&b.type!=="peaking"));
   const hasPortOptions=template?.params?.some(p=>p.portControl&&record.values[p.key]!==p.nativeValue);
-  const version=typedFilters||record.portDesignModes||record.chamberDepthModes?7:hasPortOptions?6:record.driveLimit||hasHP?5:record.signal?4:
+  const version=typedFilters||record.portDesignModes||record.chamberDepthModes||record.portLossEstimate?7:hasPortOptions?6:record.driveLimit||hasHP?5:record.signal?4:
     record.drivers?.sharedChambers||record.drivers?.rows.some(r=>r.coilWiring)?3:record.drivers?2:1;
   return {text:JSON.stringify({format:"hornresp-gui",version,record,
     ...(info.name||info.comments?{info}:{}),...(roomGain?{roomGain}:{})},null,2)+"\n",
@@ -38,6 +38,7 @@ export function legacyExportWarnings({record,roomGain,comments,format}){
   if(roomGain)missing.push(roomGain.enabled===false?"saved room profile (response off)":"room response");
   if(record.portDesignModes)missing.push("port calculation modes");
   if(record.chamberDepthModes)missing.push("chamber dimension modes");
+  if(record.portLossEstimate)missing.push("experimental automatic port-loss Q settings (native files retain manual Qp)");
   if(record.autoDepth)missing.push("automatic chamber depth");
   if(record.driveLimit)missing.push("Extended drive-limit settings");
   if(record.driveInput||record.nominalLoadOhms!=null)missing.push("amplifier input mode / nominal load");

@@ -18,7 +18,7 @@ const {createProjectFile,createSavedRecordFile,readProjectFile,legacyExportWarni
 const {shouldCompactInspector}=await import(moduleUrl('inspector-density.js'));
 const {normalizePortRouting,restorePortRouting}=await import(moduleUrl('port-routing-preferences.js'));
 const {allowSteppedSegments}=await import(moduleUrl('horn-area-links.js'));
-const {normalizePortControlStyle,cleanPortDesignModes}=await import(moduleUrl('modern-port-design.js'));
+const {normalizePortControlStyle,cleanPortDesignModes,cleanPortLossOptions}=await import(moduleUrl('modern-port-design.js'));
 const {cleanChamberDepthModes,chamberModeKeys,previewLockedChambers}=await import(moduleUrl('chamber-depth-mode.js'));
 const {WORKSPACE_VIEW_IDLE_MS,resolveWorkspaceView}=await import(moduleUrl('workspace-view-state.js'));
 const {openWorkspace,WORKSPACE_LABEL_KEY,workspaceTitle}=await import(moduleUrl('workspace-storage.js'));
@@ -448,7 +448,8 @@ function cleanState(state) {
   const driveLimit=cleanDriveLimit(state.driveLimit,drivers?.rows.length??1);
   const chamberDepthModes=cleanChamberDepthModes(template,state.chamberDepthModes,chamberRatio);
   const portDesignModes=cleanPortDesignModes(template,state.portDesignModes);
-  return {id:template.id,values,sections,...(chamberDepthModes?{chamberDepthModes}:{}),...(portDesignModes?{portDesignModes}:{}),...(allowSteppedSegments(template,{sections,allowSteppedSegments:state.allowSteppedSegments})?{allowSteppedSegments:true}:{}),...(template.id==="bp6s"&&state.autoDepth===true?{autoDepth:true}:{}),...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(driveInput?{driveInput}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
+  const portLossEstimate=cleanPortLossOptions(template,state.portLossEstimate);
+  return {id:template.id,values,sections,...(chamberDepthModes?{chamberDepthModes}:{}),...(portDesignModes?{portDesignModes}:{}),...(portLossEstimate?{portLossEstimate}:{}),...(allowSteppedSegments(template,{sections,allowSteppedSegments:state.allowSteppedSegments})?{allowSteppedSegments:true}:{}),...(template.id==="bp6s"&&state.autoDepth===true?{autoDepth:true}:{}),...(driveLimit?{driveLimit}:{}),...(signal?{signal}:{}),...(nominalLoadOhms!==null?{nominalLoadOhms}:{}),...(driveInput?{driveInput}:{}),...(taps?{taps:[...taps]}:{}),...(drivers?{drivers}:{}),...(driverData?{driverInputs:driverData}:{}),...(hornrespDriver?{hornrespDriver}:{})};
 }
 const openSpecSummary=createSpecSummaryDialog({
   snapshot:()=>({
@@ -822,7 +823,7 @@ async function solveRecord(tab,key,band){
   const promise=(async()=>{
     if(record.driverInputs?.missing?.length||record.driverInputs?.errors?.length)
       throw new Error('Check its driver parameters.');
-    const result=await workerCall('solve',{...record,displayBand:band});
+    const result=await workerCall('solve',{...record,displayBand:band,...(Object.values(record.portLossEstimate??{}).some(x=>x.enabled)&&maximumOutputOptions.enabled?{_portLossMaximumOptions:{...maximumOutputOptions}}:{})});
     if(result?.error)throw new Error(result.error);
     if(!Array.isArray(result?.freq)||!result.freq.length||!result.charts)
       throw new Error('No response was returned.');
@@ -832,7 +833,7 @@ async function solveRecord(tab,key,band){
     const xmax=driverXmax(record);if(xmax!==undefined)result.xmaxMm=xmax;
     const xmech=driverXmech(record);if(xmech!==undefined)result.xmechMm=xmech;
     if(record.driveLimit&&record.driveLimit.rangeEnabled!==false)result.driveLimit={min:record.driveLimit.min,max:record.driveLimit.max};
-    if(tabs.includes(tab)&&(tab.generation||0)===generation&&key===bandKey())rememberResult(tab,result,key);
+    if(tabs.includes(tab)&&(tab.generation||0)===generation&&key===bandKey()){rememberResult(tab,result,key);if(activeTab()===tab)editor?.setPortLossResults(result.portLossEstimates);}
     return result;
   })();
   requests.set(requestKey,promise);
@@ -1016,7 +1017,8 @@ function editRecordLibraryDetails(id){
     }
   });
 }
-const bandKey=()=>JSON.stringify(graphAxes.frequency);
+const bandKey=()=>JSON.stringify([graphAxes.frequency,
+  maximumOutputOptions.enabled&&normalTabs().some(t=>Object.values(t.record?.portLossEstimate??{}).some(x=>x.enabled))?maximumOutputOptions:null]);
 function stopWaiting(){
   stateRevision++;
   if(timer) clearTimeout(timer);
@@ -1026,7 +1028,7 @@ function stopWaiting(){
 function showResult(result){
   const impedance=(result.charts.impedance||[]).find(trace=>trace.id==='impedance');
   const minimum=(impedance?.values||[]).reduce((min,v)=>Number.isFinite(v)&&v>0?Math.min(min,v):min,Infinity);
-  if(!current?.stockReadOnly)editor?.setImpedanceMinimum(minimum);
+  if(!current?.stockReadOnly){editor?.setImpedanceMinimum(minimum);editor?.setPortLossResults(result.portLossEstimates);}
   if(inlineGraphs())return;
   const shown=roomResponseView(maximumOutputView(result,maximumOutputOptions,current),roomGain);
   const imageKey=currentGraphImageResponseKey();

@@ -101,3 +101,20 @@ export function portSectionWarning(port,values){
  }
  return "";
 }
+
+// Per-port opt-in estimates are record settings, independent of display mode.
+export function cleanPortLossOptions(model,input){
+ if(!input||typeof input!=="object"||Array.isArray(input))return undefined;
+ const out={};
+ for(const p of modernPortDescriptors(model)){
+  const key=p.k.replace(/^K/,"Q"),entry=input[key];
+  if(!entry||typeof entry!=="object")continue;
+  const lossK=Number.isFinite(entry.lossK)&&entry.lossK>=0&&entry.lossK<=100?entry.lossK:1;
+  const bendRadiusCm=Number.isFinite(entry.bendRadiusCm)&&entry.bendRadiusCm>=0&&entry.bendRadiusCm<=10000?entry.bendRadiusCm:0;
+  const hydraulicDiameterCm=Number.isFinite(entry.hydraulicDiameterCm)&&entry.hydraulicDiameterCm>=0&&entry.hydraulicDiameterCm<=10000?entry.hydraulicDiameterCm:0;
+  const innerRoundoverCm=Number.isFinite(entry.innerRoundoverCm)&&entry.innerRoundoverCm>=0&&entry.innerRoundoverCm<=10000?entry.innerRoundoverCm:0;
+  const outerRoundoverCm=Number.isFinite(entry.outerRoundoverCm)&&entry.outerRoundoverCm>=0&&entry.outerRoundoverCm<=10000?entry.outerRoundoverCm:0;
+  if(entry.enabled===true||lossK!==1||bendRadiusCm||hydraulicDiameterCm||innerRoundoverCm||outerRoundoverCm)out[key]={enabled:entry.enabled===true,lossK,bendRadiusCm,hydraulicDiameterCm,innerRoundoverCm,outerRoundoverCm};
+ }
+ return Object.keys(out).length?out:undefined;
+}

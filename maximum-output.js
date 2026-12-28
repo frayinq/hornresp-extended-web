@@ -19,7 +19,8 @@ export function amplifierVoltageLimit(result,record,limit=DEFAULT_VOLTAGE_LIMIT)
     const spl=baseline?.values?.[i];
     const system=channelPowerGain(signal?.system,hz);
     const local=independent?Math.max(...rows.map((_,n)=>channelPowerGain(signal?.mounts?.[n+1],hz))):channelPowerGain(signal?.mounts?.[1],hz);
-    const v=input*Math.sqrt(system*local);
+    const scale=result.portLossMaximum?.driveScale?.[i]??1;
+    const v=input*Math.sqrt(system*local)*scale;
     const out=finite(spl)&&spl>-990&&finite(v)&&v>0?spl+20*Math.log10(limit/v):null;
     values.push(finite(out)?out:null);
     limitStates.push(finite(out)?"bounded":v===0?"unbounded":"unknown");
@@ -39,6 +40,17 @@ export function maximumOutputView(result,options={},record){
   const ceiling=limitCurves.find(t=>t.id===MAXIMUM_SPL_ID);
   const maxPanel=[...raw.filter(t=>![MAXIMUM_SPL_ID,"maximum-spl-room"].includes(t.id)),
     ...limitCurves.filter(t=>[MAXIMUM_SPL_ID,"maximum-spl-room"].includes(t.id))];
+  if(result.portLossMaximum&&options.enabled){
+    const baseline=result.charts.power?.find(t=>t.id==="spl"&&t.unit==="dB");
+    const drive=result.portLossMaximum.driveScale;
+    const solved={id:MAXIMUM_SPL_ID,label:"Maximum SPL",unit:"dB",defaultVisible:true,limitConfigured:true,
+      values:f.map((_,i)=>finite(drive[i])&&finite(baseline?.values?.[i])?baseline.values[i]:null),
+      limitStates:f.map((_,i)=>finite(drive[i])&&finite(baseline?.values?.[i])?"bounded":"unknown"),
+      bindingConstraint:result.portLossMaximum.bindings};
+    const valid=solved.values.filter(finite).length;
+    return {...result,charts:{...result.charts,"maximum-spl":[...maxPanel.filter(t=>t.id!==MAXIMUM_SPL_ID),solved]},
+      maximumOutput:{enabled:true,valid,samples:f.length}};
+  }
   if(!options.enabled)return {...result,charts:{...result.charts,"maximum-spl":maxPanel}};
   const baseline=result.charts.power?.find(t=>t.id==="spl"&&t.unit==="dB");
   const delta=f.map((_,i)=>{

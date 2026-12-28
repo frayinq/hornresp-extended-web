@@ -6,7 +6,7 @@ export {enclosureInputSpec,enclosureValueProblem,enclosureParamVisible};
 const {createLatestSliderCommit}=await import(new URL("./latest-slider-commit.js"+new URL(import.meta.url).search,import.meta.url));
 const {time:perfTime}=await import(new URL("./perf-debug.js"+new URL(import.meta.url).search,import.meta.url));
 const {chamberModeKeys,cleanChamberDepthModes,chamberDepthMode,chamberRatioLocked,setChamberDepthMode}=await import(new URL("./chamber-depth-mode.js"+new URL(import.meta.url).search,import.meta.url));
-const {modernPortDescriptors,cleanPortDesignModes,portCalculationMode,portReference,planLinkedPorts,portSectionWarning}=await import(new URL("./modern-port-design.js"+new URL(import.meta.url).search,import.meta.url));
+const {modernPortDescriptors,cleanPortDesignModes,cleanPortLossOptions,portCalculationMode,portReference,planLinkedPorts,portSectionWarning}=await import(new URL("./modern-port-design.js"+new URL(import.meta.url).search,import.meta.url));
 const {conciseParameterHint,serialAreaHint,bindParameterHint}=await import(new URL("./parameter-hints.js"+new URL(import.meta.url).search,import.meta.url));
 const {flareRangeProfiles,flareRangeBounds,applyFlareRange}=await import(new URL("./horn-flare-range.js"+new URL(import.meta.url).search,import.meta.url));
 const {createClassicAreaModel}=await import(new URL("./classic-area-controls.js"+new URL(import.meta.url).search,import.meta.url));
@@ -530,7 +530,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   const tapWarnings=new WeakSet();
   const sharedChamberWarnings=new WeakSet();
   const impedanceMinimums=new WeakMap();
-  let updateActivePower=()=>{},updateMaximumOutputControls=()=>{},updateRoomResponseControls=()=>{};
+  let updateActivePower=()=>{},updateMaximumOutputControls=()=>{},updateRoomResponseControls=()=>{},updatePortLossControls=()=>{},portLossResults=null;
   const wizardDrafts=new Map();
   let wizardDriver=null;
   const makeWizardDraft=model=>{const fresh=newWizardRecord(model,units);return wizardDriver?wizardDriver.apply(fresh):fresh;};
@@ -556,7 +556,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       autoDepthStatus.dataset.error=String(!autoDepthResult);
     }
   }
-  const notify = (options={}) => {reconcileAutoDepth();refreshRatioControls();refreshAdvancedSummary();changed(copy(active),{autoDepthFit:active.autoDepth?autoDepthResult:null,autoDepthFailure:active.autoDepth?autoDepthFailure:null,...(options?.topologyChange===true?{topologyChange:true}:{}),...(options?.fitRecommendation===true?{fitRecommendation:true}:{}),...(options?.presentationOnly===true?{presentationOnly:true}:{})});};
+  const notify = (options={}) => {if(!options.presentationOnly){portLossResults=null;updatePortLossControls();}reconcileAutoDepth();refreshRatioControls();refreshAdvancedSummary();changed(copy(active),{autoDepthFit:active.autoDepth?autoDepthResult:null,autoDepthFailure:active.autoDepth?autoDepthFailure:null,...(options?.topologyChange===true?{topologyChange:true}:{}),...(options?.fitRecommendation===true?{fitRecommendation:true}:{}),...(options?.presentationOnly===true?{presentationOnly:true}:{})});};
   function tipControl(parent, label, tip) {
     tip=conciseParameterHint(label,tip);
     const row = el("div","editor-field");
@@ -1464,7 +1464,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
   }
   function renderEditor() {
     ratioControls.clear();
-    updateActivePower=()=>{};updateMaximumOutputControls=()=>{};updateRoomResponseControls=()=>{};
+    updateActivePower=()=>{};updateMaximumOutputControls=()=>{};updateRoomResponseControls=()=>{};updatePortLossControls=()=>{};
     depthControls.clear();autoDepthStatus=null;
     const model = template(active);
     dismissTooltip(); container.replaceChildren();
@@ -1916,6 +1916,47 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     }
     const controls=el("div","editor-direct-controls");
     pane.append(controls);wrapper.append(pane);
+    function renderPortLossEstimator(){
+      if(record!==active)return;
+      const available=modernPortDescriptors(model).flatMap(p=>{
+        const key=p.k.replace(/^K/,"Q"),spec=model.params.find(q=>q.key===key);
+        return spec&&Number(record.values[p.area])>0&&Number(record.values[p.length])>0&&enclosureParamVisible(model,record,spec)?[{...p,key,spec}]:[];
+      });
+      if(!available.length){updatePortLossControls=()=>{};return;}
+      const section=el("fieldset","editor-port-loss-estimate hr-format-group");
+      section.append(el("legend",null,"Port loss Q · Experimental"));controls.append(section);
+      const readouts=[];
+      const fmt=(v,digits=2)=>Number(v.toPrecision(5)).toLocaleString("en-GB",{maximumFractionDigits:digits});
+      for(const port of available){
+        const options=record.portLossEstimate?.[port.key]??{enabled:false,lossK:1};
+        const row=el("label","editor-maximum-option"),check=el("input"),caption=el("span",null,available.length===1?"Estimate port loss Q (highly experimental)":"Estimate "+port.name.toLowerCase()+" loss Q (highly experimental)");
+        check.type="checkbox";check.checked=options.enabled;check.setAttribute("aria-label",caption.textContent);
+        row.append(check,caption);section.append(row);
+        const host=el("div","editor-port-loss-fields");host.hidden=!check.checked;section.append(host);
+        function setOptions(patch){
+          const settings={...record.portLossEstimate,[port.key]:{...(record.portLossEstimate?.[port.key]??{enabled:false,lossK:1}),...patch}};
+          const clean=cleanPortLossOptions(model,settings);
+          if(clean)record.portLossEstimate=clean;else delete record.portLossEstimate;
+          notify();
+        }
+        check.addEventListener("change",()=>{host.hidden=!check.checked;setOptions({enabled:check.checked});});
+        const base=el("small","editor-muted","Low-level "+port.key+": "+record.values[port.key]+" (editable under Advanced).");host.append(base);
+        numeric(host,{label:"Flow-loss K",accessibleLabel:port.name+" flow-loss K",unit:"n/a",min:0,max:100,step:.05,tip:"Sharp-ended reference quadratic loss coefficient. Roundover correction scales this value; 1 is uncalibrated. Not geometric end correction Kp."},options.lossK,v=>setOptions({lossK:v}),false);
+        numeric(host,{label:"Bend radius",accessibleLabel:port.name+" bend radius",unit:"cm",min:0,max:10000,step:.1,tip:"One approximate 90° bend: centreline radius. Zero means no bend. Uses physical port length including the bend."},options.bendRadiusCm??0,v=>setOptions({bendRadiusCm:v}),false);
+        numeric(host,{label:"Hydraulic diameter",accessibleLabel:port.name+" hydraulic diameter",unit:"cm",min:0,max:10000,step:.1,tip:"Zero uses equal-area circular diameter. For a rectangular slot use 4 × area / wetted perimeter."},options.hydraulicDiameterCm??0,v=>setOptions({hydraulicDiameterCm:v}),false);
+        numeric(host,{label:"Inner roundover radius",accessibleLabel:port.name+" inner roundover radius",unit:"cm",min:0,max:10000,step:.1,tip:"Chamber-side lip blend radius, not bend radius. Zero is sharp. Uses radius / hydraulic diameter."},options.innerRoundoverCm??0,v=>setOptions({innerRoundoverCm:v}),false);
+        numeric(host,{label:"Outer roundover radius",accessibleLabel:port.name+" outer roundover radius",unit:"cm",min:0,max:10000,step:.1,tip:"Other port-end lip blend radius (may be another chamber). Zero is sharp. Both ends act as entrances on alternate half cycles."},options.outerRoundoverCm??0,v=>setOptions({outerRoundoverCm:v}),false);
+        const output=el("p","editor-port-loss-result");output.setAttribute("role","status");host.append(output);
+        readouts.push(()=>{
+          base.textContent="Low-level "+port.key+": "+record.values[port.key]+" (editable under Advanced).";
+          const result=portLossResults?.[port.key];
+          output.textContent=!check.checked?"":result?.error?"Manual Qp used: "+result.error:result&&Number.isFinite(result.q)?"Estimated Qp: "+(result.q===0?"0 (lossless)":fmt(result.q))+" @ "+fmt(result.frequencyHz)+" Hz · "+(Number.isFinite(result.qMin)&&Number.isFinite(result.qMax)?"range "+fmt(result.qMin)+"–"+fmt(result.qMax)+" · ":"")+"peak "+fmt(result.peakVelocity)+" m/s · added resistance "+fmt(result.lossResistance,1)+" Pa·s/m³"+(Number.isFinite(result.reynolds)?" · Re "+fmt(result.reynolds,0):"")+(Number.isFinite(result.strouhal)?" · St "+fmt(result.strouhal):"")+(Number.isFinite(result.frictionK)?" · wall K "+fmt(result.frictionK,3):"")+(Number.isFinite(result.bendK)?" · bend K "+fmt(result.bendK,3):"")+(Number.isFinite(result.endK)?" · effective end K "+fmt(result.endK,3):"")+(Number.isFinite(result.innerRoundoverRatio)&&Number.isFinite(result.outerRoundoverRatio)?" · inner/outer r/Dₕ "+fmt(100*result.innerRoundoverRatio,1)+"% / "+fmt(100*result.outerRoundoverRatio,1)+"%":"")+(result.stvRisk?" · STV onset risk (round proxy)":"")+".":"Calculating estimate…";
+        });
+      }
+      const note=el("small","editor-muted","Iterates loss at each frequency and drive. Uses excess wall friction, one approximate 90° bend, and bidirectional rounded-inlet losses (Salvatti et al., JAES 2002, Fig. 27). Lip radii affect losses, not tuning or Kp. Larger radii than 20% of hydraulic diameter receive no extra benefit in this approximation; full flares and slot lip geometry are not modeled. Added loss fades near quarter-wave. Switching off restores manual Qp. K is uncalibrated.");
+      section.append(note);
+      updatePortLossControls=()=>{for(const refresh of readouts)refresh();};updatePortLossControls();
+    }
     function render(){
       dismissTooltip();controls.replaceChildren();
       const visible=all.filter(p=>enclosureParamVisible(model,record,p)&&(!experimentalControls()||record===draft||enclosureControlShown(p,record.values,advancedEnclosure)));
@@ -2016,6 +2057,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
         }
       }
       for(const {label,items} of directGeometryGroups(visible))group(label,items);
+      renderPortLossEstimator();
     }
     render();registerRefresh(()=>keepInPlace(controls,render));
     return pane;
@@ -2681,12 +2723,14 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
     if (!model) throw new Error("This Hornresp topology is not available in the editor.");
     const d=defaults(model);
     for(const p of model.params||[])if(p.portControl)d.values[p.key]=p.nativeValue;
+    portLossResults=null;
     active={...copy(state),id:model.id,values:{...d.values,...copy(state.values || {})},
       sections:{...d.sections,...copy(state.sections || {})}};
     const localModes=cleanChamberDepthModes(model,active.chamberDepthModes,chamberRatio);
     if(localModes)active.chamberDepthModes=localModes;else delete active.chamberDepthModes;
     const portModes=cleanPortDesignModes(model,active.portDesignModes);
     if(portModes)active.portDesignModes=portModes;else delete active.portDesignModes;
+    const lossOptions=cleanPortLossOptions(model,active.portLossEstimate);if(lossOptions)active.portLossEstimate=lossOptions;else delete active.portLossEstimate;
     normalizeSteppedSegments(model,active);
     if (state.taps || d.taps) active.taps=copy(state.taps || d.taps);
     if(active.drivers && arrangementAvailable(model)) {
@@ -2748,7 +2792,7 @@ export function createEditor({ container, wizard, catalog, changed = () => {}, s
       autoDepthKey=autoDepthResult=autoDepthLastFit=autoDepthFailure=null;
       reconcileAutoDepth();refreshEnclosurePresentation();notify({fitRecommendation:true});
       return true;
-    },setRoomResponseControls(){updateRoomResponseControls();},newRecord,getState:()=>copy(active),getRecordIdentity:()=>active,setMaximumOutputOptions(){updateMaximumOutputControls();},setSignal(signal){
+    },setPortLossResults(value){portLossResults=value??null;updatePortLossControls();},setRoomResponseControls(){updateRoomResponseControls();},newRecord,getState:()=>copy(active),getRecordIdentity:()=>active,setMaximumOutputOptions(){updateMaximumOutputControls();},setSignal(signal){
     if(JSON.stringify(signal)===JSON.stringify(active.signal))return;
     const scroller=editorScroller(), top=scroller?.scrollTop;
     if(signal)active.signal=copy(signal);else delete active.signal;

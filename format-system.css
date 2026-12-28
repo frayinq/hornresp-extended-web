@@ -743,3 +743,13 @@ html #editor .editor-chamber-ratio .hr-unit-entry {
 html #editor .editor-chamber-ratio .editor-number {
   color:var(--hr-format-amber-text);
 }
+
+/* Experimental acoustic calculation, independent of the cabinet view. */
+html #editor .editor-port-loss-estimate{margin-top:.45rem;border:1px solid var(--hr-format-amber);border-radius:var(--hr-surface-radius);padding:.4rem .55rem;color:var(--hr-format-text)}
+html #editor .editor-port-loss-estimate>legend,html #editor .editor-port-loss-estimate .editor-maximum-option{color:var(--hr-format-amber-text)}
+html #editor .editor-port-loss-estimate .editor-maximum-option input{accent-color:var(--hr-format-amber)}
+html #editor .editor-port-loss-fields[hidden]{display:none!important}
+html #editor .editor-port-loss-fields,html #editor .editor-port-loss-body{display:grid;gap:.3rem;min-width:0}
+html #editor .editor-port-loss-fields{margin-top:.4rem}
+html #editor .editor-port-loss-actions{display:flex;flex-wrap:wrap;gap:.35rem}
+html #editor .editor-port-loss-result{margin:.15rem 0;color:var(--hr-format-amber-text);font-size:var(--hr-format-size-caption);line-height:1.4}

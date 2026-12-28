@@ -61,7 +61,8 @@ export function buildPowerComparison(record,result){
     const estimate=ampPowerEstimate(v,record.drivers,ratedLoad??record.nominalLoadOhms,minimum(impedances.find(t=>t.id==="impedance")));
     if(finite(estimate.nominalWatts))ref=freq.map(f=>estimate.nominalWatts*channelPowerGain(signal?.system,f)*channelPowerGain(signal?.mounts?.[1],f));
   }
-  return ref?[{id:"nominal-watts",label:"Apparent (nominal load)",unit:"W",values:ref.map(x=>finite(x)?x:null),defaultVisible:true},driver]:[driver];
+  const drive=result.portLossMaximum?.driveScale;
+  return ref?[{id:"nominal-watts",label:"Apparent (nominal load)",unit:"W",values:ref.map((x,i)=>finite(x)&&(!drive||finite(drive[i]))?x*(drive?drive[i]**2:1):null),defaultVisible:true},driver]:[driver];
 }
 /** The actual transducer-terminal input watts and total radiated acoustic watts,
  * with efficiency derived at native frequency samples. Zero drive is undefined. */
