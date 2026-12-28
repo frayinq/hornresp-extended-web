@@ -200,11 +200,15 @@ export function yAxis(traces, targetTicks, start, end) {
 /** Auto SPL scale: mean of the highest tenth of finite samples in the
  * displayed frequency band; compare uses the loudest record's primary SPL.
  * Keep the requested 50 dB window even for narrow peaks or deep nulls. */
-export function splAxis(traces,start,end) {
+export function splAxis(traces,start,end,panel='power') {
   const stats=statsFor(traces.filter(t=>t.unit==='dB'),start,end);
-  const primary=stats.find(s=>s.trace.id==='spl');
-  const comparison=stats.filter(s=>s.trace.sourceTraceId==='spl' && Number.isInteger(s.trace.comparisonIndex));
-  const anchor=comparison.length?Math.max(...comparison.map(s=>s.upperTenth)):(primary??stats[0])?.upperTenth??15;
+  // Maximum SPL uses the combined limiting envelope as its main response,
+  // just as Power response uses SPL rather than supplementary outlet curves.
+  const primaryId=panel==='maximum-spl'?MAXIMUM_SPL_ID:'spl';
+  const primary=stats.find(s=>s.trace.id===primaryId);
+  const comparison=stats.filter(s=>s.trace.sourceTraceId===primaryId && Number.isInteger(s.trace.comparisonIndex));
+  const fallback=panel==='maximum-spl'&&stats.length?Math.max(...stats.map(s=>s.upperTenth)):stats[0]?.upperTenth;
+  const anchor=comparison.length?Math.max(...comparison.map(s=>s.upperTenth)):primary?.upperTenth??fallback??15;
   const high=Math.ceil((anchor+5)/5)*5,low=high-50;
   return {low,high,ticks:standardVerticalTicks(low,high,5,5)};
 }
@@ -219,22 +223,6 @@ export function groupDelayAxis(traces,start,end){
   }
   extent=extent||1;
   return {low:-extent,high:extent,ticks:standardVerticalTicks(-extent,extent)};
-}
-
-export function dbAxis(traces, targetTicks, start, end) {
-  const stats=statsFor(traces,start,end);
-  const primary=stats.find(s=>s.trace.id==='spl');
-  const comparison=stats.filter(s=>s.trace.sourceTraceId==='spl' && Number.isInteger(s.trace.comparisonIndex));
-  const anchor=(comparison.length?Math.max(...comparison.map(s=>s.upperTenth)) :
-    (primary??stats[0])?.upperTenth ?? 15)+10;
-  const peak=Math.max(...stats.map(s=>s.max)), quiet=Math.min(...stats.map(s=>s.min));
-  // Preserve the 50 dB baseline. Widen only as needed for peaks, dips
-  // and overlays rather than silently clipping enabled curves.
-  const high=peak>anchor?peak+1:anchor;
-  const naturalLow=quiet<anchor-50?quiet-1:anchor-50;
-  const low=high>0?Math.min(high-1,Math.max(0,naturalLow)):naturalLow;
-  const step=Math.max(targetTicks<4?25:targetTicks<8?10:5,niceStep(high-low,targetTicks));
-  return {low,high,ticks:autoTicks(low,high,targetTicks,step)};
 }
 
 function applyManualAxis(automatic, limits, targetTicks) {
@@ -690,7 +678,7 @@ export function createPlots(container,{editAxes,initialVisibility,onVisibilityCh
       const percentTraces=dualPower?chart.traces.filter(t=>t.unit==='%'):[];
       const percentAxis=exporting?chart.paintedAxes?.percentAxis:percentTraces.length?applyManualAxis(centeredAutomaticAxis(id,'%',yAxis(percentTraces,targetTicks,start,end),targetTicks),effectiveGraphRange(getRangeRules(),id,'%',axisConfig.vertical[id]?.['%']),targetTicks):null;
       const baseAuto=id==='power'&&unit==='dB' ? splAxis(traces,start,end) :
-        id==='maximum-spl'&&unit==='dB' ? dbAxis(traces,targetTicks,start,end) :
+        id==='maximum-spl'&&unit==='dB' ? splAxis(visible.map(item=>item.trace),start,end,id) :
         id==='phase'&&unit==='°' ? {low:-180,high:180,ticks:fixedVerticalTicks(-180,180)} :
         id==='group-delay'&&unit==='ms' ? groupDelayAxis(traces,start,end) :
         yAxis(traces,targetTicks,start,end);

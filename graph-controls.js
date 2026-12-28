@@ -146,7 +146,7 @@ export function formatVerticalTick(value,step,{sign=false}={}){
 export function centeredAutomaticAxis(panel,unit,axis,targetTicks=5){
  const anchor=graphAxisAnchor(panel,unit),locked=anchoredAxisBounds(panel,unit,axis.low,axis.high);
  // The SPL window is a distinct 50 dB contract, with 5 dB grid lines.
- if(panel==='power'&&unit==='dB')return {...axis,ticks:standardVerticalTicks(axis.low,axis.high,targetTicks,5)};
+ if((panel==='power'||panel==='maximum-spl')&&unit==='dB')return {...axis,ticks:standardVerticalTicks(axis.low,axis.high,targetTicks,5)};
  // A group-delay spike must remain visible even if it exactly hits a
  // preferred bound. One extra clean interval leaves the peak uncut.
  if(panel==='group-delay'&&unit==='ms'){

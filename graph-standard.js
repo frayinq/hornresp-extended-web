@@ -17,7 +17,7 @@ export const GRAPH_STANDARD = Object.freeze({
     phase:{idle:'average',primary:['acoustic-phase'],purpose:'Circular average for wrapped phase, log-weighted mean for unwrapped phase; undefined if circular mean cancels'},
     'acoustic-impedance':{idle:'absmax',primary:[],fallback:['resistance$','resistance'],purpose:'Largest absolute value of each component, retaining its sign'},
     'group-delay':{idle:'max',primary:['acoustic-group-delay'],purpose:'Maximum signed group delay in the displayed band'},
-    'maximum-spl':{idle:'max',primary:['maximum-spl','maximum-spl-room','maximum-spl-xmax','maximum-spl-pmax'],axisAnchor:'zero',purpose:'Peak available SPL within displayed band; not a minimum output guarantee'},
+    'maximum-spl':{idle:'max',primary:['maximum-spl','maximum-spl-room','maximum-spl-xmax','maximum-spl-pmax'],axisAnchor:'free',purpose:'Peak available SPL within displayed band; not a minimum output guarantee'},
     'rew-overlay':{idle:'average',primary:['hr-rew-a','hr-rew-b'],purpose:'Log-frequency weighted mean of A and B across each visible measured span'},
     'rew-transfer':{idle:'average',primary:['hr-rew-t','hr-rew-raw'],purpose:'Log-frequency weighted mean of gain across the displayed band'}
   }),

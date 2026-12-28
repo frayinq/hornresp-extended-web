@@ -4,10 +4,10 @@ import {GRAPH_CATALOG,graphSettingsOrder,defaultGraphVisibility,normalizedGraphV
 import {rangesForGraph,autoGraphAxes,readGraphAxisRanges} from '../web-axes.js';
 test('settings catalog lists every chart exactly once in common-to-specialist order while chart layout order remains stable',()=>{
   const order=graphSettingsOrder().map(g=>g.id);
-  assert.deepEqual(order,['power','excursion','impedance','phase','velocity','driver-power','apparent-driver-power','group-delay','acoustic-impedance','maximum-spl']);
+  assert.deepEqual(order,['power','excursion','impedance','maximum-spl','velocity','driver-power','apparent-driver-power','group-delay','acoustic-impedance','phase']);
   assert.equal(new Set(order).size,GRAPH_CATALOG.length);
-  assert.deepEqual(GRAPH_CATALOG.map(g=>g.id),['power','excursion','impedance','velocity','apparent-driver-power','driver-power','phase','acoustic-impedance','group-delay','maximum-spl']);
-  assert.deepEqual(defaultGraphVisibility(),GRAPH_CATALOG.filter(g=>g.id!=='maximum-spl').map(g=>g.id));
+  assert.deepEqual(GRAPH_CATALOG.map(g=>g.id),['power','excursion','impedance','velocity','apparent-driver-power','driver-power','maximum-spl','acoustic-impedance','group-delay','phase']);
+  assert.deepEqual(defaultGraphVisibility(),GRAPH_CATALOG.map(g=>g.id));
 });
 test('saved visibility handles empty, unknown, duplicated, and unavailable graph IDs without changing existing defaults',()=>{
   assert.deepEqual(normalizedGraphVisibility([]),[]);

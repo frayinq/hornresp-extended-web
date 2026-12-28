@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {splAxis,dbAxis} from '../visuals.js';
+import {splAxis} from '../visuals.js';
 import {centeredAutomaticAxis,createAxisWheelController} from '../graph-controls.js';
 const trace=(values,extra={})=>({id:'spl',unit:'dB',values,...extra});
 test('SPL automatic scale averages the finite top tenth, rounds up by 5 dB and keeps 50 dB span',()=>{
@@ -26,6 +26,11 @@ test('wheel zoom can still deliberately change and restore the default SPL windo
  const range={min:60,max:110},next=c.step('spl',range,1,opts);
  assert.deepEqual(next,{min:55,max:115});
  assert.deepEqual(c.step('spl',next,-1,opts),range);
- // Maximum SPL retains its previous independent autoscale.
- assert.notEqual(dbAxis([trace([0,100])],5,0,1).high-dbAxis([trace([0,100])],5,0,1).low,50);
+});
+test('Maximum SPL shares the primary envelope rule and ignores individual constraint spikes',()=>{
+ const traces=[trace([130,135,140],{id:'maximum-spl'}),trace([190,190,190],{id:'maximum-spl-xmax'})];
+ const axis=splAxis(traces,0,2,'maximum-spl');
+ assert.deepEqual(axis,{low:95,high:145,ticks:[95,100,105,110,115,120,125,130,135,140,145]});
+ assert.deepEqual(centeredAutomaticAxis('maximum-spl','dB',axis),axis);
+ assert.equal(splAxis([trace([95,100],{sourceTraceId:'maximum-spl',comparisonIndex:0,id:'a'}),trace([110,115],{sourceTraceId:'maximum-spl',comparisonIndex:1,id:'b'})],0,1,'maximum-spl').high,120);
 });

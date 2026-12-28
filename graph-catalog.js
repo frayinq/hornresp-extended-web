@@ -8,12 +8,12 @@ export const GRAPH_CATALOG=Object.freeze([
   {id:'velocity',label:'Particle velocity',settingsOrder:4,defaultVisible:true,axes:[{unit:'m/s'}]},
   {id:'apparent-driver-power',label:'Driver power',settingsOrder:6,defaultVisible:true,axes:[{unit:'W'}]},
   {id:'driver-power',label:'Power & efficiency',settingsOrder:5,defaultVisible:true,axes:[{unit:'W',label:'Input / output power'},{unit:'%',label:'Efficiency'}]},
-  {id:'phase',label:'Acoustic phase',settingsOrder:3,defaultVisible:true,axes:[
-    {unit:'°',label:'Wrapped acoustic phase',signed:true},{unit:'deg',label:'Unwrapped acoustic phase',signed:true}
-  ]},
+  {id:'maximum-spl',label:'Maximum SPL',settingsOrder:3,defaultVisible:true,axes:[{unit:'dB',signed:true,isSPL:true}]},
   {id:'acoustic-impedance',label:'Acoustical impedance',settingsOrder:8,defaultVisible:true,axes:[{unit:'Pa·s/m³',signed:true}]},
   {id:'group-delay',label:'Group delay',settingsOrder:7,defaultVisible:true,axes:[{unit:'ms',signed:true}]},
-  {id:'maximum-spl',label:'Maximum SPL',settingsOrder:9,defaultVisible:false,axes:[{unit:'dB',signed:true,isSPL:true}]}
+  {id:'phase',label:'Acoustic phase',settingsOrder:9,defaultVisible:true,axes:[
+    {unit:'°',label:'Wrapped acoustic phase',signed:true},{unit:'deg',label:'Unwrapped acoustic phase',signed:true}
+  ]}
 ].map(g=>Object.freeze({...g,axes:Object.freeze(g.axes.map(axis=>Object.freeze({...axis,...quantityRule(g.id,axis.unit).bounds})))})));
 export const graphSettingsOrder=()=>[...GRAPH_CATALOG].sort((a,b)=>(a.settingsOrder??Infinity)-(b.settingsOrder??Infinity));
 // Plot order is independent of visibility. Preserve hidden graphs' positions and
